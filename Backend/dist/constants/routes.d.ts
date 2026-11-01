@@ -3,6 +3,7 @@ export declare const ROUTES: {
         readonly BASE: "/api/auth";
         readonly SIGNUP: "/register";
         readonly LOGIN: "/login";
+        readonly GOOGLE_LOGIN: "/google";
         readonly VERIFY_OTP: "/verify-otp";
         readonly RESEND_OTP: "/resend-otp";
         readonly FORGOT_PASSWORD: "/forgot-password";

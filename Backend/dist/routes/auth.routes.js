@@ -5,7 +5,7 @@ import { ROUTES } from "../constants/routes.js";
 import { verifyResetJWT } from "../middleware/verifyResetJWT.middleware.js";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { validateBody, validateParams } from "../middleware/validate.middleware.js";
-import { registerSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema, resendOtpSchema, onboardingSchema, pregnancyLmpSchema, cycleInfoSchema, emergencyContactSchema, emergencyContactParamSchema, } from "../validators/auth.validator.js";
+import { registerSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema, resendOtpSchema, onboardingSchema, pregnancyLmpSchema, cycleInfoSchema, emergencyContactSchema, googleLoginSchema, emergencyContactParamSchema, } from "../validators/auth.validator.js";
 import { requestPrimaryDoctorSchema } from "../validators/doctor.validator.js";
 const router = Router();
 const authController = container.get(TYPES.AuthController);
@@ -16,6 +16,7 @@ router.get("/test", (req, res) => {
 router.route(ROUTES.AUTH.SIGNUP).post(validateBody(registerSchema), authController.register);
 router.route(ROUTES.AUTH.VERIFY_OTP).post(validateBody(verifyOtpSchema), authController.verifyOtp);
 router.route(ROUTES.AUTH.LOGIN).post(validateBody(loginSchema), authController.login);
+router.route(ROUTES.AUTH.GOOGLE_LOGIN).post(validateBody(googleLoginSchema), authController.googleLogin);
 router.route(ROUTES.AUTH.FORGOT_PASSWORD).post(validateBody(forgotPasswordSchema), authController.forgotPassword);
 router.route(ROUTES.AUTH.RESET_PASSWORD).post(verifyResetJWT, validateBody(resetPasswordSchema), authController.resetPassword);
 router.route(ROUTES.AUTH.RESEND_OTP).post(validateBody(resendOtpSchema), authController.resendOtp);

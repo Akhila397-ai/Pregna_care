@@ -3,6 +3,7 @@ export const ROUTES = {
         BASE: '/api/auth',
         SIGNUP: '/register',
         LOGIN: '/login',
+        GOOGLE_LOGIN: '/google',
         VERIFY_OTP: '/verify-otp',
         RESEND_OTP: '/resend-otp',
         FORGOT_PASSWORD: '/forgot-password',

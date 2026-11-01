@@ -13,9 +13,11 @@ export declare class AuthService implements IAUthService {
     private emailService;
     private doctorRepository;
     constructor(userRepository: IUserRepository, otpRepository: IOtpRepository, emailService: IEmailService, doctorRepository: IDoctorRepository);
+    private readonly googleClient;
     register(name: string, email: string, password: string): Promise<OTPResponseDTO>;
     verifyOtp(email: string, otp: string, purpose: string): Promise<VerifyOtpResponseDTO>;
     login(data: LoginDTO): Promise<AuthResponseDTO>;
+    googleLogin(idToken: string): Promise<AuthResponseDTO>;
     private _getPortalErrorMessage;
     forgotPassword(email: string): Promise<OTPResponseDTO>;
     resetPassword(userId: string, newPassword: string): Promise<MessageResponseDTO>;

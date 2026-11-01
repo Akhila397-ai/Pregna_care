@@ -19,10 +19,12 @@ import { generateOTP } from "../../../utils/generateOtp.js";
 import { generateAccessToken, generateRefreshToken, generateResetToken, verifyRefreshToken } from "../../../utils/jwt.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { OTP_EXPIRY_MS } from "../../../constants/otp.constant.js";
+import { OAuth2Client } from "google-auth-library";
 import { ConflictError, UnauthorizedError, ForbiddenError, NotFoundError, ValidationError, } from "../../../shared/errors/AppError.js";
 import { ROLE_PORTAL_NAMES } from "../../../types/roles.js";
 import { toEmergencyContactDTO } from "../../../mapper/user.mapper.js";
 import { hashRefreshToken } from "../../../utils/hashRefreshToken.js";
+import { randomBytes } from "node:crypto";
 let AuthService = class AuthService {
     userRepository;
     otpRepository;
@@ -34,6 +36,7 @@ let AuthService = class AuthService {
         this.emailService = emailService;
         this.doctorRepository = doctorRepository;
     }
+    googleClient = new OAuth2Client();
     async register(name, email, password) {
         const existing = await this.userRepository.findByEmail(email);
         if (existing)
@@ -143,6 +146,87 @@ let AuthService = class AuthService {
             user: toUserAuthDTO(user),
             token: accessToken,
             refreshToken,
+        };
+    }
+    async googleLogin(idToken) {
+        const clientId = process.env.GOOGLE_CLIENT_ID;
+        if (!clientId) {
+            throw new Error('Google OAuth is not configured');
+        }
+        let payload;
+        try {
+            const ticket = await this.googleClient.verifyIdToken({
+                idToken,
+                audience: clientId,
+            });
+            payload = ticket.getPayload();
+        }
+        catch {
+            throw new UnauthorizedError(HttpResponse.INVALID_CREDENTIALS);
+        }
+        if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+            throw new UnauthorizedError(HttpResponse.INVALID_CREDENTIALS);
+        }
+        const googleId = payload.sub;
+        const email = payload.email.trim().toLowerCase();
+        let user = await this.userRepository.findByGoogleId(googleId);
+        if (!user) {
+            const existingUser = await this.userRepository.findByEmail(email);
+            if (existingUser) {
+                if (existingUser.isDeleted) {
+                    throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+                }
+                if (existingUser.isBlocked) {
+                    throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+                }
+                if (existingUser.role === 'admin') {
+                    throw new ForbiddenError("Google login is not enabled for this admin account");
+                }
+                if (existingUser.googleId && existingUser.googleId !== googleId) {
+                    throw new ConflictError("This email is linked tp another Google account");
+                }
+                await this.userRepository.update(existingUser._id.toString(), {
+                    googleId,
+                    isVerified: true,
+                    ...(payload.picture ? { imageUrl: payload.picture } : {})
+                });
+                user = await this.userRepository.findByGoogleId(googleId);
+            }
+            else {
+                const randomPassword = randomBytes(32).toString("hex");
+                const hashedPassword = await hashPassword(randomPassword);
+                const name = payload.name?.trim() || email.split("@")[0];
+                user = await this.userRepository.create({
+                    name,
+                    fullName: name,
+                    email,
+                    googleId,
+                    password: hashedPassword,
+                    role: "user",
+                    isBlocked: false,
+                    isVerified: true,
+                    isDeleted: false,
+                    imageUrl: payload.picture ?? "",
+                });
+            }
+        }
+        if (!user || user.isDeleted) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        }
+        const userId = user._id.toString();
+        const accessToken = generateAccessToken(userId, user.role);
+        const refreshToken = generateRefreshToken(userId);
+        const stored = await this.userRepository.setRefreshTokenHash(userId, hashRefreshToken(refreshToken));
+        if (!stored) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        return {
+            user: toUserAuthDTO(user),
+            token: accessToken,
+            refreshToken
         };
     }
     _getPortalErrorMessage(actualRole, expectedRole) {

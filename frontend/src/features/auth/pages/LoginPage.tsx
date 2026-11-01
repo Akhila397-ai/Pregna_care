@@ -3,11 +3,12 @@ import { Link }      from 'react-router-dom';
 import { useAuth }   from '../hooks/useAuth';
 import { validateLogin,hasErrors,LoginErrors } from '../utils/validation';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 
 
 const LoginPage = () => {
-  const { login, loading, error } = useAuth();
+  const { login,googleLogin, loading, error } = useAuth();
   console.log('error:', error);
 
   const [email,        setEmail]        = useState('');
@@ -166,13 +167,7 @@ const LoginPage = () => {
             </Link>
           </div>
 
-          {/* Divider */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-[var(--border-primary)]" />
-            <span className="text-xs text-[var(--text-muted)] font-medium">or</span>
-            <div className="flex-1 h-px bg-[var(--border-primary)]" />
-          </div>
-
+         
           {/* Submit Button */}
           <button
             type="button"
@@ -185,6 +180,21 @@ const LoginPage = () => {
           >
             {loading ? 'Logging in...' : 'Log In'}
           </button>
+          {/* Google Login Divider */}
+          <div className="flex items-center gap-3">
+            <div className="flex-1 h-px bg-[var(--border-primary)]" />
+            <span className="text-xs text-[var(--text-muted)] font-medium">
+              or continue with
+            </span>
+            <div className="flex-1 h-px bg-[var(--border-primary)]" />
+          </div>
+
+          {/* Google Login */}
+          <GoogleAuthButton 
+          onCredentialRecieved={(idToken) => {
+            void googleLogin(idToken)
+          }}
+          />
 
           {/* Sign up link */}
           <p className="text-center text-sm text-[var(--text-secondary)]">

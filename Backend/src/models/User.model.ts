@@ -17,6 +17,12 @@ const UserSchema = new Schema<IUserDocument>(
       required: true,
       trim: true
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true
+    },
     phone:{
       type: String
     },

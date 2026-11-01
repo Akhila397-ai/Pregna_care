@@ -20,6 +20,7 @@ import {
 } from '../types/auth.types';
 
 
+
 export const authApi = {
   register: async (data: RegisterRequest): Promise<OTPResponse> => {
     const res = await axiosInstance.post('/auth/register', data);
@@ -34,6 +35,13 @@ export const authApi = {
   login: async (data: LoginRequest): Promise<AuthResponse> => {
     const res = await axiosInstance.post('/auth/login', data);
     return res.data;
+  },
+
+  googleLogin: async (idToken: string): Promise<AuthResponse> => {
+    const res = await axiosInstance.post('/auth/google', {
+      idToken
+    })
+    return res.data
   },
 
   forgotPassword: async (data: ForgotPasswordRequest): Promise<OTPResponse> => {

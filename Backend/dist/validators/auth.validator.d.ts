@@ -13,6 +13,9 @@ export declare const loginSchema: z.ZodObject<{
         doctor: "doctor";
     }>;
 }, z.core.$strip>;
+export declare const googleLoginSchema: z.ZodObject<{
+    idToken: z.ZodString;
+}, z.core.$strip>;
 export declare const verifyOtpSchema: z.ZodObject<{
     email: z.ZodString;
     otp: z.ZodString;

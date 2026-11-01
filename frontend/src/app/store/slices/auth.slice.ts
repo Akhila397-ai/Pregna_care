@@ -123,6 +123,24 @@ export const loginThunk = createAsyncThunk(
   }
 );
 
+export const googleLoginThunk = createAsyncThunk(
+  'auth/googleLogin',
+  async (idToken: string, { rejectWithValue}) => {
+    try {
+      return await authApi.googleLogin(idToken);
+    } catch (error:unknown) {
+      return rejectWithValue(
+        getAuthErrorMessage(
+          error,
+          'Google login failed, Please try again'
+        )
+      )
+      
+    }
+  }
+
+)
+
 export const forgotPasswordThunk = createAsyncThunk(
   'auth/forgotPassword',
   async (data: ForgotPasswordRequest, { rejectWithValue }) => {
@@ -304,7 +322,25 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       });
+    //__ Google Login ______________
 
+    builder
+    .addCase(googleLoginThunk.pending,(state) => {
+      state.loading = true;
+      state.error = null
+    })
+    .addCase(googleLoginThunk.fulfilled,(state,action) => {
+      state.loading = false;
+      state.user = action.payload.user;
+      state.token = action.payload.token;
+      state.initialized = true;
+
+      sessionStorage.setItem('accessToken',action.payload.token)
+    })
+    .addCase(googleLoginThunk.rejected,(state,action) => {
+      state.loading = false;
+      state.error = action.payload as string;
+    })
     // ── Forgot Password ───────────────────────
     builder
       .addCase(forgotPasswordThunk.pending, (state) => {

@@ -28,6 +28,13 @@ export const loginSchema = z.object({
         .min(1, 'Please enter your password.'),
     expectedRole: z.enum(['user', 'doctor', 'admin']),
 });
+export const googleLoginSchema = z.object({
+    idToken: z
+        .string()
+        .trim()
+        .min(1, 'Google ID token is required')
+        .max(8192, 'Google  ID token is too large'),
+});
 export const verifyOtpSchema = z.object({
     email: z
         .string()

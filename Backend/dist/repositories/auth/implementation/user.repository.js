@@ -18,6 +18,9 @@ let UserRepository = class UserRepository extends BaseRepository {
     async findByEmail(email) {
         return await this.findOne({ email });
     }
+    async findByGoogleId(googleId) {
+        return await this.findOne({ googleId });
+    }
     async updatePassword(id, hash) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
         await this.model.findByIdAndUpdate(objectId, { $set: { password: hash } });

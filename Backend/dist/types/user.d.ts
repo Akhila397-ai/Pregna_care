@@ -11,6 +11,7 @@ export interface IEmergencyContact {
 export interface userData {
     name: string;
     email: string;
+    googleId?: string;
     phone?: string;
     fullName: string;
     password: string;

@@ -17,6 +17,10 @@ export class UserRepository extends BaseRepository<userData> implements IUserRep
     return await this.findOne({ email });
   }
 
+  async findByGoogleId(googleId: string): Promise<(userData & { _id: Types.ObjectId; }) | null> {
+      return await this.findOne({googleId})
+  }
+
   async updatePassword(id: string, hash: string): Promise<void> {
     const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
     await this.model.findByIdAndUpdate(objectId, { $set: { password: hash } });

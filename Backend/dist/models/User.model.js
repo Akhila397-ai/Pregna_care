@@ -11,6 +11,12 @@ const UserSchema = new Schema({
         required: true,
         trim: true
     },
+    googleId: {
+        type: String,
+        unique: true,
+        sparse: true,
+        trim: true
+    },
     phone: {
         type: String
     },

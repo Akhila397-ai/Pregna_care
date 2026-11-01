@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import {  useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import {
   registerThunk,
@@ -9,14 +9,16 @@ import {
   resendOTPThunk,
   refreshTokenThunk,
   setOnboardingThunk,
+  googleLoginThunk,
   logout,
   clearError,
 } from '@/app/store/slices/auth.slice';
-import { OnboardingType, UserRole } from '../types/auth.types';
+import { OnboardingType, UserRole, UserAuthResponse } from '../types/auth.types';
 import axiosInstance from '@/shared/api/axiosInstance';
 import { clearAdminData } from '@/app/store/slices/admin.slice';
 import { clearDoctorState } from '@/features/doctor/store/doctor.slice';
 import { authApi } from '../api/auth.api';
+
 
 export const useAuth = () => {
   const dispatch = useAppDispatch();
@@ -32,6 +34,45 @@ export const useAuth = () => {
     otpSent,
     resetToken,
   } = useAppSelector((state) => state.auth);
+
+  const navigationAfterAuth = async (authUser: UserAuthResponse) => {
+    const {role, isOnboarded, onboardingType} = authUser;
+
+    if(role === 'admin'){
+      navigate('/admin/dashboard',{replace: true})
+      return
+    }
+
+    if(role === 'doctor'){
+      try {
+        const statusRes = await axiosInstance.get('/doctor/my-status');
+        const status = statusRes.data.status;
+
+        if(status === 'approved'){
+          navigate('/doctor/dashboard',{replace: true})
+        } else if(status === 'rejected') {
+          navigate('/doctor/rejected',{replace: true})
+        } else {
+          navigate('/doctor/pending',{replace: true})
+        }
+      } catch  {
+        navigate('/doctor/pending',{replace: true})
+      }
+      return
+    }
+
+    if( !isOnboarded) {
+      navigate('/dashboard', {replace: true})
+    } else if(onboardingType === 'pregnant'){
+      navigate('/dashboard/pregnancy', { replace: true });
+    } else if( onboardingType === 'trying'){
+      navigate('/dashboard/menstruation', { replace: true });
+    }else if( onboardingType === 'exploring'){
+       navigate('/dashboard/explore', { replace: true });
+    }else {
+      navigate('/onboarding',{replace: true})
+    }
+  }
 
   // ── Register ──────────────────────────────────
   const register = async (name: string, email: string, password: string) => {
@@ -100,6 +141,14 @@ export const useAuth = () => {
       } else {
         navigate('/onboarding', { replace: true });
       }
+    }
+  };
+
+  const googleLogin = async (idToken: string) => {
+    const result = await dispatch(googleLoginThunk(idToken));
+
+    if(googleLoginThunk.fulfilled.match(result)){
+      await navigationAfterAuth(result.payload.user)
     }
   };
 
@@ -185,6 +234,7 @@ export const useAuth = () => {
     register,
     verifyOTP,
     login,
+    googleLogin,
     forgotPassword,
     resetPassword,
     resendOTP,

@@ -94,6 +94,31 @@ export class AuthController implements IAuthController {
     }
   };
 
+  googleLogin = async(req: Request, res: Response): Promise<void>  => {
+      try {
+        const { idToken } = req.body;
+
+        const result = await this.authService.googleLogin(idToken)
+        if(result.refreshToken){
+          res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS)
+        }
+
+        res.status(HttpStatus.OK).json({
+          user: result.user,
+          token: result.token
+        })
+      } catch (error: unknown) {
+        logger.error('AuthController.googleLogin error', error)
+
+        this.handleError(
+          error,
+          req,
+          res,
+          'Google login failed, please try again'
+        )
+      }
+  }
+
   forgotPassword = async (req: Request, res: Response): Promise<void> => {
     try {
       const { email } = req.body;

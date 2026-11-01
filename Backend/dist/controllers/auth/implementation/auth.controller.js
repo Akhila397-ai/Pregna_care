@@ -97,6 +97,23 @@ let AuthController = class AuthController {
             this.handleError(error, req, res, "Login failed. Please check your credentials.");
         }
     };
+    googleLogin = async (req, res) => {
+        try {
+            const { idToken } = req.body;
+            const result = await this.authService.googleLogin(idToken);
+            if (result.refreshToken) {
+                res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
+            }
+            res.status(HttpStatus.OK).json({
+                user: result.user,
+                token: result.token
+            });
+        }
+        catch (error) {
+            logger.error('AuthController.googleLogin error', error);
+            this.handleError(error, req, res, 'Google login failed, please try again');
+        }
+    };
     forgotPassword = async (req, res) => {
         try {
             const { email } = req.body;
