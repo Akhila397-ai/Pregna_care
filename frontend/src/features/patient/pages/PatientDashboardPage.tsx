@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authApi } from '@/features/auth/api/auth.api';
 import { doctorApi } from '@/features/doctor/api/doctor.api';
+import { PatientPlaceholderView } from '../components/PatientPlaceholderView';
 import {
   OnboardingType,
   PregnancyDetailsResponse,
@@ -27,6 +28,10 @@ import { DoctorProfileModal } from '../components/DoctorProfileModal';
 import { SOSModal } from '../components/SOSModal';
 import { PregnancySetupModal } from '../components/PregnancySetupModal';
 import { CycleSetupModal } from '../components/CycleSetupModal';
+import { SubscriptionView } from '@/features/subscription/components/SubscriptionView';
+import { PremiumGate } from '@/features/subscription/components/PremiumGate';
+import { useSubscriptionBootstrap } from '@/features/subscription/hooks/useSubscription';
+
 
 type ViewMode =
   | 'home'
@@ -35,7 +40,16 @@ type ViewMode =
   | 'learn'
   | 'doctors'
   | 'appointments'
-  | 'profile';
+  | 'profile'
+  | 'symptoms'
+  | 'records'
+  | 'tests'
+  | 'care'
+  | 'ai'
+  | 'schedule'
+  | 'notifications'
+  | 'settings'
+  | 'subscription';
 
 const PatientDashboardPage: React.FC = () => {
   const { user, selectOnboarding, loading } = useAuth();
@@ -110,12 +124,32 @@ const PatientDashboardPage: React.FC = () => {
       setViewMode('doctors');
     } else if (path.includes('/dashboard/appointments')) {
       setViewMode('appointments');
-    } else if (path.includes('/dashboard/profile')) {
+       } else if (path.includes('/dashboard/profile')) {
       setViewMode('profile');
-    } else {
+    } else if (path.includes('/dashboard/symptoms')) {
+      setViewMode('symptoms');
+    } else if (path.includes('/dashboard/records')) {
+      setViewMode('records');
+    } else if (path.includes('/dashboard/tests-scans')) {
+      setViewMode('tests');
+    } else if (path.includes('/dashboard/care')) {
+      setViewMode('care');
+    } else if (path.includes('/dashboard/ai-assistant')) {
+      setViewMode('ai');
+    } else if (path.includes('/dashboard/schedule')) {
+      setViewMode('schedule');
+    } else if (path.includes('/dashboard/notifications')) {
+      setViewMode('notifications');
+    } else if (path.includes('/dashboard/settings')) {
+      setViewMode('settings');
+    } else if(path.includes('/dashboard/subscription')){
+      setViewMode('subscription');
+    }
+    else {
       setViewMode('home');
     }
   }, [location.pathname]);
+  useSubscriptionBootstrap();
 
   const handleSwitchJourney = async (newType: OnboardingType) => {
     await selectOnboarding(newType);
@@ -532,6 +566,35 @@ const PatientDashboardPage: React.FC = () => {
                 onOpenLmpModal={() => setIsLmpModalOpen(true)}
               />
             </div>
+          )}
+                    {viewMode === 'symptoms' && (
+            <PatientPlaceholderView title="Symptoms" description="Log and review your daily symptoms." />
+          )}
+          {viewMode === 'records' && (
+            <PatientPlaceholderView title="Medical Records" description="Store and access your medical documents securely." />
+          )}
+          {viewMode === 'tests' && (
+            <PatientPlaceholderView title="Tests & Scans" description="Keep track of your lab tests and ultrasound scans." />
+          )}
+          {viewMode === 'care' && (
+            <PatientPlaceholderView title="Care" description="Your care team, prescriptions and consultation notes." />
+          )}
+                   {viewMode === 'subscription' && <SubscriptionView />}
+          {viewMode === 'ai' && (
+            <PremiumGate feature="AI Assistant" description="Ask pregnancy and health questions any time with Premium.">
+              <PatientPlaceholderView title="AI Assistant" description="Coming soon." />
+            </PremiumGate>
+          )}
+          {viewMode === 'schedule' && (
+            <PremiumGate feature="Daily Schedule" description="Plan your medications, meals and activities with Premium.">
+              <PatientPlaceholderView title="Daily Schedule" description="Coming soon." />
+            </PremiumGate>
+          )}
+          {viewMode === 'notifications' && (
+            <PatientPlaceholderView title="Notifications" description="Appointment reminders and account alerts." />
+          )}
+          {viewMode === 'settings' && (
+            <PatientPlaceholderView title="Settings" description="Account, password and notification preferences." />
           )}
         </main>
 

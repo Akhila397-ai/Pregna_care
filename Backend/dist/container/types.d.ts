@@ -6,6 +6,8 @@ export declare const TYPES: {
     AppointmentRepository: symbol;
     PrimaryDoctorRepository: symbol;
     DoctorReportRepository: symbol;
+    SubscriptionPlanRepository: symbol;
+    SubscriptionRepository: symbol;
     AuthService: symbol;
     AdminService: symbol;
     DoctorService: symbol;

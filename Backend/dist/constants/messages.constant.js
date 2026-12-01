@@ -37,6 +37,7 @@ export const HttpResponse = {
     INVALID_RESET_TOKEN: 'Password reset session is invalid.',
     RESET_EXPIRED: 'Password reset link has expired. Please request a new one.',
     USER_ALREADYEXIST: 'An account with this email already exists.',
+    SUBSCRIPTION_REQUIRED: 'This feature is available with a Premium subscription.',
     // Admin Management
     ADMIN_NOT_FOUND: 'Admin account not found.',
     ADMIN_INACTIVE: 'Admin account is inactive.',

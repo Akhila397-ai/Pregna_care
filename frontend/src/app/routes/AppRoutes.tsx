@@ -77,6 +77,19 @@ const RequireRole = ({
   return <>{children}</>;
 };
 
+const extraPatientPaths = [
+  '/dashboard/symptoms',
+  '/dashboard/records',
+  '/dashboard/tests-scans',
+  '/dashboard/care',
+  '/dashboard/ai-assistant',
+  '/dashboard/schedule',
+  '/dashboard/notifications',
+  '/dashboard/settings',
+  '/dashboard/subscription',
+];
+
+
 const AppRoutes = () => (
   <Routes>
     {/* Public & Auth */}
@@ -198,6 +211,18 @@ const AppRoutes = () => (
         </RequireRole>
       }
     />
+
+        {extraPatientPaths.map((path) => (
+      <Route
+        key={path}
+        path={path}
+        element={
+          <RequireRole roles={['user']}>
+            <PatientDashboardPage />
+          </RequireRole>
+        }
+      />
+    ))}
 
     {/* Doctor Routes */}
     <Route

@@ -69,6 +69,15 @@ export const ROUTES = {
 
     // ── Issue Reporting ────────────────────────
     SUBMIT_REPORT:      '/reports',
+
+  
+  },
+      SUBSCRIPTION: {
+    BASE:     '/api/subscription',
+    PLANS:    '/plans',
+    ME:       '/me',
+    CHECKOUT: '/checkout',
+    VERIFY:   '/verify',
   },
 
 } as const;

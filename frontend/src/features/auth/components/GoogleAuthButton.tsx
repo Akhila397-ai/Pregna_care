@@ -21,7 +21,7 @@ const GoogleAuthButton = ({
     }
 
     return (
-        <div className="flex justify-centre w-full">
+        <div className="flex justify-center w-full">
             <GoogleLogin 
             onSuccess={handleSuccess}
             onError={handleError}

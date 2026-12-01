@@ -11,7 +11,7 @@ import { errorMiddleware } from "./middleware/error.middleware.js";
 import { requestIdMiddleware } from "./middleware/requestId.middleware.js";
 import { env } from "./config/env.js";
 import { logger } from "./shared/logger/logger.js";
-
+import subscriptionRoutes from './routes/subscription.routes.js'
 const app = express();
 
 app.use(requestIdMiddleware);
@@ -36,6 +36,7 @@ app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 app.use(ROUTES.AUTH.BASE, authRoutes);
 app.use(ROUTES.ADMIN.BASE, adminRoutes);
 app.use(ROUTES.DOCTOR.BASE, doctorRoutes);
+app.use(ROUTES.SUBSCRIPTION.BASE, subscriptionRoutes);
 app.use(errorMiddleware);
 
 export default app;

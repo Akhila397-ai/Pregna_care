@@ -10,6 +10,7 @@ export interface ApiErrorResponse {
   error?: string;
   errors?: Record<string, string>;
   requestId?: string;
+  code?: string;
 }
 
 export interface AppAxiosError extends AxiosError<ApiErrorResponse> {
@@ -142,6 +143,9 @@ axiosInstance.interceptors.response.use(
         userMessage = "Your session has expired. Please log in again.";
       }
     } else if (status === 403) {
+      if (responseData?.code === "SUBSCRIPTION_REQUIRED" && typeof window !== "undefined") {
+        window.dispatchEvent(new Event("subscription:required"));
+      }
       if (!userMessage) {
         userMessage = "You don't have permission to access this resource.";
       }
