@@ -17,6 +17,12 @@ const UserSchema = new Schema<IUserDocument>(
       required: true,
       trim: true
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true
+    },
     phone:{
       type: String
     },
@@ -27,6 +33,10 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       required: true
     },
+    refreshTokenHash: {
+  type: String,
+  select: false,
+},
      role:       {
       type:    String,
       enum:    ['user', 'admin', 'doctor'],
@@ -107,7 +117,13 @@ const UserSchema = new Schema<IUserDocument>(
       ref: 'User',
       default: null,
     },
+    refreshToken : {
+      type: String,
+      select: false
+    },
+    
   },
+  
   { timestamps: true}
 )
 

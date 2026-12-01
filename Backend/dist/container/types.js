@@ -7,6 +7,8 @@ export const TYPES = {
     AppointmentRepository: Symbol.for("AppointmentRepository"),
     PrimaryDoctorRepository: Symbol.for("PrimaryDoctorRepository"),
     DoctorReportRepository: Symbol.for("DoctorReportRepository"),
+    SubscriptionPlanRepository: Symbol.for("SubscriptionPlanRepository"),
+    SubscriptionRepository: Symbol.for("SubscriptionRepository"),
     // Services
     AuthService: Symbol.for("AuthService"),
     AdminService: Symbol.for("AdminService"),

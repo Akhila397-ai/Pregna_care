@@ -8,6 +8,8 @@ import { DoctorRepository } from "../repositories/doctor/implementation/doctor.r
 import { AppointmentRepository } from "../repositories/appointment/implementation/appointment.repository.js";
 import { PrimaryDoctorRepository } from "../repositories/primaryDoctor/implementation/primaryDoctor.repository.js";
 import { DoctorReportRepository } from "../repositories/doctorReport/implementation/doctorReport.repository.js";
+import { SubscriptionRepository } from "../repositories/subscription/implementation/subscription.repository.js";
+import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/implementation/subscriptionPlan.repository.js";
 import { EmailService } from "../services/email/implementation/email.service.js";
 import { AuthService } from "../services/auth/implementation/auth.service.js";
 import { AdminService } from "../services/admin/implementation/admin.service.js";
@@ -24,6 +26,8 @@ container.bind(TYPES.DoctorRepository).to(DoctorRepository);
 container.bind(TYPES.AppointmentRepository).to(AppointmentRepository);
 container.bind(TYPES.PrimaryDoctorRepository).to(PrimaryDoctorRepository);
 container.bind(TYPES.DoctorReportRepository).to(DoctorReportRepository);
+container.bind(TYPES.SubscriptionPlanRepository).to(SubscriptionPlanRepository);
+container.bind(TYPES.SubscriptionRepository).to(SubscriptionRepository);
 // Services
 container.bind(TYPES.EmailService).to(EmailService);
 container.bind(TYPES.AuthService).to(AuthService);

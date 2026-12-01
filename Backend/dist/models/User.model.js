@@ -11,6 +11,12 @@ const UserSchema = new Schema({
         required: true,
         trim: true
     },
+    googleId: {
+        type: String,
+        unique: true,
+        sparse: true,
+        trim: true
+    },
     phone: {
         type: String
     },
@@ -20,6 +26,10 @@ const UserSchema = new Schema({
     password: {
         type: String,
         required: true
+    },
+    refreshTokenHash: {
+        type: String,
+        select: false,
     },
     role: {
         type: String,
@@ -100,6 +110,10 @@ const UserSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: 'User',
         default: null,
+    },
+    refreshToken: {
+        type: String,
+        select: false
     },
 }, { timestamps: true });
 export default mongoose.models.User || mongoose.model('User', UserSchema);

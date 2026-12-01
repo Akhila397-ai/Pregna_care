@@ -17,6 +17,12 @@ import { IPrimaryDoctorRepository } from "../repositories/primaryDoctor/interfac
 import { PrimaryDoctorRepository } from "../repositories/primaryDoctor/implementation/primaryDoctor.repository.js";
 import { IDoctorReportRepository } from "../repositories/doctorReport/interface/IDoctorReport.repository.js";
 import { DoctorReportRepository } from "../repositories/doctorReport/implementation/doctorReport.repository.js";
+import { ISubscriptionRepository } from "../repositories/subscription/interface/ISubscription.repository.js";
+import { SubscriptionRepository } from "../repositories/subscription/implementation/subscription.repository.js";
+import { ISubscriptionPlanRepository } from "../repositories/subscriptionPlan/interface/ISubscriptionPlan.repository.js";
+import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/implementation/subscriptionPlan.repository.js";
+import { IPaymentRepository } from "../repositories/payment/interface/IPayment.repository.js";
+import { PaymentRepository } from "../repositories/payment/implementation/payment.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -27,6 +33,10 @@ import { IAdminService } from "../services/admin/interface/IAdmin.service.js";
 import { AdminService } from "../services/admin/implementation/admin.service.js";
 import { IDoctorService } from "../services/doctor/interface/IDoctor.service.js";
 import { DoctorService } from "../services/doctor/implementation/doctor.service.js";
+import { IPaymentGateway } from "../services/payment/interface/IPaymentGateway.service.js";
+import { Razorpaygateway } from "../services/payment/implementation/razorpay.gateway.js";
+import { ISubscriptionService } from "../services/subscription/interface/ISubscription.service.js";
+import { SubscriptionService } from "../services/subscription/implementation/subscription.service.js";
 
 // Controllers
 import { IAuthController } from "../controllers/auth/interface/IAuth.controller.js";
@@ -35,6 +45,8 @@ import { IAdminController } from "../controllers/admin/interface/IAdmin.controll
 import { AdminController } from "../controllers/admin/implementation/admin.controller.js";
 import { IDoctorController } from "../controllers/doctor/interface/IDoctor.controller.js";
 import { DoctorController } from "../controllers/doctor/implementation/doctor.controller.js";
+import { ISubscriptionController } from "../controllers/subscription/interface/ISubscription.controller.js";
+import { SubscriptionController } from "../controllers/subscription/implementation/subscription.controller.js";
 
 const container = new Container();
 
@@ -46,16 +58,24 @@ container.bind<IDoctorRepository>(TYPES.DoctorRepository).to(DoctorRepository);
 container.bind<IAppointmentRepository>(TYPES.AppointmentRepository).to(AppointmentRepository);
 container.bind<IPrimaryDoctorRepository>(TYPES.PrimaryDoctorRepository).to(PrimaryDoctorRepository);
 container.bind<IDoctorReportRepository>(TYPES.DoctorReportRepository).to(DoctorReportRepository);
+container.bind<ISubscriptionPlanRepository>(TYPES.SubscriptionPlanRepository).to(SubscriptionPlanRepository);
+container.bind<ISubscriptionRepository>(TYPES.SubscriptionRepository).to(SubscriptionRepository);
+container.bind<IPaymentRepository>(TYPES.PaymentRepository).to(PaymentRepository);
+container.bind<IPaymentGateway>(TYPES.PaymentGateway).to(Razorpaygateway);
+
+
 
 // Services
 container.bind<IEmailService>(TYPES.EmailService).to(EmailService);
 container.bind<IAUthService>(TYPES.AuthService).to(AuthService);
 container.bind<IAdminService>(TYPES.AdminService).to(AdminService);
 container.bind<IDoctorService>(TYPES.DoctorService).to(DoctorService);
+container.bind<ISubscriptionService>(TYPES.SubscriptionService).to(SubscriptionService);
 
 // Controllers
 container.bind<IAuthController>(TYPES.AuthController).to(AuthController);
 container.bind<IAdminController>(TYPES.AdminController).to(AdminController);
 container.bind<IDoctorController>(TYPES.DoctorController).to(DoctorController);
+container.bind<ISubscriptionController>(TYPES.SubscriptionController).to(SubscriptionController);
 
 export { container };

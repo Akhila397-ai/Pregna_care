@@ -15,7 +15,7 @@ const DoctorRejectedPage = () => {
       return;
     }
     fetchStatus();
-  }, []);
+  }, [fetchStatus, navigate, user?.role]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center font-sans px-6 transition-colors duration-200 relative">
@@ -70,7 +70,7 @@ const DoctorRejectedPage = () => {
 
         <div className="space-y-3">
           <Link
-            to="/apply-as-doctor"
+            to="/doctor/apply"
             className="block w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700
               text-white font-bold text-sm shadow-lg shadow-emerald-500/20 transition"
           >
@@ -90,4 +90,4 @@ const DoctorRejectedPage = () => {
   );
 };
 
-export default DoctorRejectedPage;
+export default DoctorRejectedPage;

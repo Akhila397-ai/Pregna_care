@@ -1,0 +1,23 @@
+export interface SubscriptionPlanDTO {
+    id: string;
+    name: string;
+    description?: string;
+    price: number;
+    currency: string;
+    durationDays: number;
+    features: string[];
+    isActive: boolean;
+}
+export interface SubscriptionDTO {
+    id: string;
+    status: "pending" | "active" | "expired" | "cancelled";
+    startDate?: Date;
+    endDate?: Date;
+    planId: string;
+    plan: SubscriptionPlanDTO | null;
+}
+export interface MySubscriptionDTO {
+    isPremium: boolean;
+    subscription: SubscriptionDTO | null;
+}
+//# sourceMappingURL=subscription.dto.d.ts.map

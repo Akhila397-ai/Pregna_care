@@ -4,6 +4,7 @@ export const ROUTES = {
     BASE:               '/api/auth',
     SIGNUP:             '/register',
     LOGIN:              '/login',
+    GOOGLE_LOGIN:       '/google',
     VERIFY_OTP:         '/verify-otp',
     RESEND_OTP:         '/resend-otp',
     FORGOT_PASSWORD:    '/forgot-password',
@@ -21,6 +22,7 @@ export const ROUTES = {
     REQUEST_PRIMARY_DOCTOR: '/primary-doctor/request',
     CANCEL_PRIMARY_DOCTOR_REQUEST: '/primary-doctor/cancel',
     REMOVE_PRIMARY_DOCTOR: '/primary-doctor/remove',
+    LOGOUT: "/logout",
   },
 
   ADMIN: {
@@ -67,6 +69,15 @@ export const ROUTES = {
 
     // ── Issue Reporting ────────────────────────
     SUBMIT_REPORT:      '/reports',
+
+  
+  },
+      SUBSCRIPTION: {
+    BASE:     '/api/subscription',
+    PLANS:    '/plans',
+    ME:       '/me',
+    CHECKOUT: '/checkout',
+    VERIFY:   '/verify',
   },
 
 } as const;

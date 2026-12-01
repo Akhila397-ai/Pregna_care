@@ -18,6 +18,9 @@ let UserRepository = class UserRepository extends BaseRepository {
     async findByEmail(email) {
         return await this.findOne({ email });
     }
+    async findByGoogleId(googleId) {
+        return await this.findOne({ googleId });
+    }
     async updatePassword(id, hash) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
         await this.model.findByIdAndUpdate(objectId, { $set: { password: hash } });
@@ -29,6 +32,34 @@ let UserRepository = class UserRepository extends BaseRepository {
     async updateRole(id, role) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
         await this.model.findByIdAndUpdate(objectId, { $set: { role } });
+    }
+    async setRefreshTokenHash(id, tokenHash) {
+        const objectId = Types.ObjectId.isValid(id)
+            ? new Types.ObjectId(id)
+            : id;
+        const result = await this.model.updateOne({ _id: objectId }, { $set: { refreshTokenHash: tokenHash } });
+        return result.matchedCount > 0;
+    }
+    async rotateRefreshTokenHash(id, currentHash, nextHash) {
+        const objectId = Types.ObjectId.isValid(id)
+            ? new Types.ObjectId(id)
+            : id;
+        const result = await this.model.updateOne({ _id: objectId, refreshTokenHash: currentHash }, { $set: { refreshTokenHash: nextHash } });
+        return result.modifiedCount > 0;
+    }
+    async revokeRefreshTokenHash(tokenHash) {
+        const result = await this.model.updateOne({ refreshTokenHash: tokenHash }, { $unset: { refreshTokenHash: "" } });
+        return result.modifiedCount > 0;
+    }
+    async getRefreshToken(id) {
+        const objectId = Types.ObjectId.isValid(id)
+            ? new Types.ObjectId(id)
+            : id;
+        const user = await this.model
+            .findById(objectId)
+            .select('+refreshTokenHash')
+            .lean();
+        return user?.refreshTokenHash ?? null;
     }
     async setOnboarding(id, onboardingType) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;

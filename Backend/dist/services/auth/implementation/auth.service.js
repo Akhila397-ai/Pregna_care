@@ -16,11 +16,15 @@ import { TYPES } from "../../../container/types.js";
 import { toUserAuthDTO } from "../../../mapper/user.mapper.js";
 import { hashPassword, comparePassword } from "../../../utils/hashPassword.js";
 import { generateOTP } from "../../../utils/generateOtp.js";
-import { generateAccessToken, generateRefreshToken, generateResetToken } from "../../../utils/jwt.js";
+import { generateAccessToken, generateRefreshToken, generateResetToken, verifyRefreshToken } from "../../../utils/jwt.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
+import { OTP_EXPIRY_MS } from "../../../constants/otp.constant.js";
+import { OAuth2Client } from "google-auth-library";
 import { ConflictError, UnauthorizedError, ForbiddenError, NotFoundError, ValidationError, } from "../../../shared/errors/AppError.js";
 import { ROLE_PORTAL_NAMES } from "../../../types/roles.js";
 import { toEmergencyContactDTO } from "../../../mapper/user.mapper.js";
+import { hashRefreshToken } from "../../../utils/hashRefreshToken.js";
+import { randomBytes } from "node:crypto";
 let AuthService = class AuthService {
     userRepository;
     otpRepository;
@@ -32,6 +36,7 @@ let AuthService = class AuthService {
         this.emailService = emailService;
         this.doctorRepository = doctorRepository;
     }
+    googleClient = new OAuth2Client();
     async register(name, email, password) {
         const existing = await this.userRepository.findByEmail(email);
         if (existing)
@@ -55,10 +60,17 @@ let AuthService = class AuthService {
         await this._verifyOtp(user._id.toString(), purpose, otp);
         if (purpose === "signup") {
             await this.userRepository.markVerified(user._id.toString());
-            const accessToken = generateAccessToken(user._id.toString(), user.role);
+            const userId = user._id.toString();
+            const accessToken = generateAccessToken(userId, user.role);
+            const refreshToken = generateRefreshToken(userId);
+            const stored = await this.userRepository.setRefreshTokenHash(userId, hashRefreshToken(refreshToken));
+            if (!stored) {
+                throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+            }
             return {
                 user: toUserAuthDTO(user),
                 token: accessToken,
+                refreshToken,
             };
         }
         if (purpose === "forgot_password") {
@@ -126,10 +138,95 @@ let AuthService = class AuthService {
         }
         const accessToken = generateAccessToken(user._id.toString(), user.role);
         const refreshToken = generateRefreshToken(user._id.toString());
+        const stored = await this.userRepository.setRefreshTokenHash(user._id.toString(), hashRefreshToken(refreshToken));
+        if (!stored) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
         return {
             user: toUserAuthDTO(user),
             token: accessToken,
             refreshToken,
+        };
+    }
+    async googleLogin(idToken) {
+        const clientId = process.env.GOOGLE_CLIENT_ID;
+        if (!clientId) {
+            throw new Error('Google OAuth is not configured');
+        }
+        let payload;
+        try {
+            const ticket = await this.googleClient.verifyIdToken({
+                idToken,
+                audience: clientId,
+            });
+            payload = ticket.getPayload();
+        }
+        catch {
+            throw new UnauthorizedError(HttpResponse.INVALID_CREDENTIALS);
+        }
+        if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+            throw new UnauthorizedError(HttpResponse.INVALID_CREDENTIALS);
+        }
+        const googleId = payload.sub;
+        const email = payload.email.trim().toLowerCase();
+        let user = await this.userRepository.findByGoogleId(googleId);
+        if (!user) {
+            const existingUser = await this.userRepository.findByEmail(email);
+            if (existingUser) {
+                if (existingUser.isDeleted) {
+                    throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+                }
+                if (existingUser.isBlocked) {
+                    throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+                }
+                if (existingUser.role === 'admin') {
+                    throw new ForbiddenError("Google login is not enabled for this admin account");
+                }
+                if (existingUser.googleId && existingUser.googleId !== googleId) {
+                    throw new ConflictError("This email is linked tp another Google account");
+                }
+                await this.userRepository.update(existingUser._id.toString(), {
+                    googleId,
+                    isVerified: true,
+                    ...(payload.picture ? { imageUrl: payload.picture } : {})
+                });
+                user = await this.userRepository.findByGoogleId(googleId);
+            }
+            else {
+                const randomPassword = randomBytes(32).toString("hex");
+                const hashedPassword = await hashPassword(randomPassword);
+                const name = payload.name?.trim() || email.split("@")[0];
+                user = await this.userRepository.create({
+                    name,
+                    fullName: name,
+                    email,
+                    googleId,
+                    password: hashedPassword,
+                    role: "user",
+                    isBlocked: false,
+                    isVerified: true,
+                    isDeleted: false,
+                    imageUrl: payload.picture ?? "",
+                });
+            }
+        }
+        if (!user || user.isDeleted) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        }
+        const userId = user._id.toString();
+        const accessToken = generateAccessToken(userId, user.role);
+        const refreshToken = generateRefreshToken(userId);
+        const stored = await this.userRepository.setRefreshTokenHash(userId, hashRefreshToken(refreshToken));
+        if (!stored) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        return {
+            user: toUserAuthDTO(user),
+            token: accessToken,
+            refreshToken
         };
     }
     _getPortalErrorMessage(actualRole, expectedRole) {
@@ -174,17 +271,39 @@ let AuthService = class AuthService {
             expiresIn: 300,
         };
     }
-    async refreshToken(userId) {
+    async refreshToken(refreshTokenValue) {
+        let decoded;
+        try {
+            decoded = verifyRefreshToken(refreshTokenValue);
+        }
+        catch {
+            throw new UnauthorizedError(HttpResponse.UNAUTHORIZED);
+        }
+        const userId = decoded.userId;
         const user = await this.userRepository.findById(userId);
-        if (!user)
-            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
-        if (user.isBlocked)
+        if (!user || user.isDeleted || !user.isVerified) {
+            throw new UnauthorizedError(HttpResponse.UNAUTHORIZED);
+        }
+        if (user.isBlocked) {
             throw new ForbiddenError(HttpResponse.USER_BLOCKED);
-        if (user.isDeleted)
-            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
-        const accessToken = generateAccessToken(user._id.toString(), user.role);
-        const refreshToken = generateRefreshToken(user._id.toString());
-        return { user: toUserAuthDTO(user), token: accessToken, refreshToken };
+        }
+        const currentHash = hashRefreshToken(refreshTokenValue);
+        const storedHash = await this.userRepository.getRefreshToken(userId);
+        if (!storedHash || storedHash !== currentHash) {
+            throw new UnauthorizedError(HttpResponse.UNAUTHORIZED);
+        }
+        const nextRefreshToken = generateRefreshToken(userId);
+        const nextHash = hashRefreshToken(nextRefreshToken);
+        const rotated = await this.userRepository.rotateRefreshTokenHash(userId, currentHash, nextHash);
+        if (!rotated) {
+            throw new UnauthorizedError(HttpResponse.UNAUTHORIZED);
+        }
+        const accessToken = generateAccessToken(userId, user.role);
+        return {
+            user: toUserAuthDTO(user),
+            token: accessToken,
+            refreshToken: nextRefreshToken
+        };
     }
     async setOnboarding(userId, onboardingType) {
         const user = await this.userRepository.findById(userId);
@@ -447,6 +566,13 @@ let AuthService = class AuthService {
             fertileEndDate,
         };
     }
+    async logout(refreshTokenValue) {
+        if (refreshTokenValue) {
+            const tokenHash = hashRefreshToken(refreshTokenValue);
+            await this.userRepository.revokeRefreshTokenHash(tokenHash);
+        }
+        return { message: "Logged out successfully" };
+    }
     async _sendOTP(userId, email, purpose) {
         await this.otpRepository.invalidateAllOTPs(userId, purpose);
         const rawOtp = generateOTP();
@@ -462,8 +588,14 @@ let AuthService = class AuthService {
         const otp = await this.otpRepository.findActiveOtp(userId, purpose);
         if (!otp)
             throw new ValidationError(HttpResponse.OTP_EXPIRED_OR_INVALID);
+        if (Date.now() - otp.createdAt.getTime() >= OTP_EXPIRY_MS) {
+            throw new ValidationError(HttpResponse.OTP_EXPIRED_OR_INVALID);
+        }
         const updated = await this.otpRepository.incrementOTPAttempts(otp._id.toString());
         if (!updated) {
+            throw new ValidationError(HttpResponse.OTP_EXPIRED_OR_INVALID);
+        }
+        if (Date.now() - updated.createdAt.getTime() >= OTP_EXPIRY_MS) {
             throw new ValidationError(HttpResponse.OTP_EXPIRED_OR_INVALID);
         }
         if (updated.attempts > 3) {

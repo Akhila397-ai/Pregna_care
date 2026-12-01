@@ -35,6 +35,7 @@ export declare const HttpResponse: {
     readonly INVALID_RESET_TOKEN: "Password reset session is invalid.";
     readonly RESET_EXPIRED: "Password reset link has expired. Please request a new one.";
     readonly USER_ALREADYEXIST: "An account with this email already exists.";
+    readonly SUBSCRIPTION_REQUIRED: "This feature is available with a Premium subscription.";
     readonly ADMIN_NOT_FOUND: "Admin account not found.";
     readonly ADMIN_INACTIVE: "Admin account is inactive.";
     readonly USER_BLOCK_SUCCESS: "User account has been blocked successfully.";

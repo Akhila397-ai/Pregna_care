@@ -19,6 +19,8 @@ import {
   EmergencyContactsResponse,
 } from '../types/auth.types';
 
+
+
 export const authApi = {
   register: async (data: RegisterRequest): Promise<OTPResponse> => {
     const res = await axiosInstance.post('/auth/register', data);
@@ -33,6 +35,13 @@ export const authApi = {
   login: async (data: LoginRequest): Promise<AuthResponse> => {
     const res = await axiosInstance.post('/auth/login', data);
     return res.data;
+  },
+
+  googleLogin: async (idToken: string): Promise<AuthResponse> => {
+    const res = await axiosInstance.post('/auth/google', {
+      idToken
+    })
+    return res.data
   },
 
   forgotPassword: async (data: ForgotPasswordRequest): Promise<OTPResponse> => {
@@ -61,6 +70,10 @@ export const authApi = {
   refreshToken: async (): Promise<AuthResponse> => {
     const res = await axiosInstance.post('/auth/refresh-token');
     return res.data;
+  },
+  logout: async (): Promise<MessageResponse> => {
+    const res = await axiosInstance.post('/auth/logout');
+    return res.data
   },
 
   setOnboarding: async (data: SetOnboardingRequest): Promise<MessageResponse> => {

@@ -3,6 +3,7 @@ export declare const ROUTES: {
         readonly BASE: "/api/auth";
         readonly SIGNUP: "/register";
         readonly LOGIN: "/login";
+        readonly GOOGLE_LOGIN: "/google";
         readonly VERIFY_OTP: "/verify-otp";
         readonly RESEND_OTP: "/resend-otp";
         readonly FORGOT_PASSWORD: "/forgot-password";
@@ -20,6 +21,7 @@ export declare const ROUTES: {
         readonly REQUEST_PRIMARY_DOCTOR: "/primary-doctor/request";
         readonly CANCEL_PRIMARY_DOCTOR_REQUEST: "/primary-doctor/cancel";
         readonly REMOVE_PRIMARY_DOCTOR: "/primary-doctor/remove";
+        readonly LOGOUT: "/logout";
     };
     readonly ADMIN: {
         readonly BASE: "/api/admin";
