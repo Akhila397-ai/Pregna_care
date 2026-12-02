@@ -12,6 +12,9 @@ import { requestIdMiddleware } from "./middleware/requestId.middleware.js";
 import { env } from "./config/env.js";
 import { logger } from "./shared/logger/logger.js";
 import subscriptionRoutes from './routes/subscription.routes.js'
+import scheduleRoutes from './routes/schedule.routes.js';
+
+
 const app = express();
 
 app.use(requestIdMiddleware);
@@ -37,6 +40,7 @@ app.use(ROUTES.AUTH.BASE, authRoutes);
 app.use(ROUTES.ADMIN.BASE, adminRoutes);
 app.use(ROUTES.DOCTOR.BASE, doctorRoutes);
 app.use(ROUTES.SUBSCRIPTION.BASE, subscriptionRoutes);
+app.use(ROUTES.SCHEDULE.BASE, scheduleRoutes);
 app.use(errorMiddleware);
 
 export default app;
