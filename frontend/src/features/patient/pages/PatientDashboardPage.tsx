@@ -31,6 +31,7 @@ import { CycleSetupModal } from '../components/CycleSetupModal';
 import { SubscriptionView } from '@/features/subscription/components/SubscriptionView';
 import { PremiumGate } from '@/features/subscription/components/PremiumGate';
 import { useSubscriptionBootstrap } from '@/features/subscription/hooks/useSubscription';
+import { ScheduleView } from '@/features/schedule/components/ScheduleView';
 
 
 type ViewMode =
@@ -585,9 +586,9 @@ const PatientDashboardPage: React.FC = () => {
               <PatientPlaceholderView title="AI Assistant" description="Coming soon." />
             </PremiumGate>
           )}
-          {viewMode === 'schedule' && (
+           {viewMode === 'schedule' && (
             <PremiumGate feature="Daily Schedule" description="Plan your medications, meals and activities with Premium.">
-              <PatientPlaceholderView title="Daily Schedule" description="Coming soon." />
+              <ScheduleView />
             </PremiumGate>
           )}
           {viewMode === 'notifications' && (

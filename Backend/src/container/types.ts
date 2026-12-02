@@ -2,6 +2,9 @@ import { symbol } from "zod";
 import { SubscriptionController } from "../controllers/subscription/implementation/subscription.controller.js";
 import { SubscriptionRepository } from "../repositories/subscription/implementation/subscription.repository.js";
 import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/implementation/subscriptionPlan.repository.js";
+import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
+import { ScheduleSevice } from "../services/schedule/implementation/schedule.service.js";
+import { ScheduleController } from "../controllers/schedule/implementation/schedule.controller.js";
 
 export const TYPES = {
   // Repositories
@@ -15,6 +18,8 @@ export const TYPES = {
   SubscriptionPlanRepository: Symbol.for("SubscriptionPlanRepository"),
   SubscriptionRepository: Symbol.for("SubscriptionRepository"),
   PaymentRepository: Symbol.for("PaymentRepository"),
+  ScheduleRepository: Symbol.for("ScheduleRepository"),
+
 
   // Services
   AuthService: Symbol.for("AuthService"),
@@ -23,10 +28,12 @@ export const TYPES = {
   EmailService: Symbol.for("EmailService"),
     SubscriptionService: Symbol.for("SubscriptionService"),
   PaymentGateway: Symbol.for("PaymentGateway"),
+  ScheduleSevice: Symbol.for("ScheduleService"),
 
   // Controllers
   AuthController: Symbol.for("AuthController"),
   AdminController: Symbol.for("AdminController"),
   DoctorController: Symbol.for("DoctorController"),
   SubscriptionController: Symbol.for("SubscriptionController"),
+  ScheduleController: Symbol.for("ScheduleController"),
 };

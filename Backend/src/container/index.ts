@@ -23,6 +23,7 @@ import { ISubscriptionPlanRepository } from "../repositories/subscriptionPlan/in
 import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/implementation/subscriptionPlan.repository.js";
 import { IPaymentRepository } from "../repositories/payment/interface/IPayment.repository.js";
 import { PaymentRepository } from "../repositories/payment/implementation/payment.repository.js";
+import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -47,6 +48,12 @@ import { IDoctorController } from "../controllers/doctor/interface/IDoctor.contr
 import { DoctorController } from "../controllers/doctor/implementation/doctor.controller.js";
 import { ISubscriptionController } from "../controllers/subscription/interface/ISubscription.controller.js";
 import { SubscriptionController } from "../controllers/subscription/implementation/subscription.controller.js";
+import { IScheduleService } from "../services/schedule/interface/ISchedule.service.js";
+import { ScheduleSevice } from "../services/schedule/implementation/schedule.service.js";
+import { IScheduleController } from "../controllers/schedule/interface/ISchedule.controller.js";
+import { ScheduleController } from "../controllers/schedule/implementation/schedule.controller.js";
+import { IScheduleRepository } from "../repositories/schedule/interface/ISchedule.repository.js";
+
 
 const container = new Container();
 
@@ -62,6 +69,7 @@ container.bind<ISubscriptionPlanRepository>(TYPES.SubscriptionPlanRepository).to
 container.bind<ISubscriptionRepository>(TYPES.SubscriptionRepository).to(SubscriptionRepository);
 container.bind<IPaymentRepository>(TYPES.PaymentRepository).to(PaymentRepository);
 container.bind<IPaymentGateway>(TYPES.PaymentGateway).to(Razorpaygateway);
+container.bind<IScheduleRepository>(TYPES.ScheduleRepository).to(ScheduleRepository);
 
 
 
@@ -71,11 +79,13 @@ container.bind<IAUthService>(TYPES.AuthService).to(AuthService);
 container.bind<IAdminService>(TYPES.AdminService).to(AdminService);
 container.bind<IDoctorService>(TYPES.DoctorService).to(DoctorService);
 container.bind<ISubscriptionService>(TYPES.SubscriptionService).to(SubscriptionService);
+container.bind<IScheduleService>(TYPES.ScheduleSevice).to(ScheduleSevice)
 
 // Controllers
 container.bind<IAuthController>(TYPES.AuthController).to(AuthController);
 container.bind<IAdminController>(TYPES.AdminController).to(AdminController);
 container.bind<IDoctorController>(TYPES.DoctorController).to(DoctorController);
 container.bind<ISubscriptionController>(TYPES.SubscriptionController).to(SubscriptionController);
+container.bind<IScheduleController>(TYPES.ScheduleController).to(ScheduleController)
 
 export { container };

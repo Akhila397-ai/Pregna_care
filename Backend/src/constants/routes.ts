@@ -80,4 +80,12 @@ export const ROUTES = {
     VERIFY:   '/verify',
   },
 
+    SCHEDULE: {
+    BASE:   '/api/schedule',
+    LIST:   '/',
+    ITEM:   '/:id',
+    TOGGLE: '/:id/toggle',
+  },
+  
+
 } as const;
