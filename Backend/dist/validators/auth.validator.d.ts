@@ -9,8 +9,8 @@ export declare const loginSchema: z.ZodObject<{
     password: z.ZodString;
     expectedRole: z.ZodEnum<{
         user: "user";
-        admin: "admin";
         doctor: "doctor";
+        admin: "admin";
     }>;
 }, z.core.$strip>;
 export declare const googleLoginSchema: z.ZodObject<{

@@ -94,7 +94,11 @@ export const useSubscriptionBootstrap = () => {
             markExpired();
             navigate('/dashboard/subscription');
         };
-        window.addEventListener('subscription: required', onSubscriptionRequired);
-        return () => window.removeEventListener('subscription:required', onSubscriptionRequired);
-    },[markExpired,navigate])
+       window.addEventListener('subscription:required', onSubscriptionRequired);
+
+    return () => window.removeEventListener(
+        'subscription:required',
+        onSubscriptionRequired
+    );
+        },[markExpired,navigate])
 }

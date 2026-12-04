@@ -62,5 +62,22 @@ export const ROUTES = {
         // ── Issue Reporting ────────────────────────
         SUBMIT_REPORT: '/reports',
     },
+    SUBSCRIPTION: {
+        BASE: '/api/subscription',
+        PLANS: '/plans',
+        ME: '/me',
+        CHECKOUT: '/checkout',
+        VERIFY: '/verify',
+    },
+    SCHEDULE: {
+        BASE: "/api/schedule",
+        LIST: "/",
+        RANGE: "/range",
+        ITEM: "/:id",
+        TOGGLE: "/:id/toggle",
+        PUSH: "/push",
+        PUSH_SUBSCRIBE: "/push/subscribe",
+        PUSH_UNSUBSCRIBE: "/push/unsubscribe",
+    },
 };
 //# sourceMappingURL=routes.js.map

@@ -20,4 +20,20 @@ export interface MySubscriptionDTO {
     isPremium: boolean;
     subscription: SubscriptionDTO | null;
 }
+export interface CheckoutRequestDTO {
+    planId: string;
+}
+export interface CheckoutResponseDTO {
+    orderId: string;
+    amount: number;
+    currency: string;
+    keyId: string;
+    subscriptionId: string;
+    planName: string;
+}
+export interface VerifyPaymentDTO {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+}
 //# sourceMappingURL=subscription.dto.d.ts.map

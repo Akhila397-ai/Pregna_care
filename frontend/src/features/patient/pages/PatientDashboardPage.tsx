@@ -587,7 +587,7 @@ const PatientDashboardPage: React.FC = () => {
             </PremiumGate>
           )}
            {viewMode === 'schedule' && (
-            <PremiumGate feature="Daily Schedule" description="Plan your medications, meals and activities with Premium.">
+           <PremiumGate feature="My Pregnancy Planner" description="Plan medications, nutrition, appointments and daily care with Premium.">
               <ScheduleView />
             </PremiumGate>
           )}

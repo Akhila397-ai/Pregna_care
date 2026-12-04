@@ -57,5 +57,22 @@ export declare const ROUTES: {
         readonly RESPOND_PRIMARY_REQUEST: "/primary-requests/:requestId/respond";
         readonly SUBMIT_REPORT: "/reports";
     };
+    readonly SUBSCRIPTION: {
+        readonly BASE: "/api/subscription";
+        readonly PLANS: "/plans";
+        readonly ME: "/me";
+        readonly CHECKOUT: "/checkout";
+        readonly VERIFY: "/verify";
+    };
+    readonly SCHEDULE: {
+        readonly BASE: "/api/schedule";
+        readonly LIST: "/";
+        readonly RANGE: "/range";
+        readonly ITEM: "/:id";
+        readonly TOGGLE: "/:id/toggle";
+        readonly PUSH: "/push";
+        readonly PUSH_SUBSCRIBE: "/push/subscribe";
+        readonly PUSH_UNSUBSCRIBE: "/push/unsubscribe";
+    };
 };
 //# sourceMappingURL=routes.d.ts.map

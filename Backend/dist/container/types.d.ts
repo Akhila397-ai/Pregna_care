@@ -8,12 +8,23 @@ export declare const TYPES: {
     DoctorReportRepository: symbol;
     SubscriptionPlanRepository: symbol;
     SubscriptionRepository: symbol;
+    PaymentRepository: symbol;
+    ScheduleRepository: symbol;
+    PushSubscriptionRepository: symbol;
     AuthService: symbol;
     AdminService: symbol;
     DoctorService: symbol;
     EmailService: symbol;
+    SubscriptionService: symbol;
+    PaymentGateway: symbol;
+    ScheduleSevice: symbol;
+    PushSubscriptionService: symbol;
+    ScheduleReminderService: symbol;
     AuthController: symbol;
     AdminController: symbol;
     DoctorController: symbol;
+    SubscriptionController: symbol;
+    ScheduleController: symbol;
+    PushSubscriptionController: symbol;
 };
 //# sourceMappingURL=types.d.ts.map
