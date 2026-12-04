@@ -41,11 +41,11 @@ export declare const submitDoctorReportSchema: z.ZodObject<{
     doctorId: z.ZodString;
     appointmentId: z.ZodOptional<z.ZodString>;
     reason: z.ZodEnum<{
+        other: "other";
         unprofessional_behavior: "unprofessional_behavior";
         missed_appointment: "missed_appointment";
         incorrect_prescription: "incorrect_prescription";
         billing_issue: "billing_issue";
-        other: "other";
     }>;
     description: z.ZodString;
 }, z.core.$strip>;

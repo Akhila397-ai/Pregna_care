@@ -24,6 +24,8 @@ import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/imp
 import { IPaymentRepository } from "../repositories/payment/interface/IPayment.repository.js";
 import { PaymentRepository } from "../repositories/payment/implementation/payment.repository.js";
 import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
+import type { IPushSubscriptionRepository } from "../repositories/pushSubscription/interface/IPushSubscription.repository.js";
+import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -38,6 +40,10 @@ import { IPaymentGateway } from "../services/payment/interface/IPaymentGateway.s
 import { Razorpaygateway } from "../services/payment/implementation/razorpay.gateway.js";
 import { ISubscriptionService } from "../services/subscription/interface/ISubscription.service.js";
 import { SubscriptionService } from "../services/subscription/implementation/subscription.service.js";
+import type { IPushSubscriptionService } from "../services/pushSubscription/interface/IPushSubscription.service.js";
+import  { PushSubscriptionService } from "../services/pushSubscription/implementation/pushSubscription.service.js";
+import type { IScheduleReminderService } from "../services/scheduleReminder/interface/IScheduleReminder.service.js";
+import { ScheduleReminderService } from "../services/scheduleReminder/implementation/scheduleReminder.service.js";
 
 // Controllers
 import { IAuthController } from "../controllers/auth/interface/IAuth.controller.js";
@@ -53,7 +59,8 @@ import { ScheduleSevice } from "../services/schedule/implementation/schedule.ser
 import { IScheduleController } from "../controllers/schedule/interface/ISchedule.controller.js";
 import { ScheduleController } from "../controllers/schedule/implementation/schedule.controller.js";
 import { IScheduleRepository } from "../repositories/schedule/interface/ISchedule.repository.js";
-
+import type { IPushSubscriptionController } from "../controllers/pushSubscription/interface/IPushSubscription.controller.js";
+import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
 
 const container = new Container();
 
@@ -70,7 +77,7 @@ container.bind<ISubscriptionRepository>(TYPES.SubscriptionRepository).to(Subscri
 container.bind<IPaymentRepository>(TYPES.PaymentRepository).to(PaymentRepository);
 container.bind<IPaymentGateway>(TYPES.PaymentGateway).to(Razorpaygateway);
 container.bind<IScheduleRepository>(TYPES.ScheduleRepository).to(ScheduleRepository);
-
+container.bind<IPushSubscriptionRepository>(TYPES.PushSubscriptionRepository).to(PushSubscriptionRepository);
 
 
 // Services
@@ -80,6 +87,8 @@ container.bind<IAdminService>(TYPES.AdminService).to(AdminService);
 container.bind<IDoctorService>(TYPES.DoctorService).to(DoctorService);
 container.bind<ISubscriptionService>(TYPES.SubscriptionService).to(SubscriptionService);
 container.bind<IScheduleService>(TYPES.ScheduleSevice).to(ScheduleSevice)
+container.bind<IPushSubscriptionService>(TYPES.PushSubscriptionService).to(PushSubscriptionService);
+container.bind<IScheduleReminderService>(TYPES.ScheduleReminderService).to(ScheduleReminderService);
 
 // Controllers
 container.bind<IAuthController>(TYPES.AuthController).to(AuthController);
@@ -87,5 +96,6 @@ container.bind<IAdminController>(TYPES.AdminController).to(AdminController);
 container.bind<IDoctorController>(TYPES.DoctorController).to(DoctorController);
 container.bind<ISubscriptionController>(TYPES.SubscriptionController).to(SubscriptionController);
 container.bind<IScheduleController>(TYPES.ScheduleController).to(ScheduleController)
+container.bind<IPushSubscriptionController>(TYPES.PushSubscriptionController).to(PushSubscriptionController);
 
 export { container };

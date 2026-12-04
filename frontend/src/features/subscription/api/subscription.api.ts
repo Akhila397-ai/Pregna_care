@@ -15,7 +15,7 @@ export const subscriptionApi = {
 
     getMySubscription: async (): Promise<MySubscription> => {
         const res = await axiosInstance.get('/subscription/me')
-        return res.data
+        return res.data.data
     },
 
     createCheckout: async (planId: string): Promise<CheckoutResponse> => {

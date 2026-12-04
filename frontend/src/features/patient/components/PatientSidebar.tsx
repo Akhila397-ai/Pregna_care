@@ -101,7 +101,7 @@ export const PatientSidebar: React.FC<PatientSidebarProps> = ({ isOpen, onClose 
       title: 'Premium Tools',
       items: [
         { name: 'AI Assistant', path: '/dashboard/ai-assistant', icon: ICONS.ai, premium: true },
-        { name: 'Daily Schedule', path: '/dashboard/schedule', icon: ICONS.schedule, premium: true },
+        { name: 'My Pregnancy Planner', path: '/dashboard/schedule', icon: ICONS.schedule, premium: true },
       ],
     },
   ];

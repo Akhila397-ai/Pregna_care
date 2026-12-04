@@ -9,14 +9,25 @@ export const TYPES = {
     DoctorReportRepository: Symbol.for("DoctorReportRepository"),
     SubscriptionPlanRepository: Symbol.for("SubscriptionPlanRepository"),
     SubscriptionRepository: Symbol.for("SubscriptionRepository"),
+    PaymentRepository: Symbol.for("PaymentRepository"),
+    ScheduleRepository: Symbol.for("ScheduleRepository"),
+    PushSubscriptionRepository: Symbol.for("PushSubscriptionRepository"),
     // Services
     AuthService: Symbol.for("AuthService"),
     AdminService: Symbol.for("AdminService"),
     DoctorService: Symbol.for("DoctorService"),
     EmailService: Symbol.for("EmailService"),
+    SubscriptionService: Symbol.for("SubscriptionService"),
+    PaymentGateway: Symbol.for("PaymentGateway"),
+    ScheduleSevice: Symbol.for("ScheduleService"),
+    PushSubscriptionService: Symbol.for("PushSubscriptionService"),
+    ScheduleReminderService: Symbol.for("ScheduleReminderService"),
     // Controllers
     AuthController: Symbol.for("AuthController"),
     AdminController: Symbol.for("AdminController"),
     DoctorController: Symbol.for("DoctorController"),
+    SubscriptionController: Symbol.for("SubscriptionController"),
+    ScheduleController: Symbol.for("ScheduleController"),
+    PushSubscriptionController: Symbol.for("PushSubscriptionController")
 };
 //# sourceMappingURL=types.js.map

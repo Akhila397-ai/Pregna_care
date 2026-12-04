@@ -1,16 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { useSchedule } from '../hooks/useSchedule';
-import { ScheduleFormValues, ScheduleItem } from '../types/schedule.types';
-import { formatDateLabel, shiftDateKey, todayKey } from '../utils/schedule.utils';
+import { ScheduleCategory, ScheduleFormValues, ScheduleItem } from '../types/schedule.types';
+import { CATEGORY_OPTIONS, formatDateLabel, shiftDateKey, todayKey, getWeekRange } from '../utils/schedule.utils';
 import { ScheduleItemModal } from './ScheduleItemModal';
 import { ScheduleItemRow } from './ScheduleItemRow';
+import { ScheduleNotificationToggle } from './ScheduleNotificationToggle';
+
+type CategoryFilter = ScheduleCategory | 'all';
+
+const FILTER_OPTIONS: { value: CategoryFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  ...CATEGORY_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
+];
 
 export const ScheduleView: React.FC = () => {
-  const { items, date, loading, saving, error, loadDay, changeDate, clearError, addItem, editItem, toggleItem, removeItem } =
+  const { items, date, loading, saving, error, loadDay, loadRange, changeDate, clearError, addItem, editItem, toggleItem, removeItem } =
     useSchedule();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduleItem | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
 
   useEffect(() => {
     void loadDay(date);
@@ -18,6 +27,8 @@ export const ScheduleView: React.FC = () => {
 
   const completed = items.filter((item) => item.isCompleted).length;
   const progress = items.length > 0 ? Math.round((completed / items.length) * 100) : 0;
+  const visibleItems = categoryFilter === 'all' ? items : items.filter((item) => item.category === categoryFilter);
+  const activeFilterLabel = FILTER_OPTIONS.find((option) => option.value === categoryFilter)?.label ?? 'All';
 
   const openAdd = () => {
     clearError();
@@ -37,27 +48,52 @@ export const ScheduleView: React.FC = () => {
     setEditing(null);
   };
 
-  const handleSubmit = async (values: ScheduleFormValues) => {
-    const title = values.title.trim();
-    const notes = values.notes.trim();
 
-    const ok = editing
-      ? await editItem(editing.id, {
-          title,
-          category: values.category,
-          time: values.time || null,
-          notes: notes || null,
-        })
-      : await addItem({
-          title,
-          category: values.category,
-          date,
-          time: values.time || undefined,
-          notes: notes || undefined,
-        });
+const handleSubmit = async (values: ScheduleFormValues) => {
+  const reminder = values.reminderEnabled
+    ? {
+        enabled: true,
+        reminderTime: values.reminderTime,
+      }
+    : {
+        enabled: false,
+      };
 
-    if (ok) closeModal();
+  const recurrence = {
+    frequency: values.recurrence,
+    ...(values.recurrence !== 'none' &&
+    values.recurrenceEndDate
+      ? { endDate: values.recurrenceEndDate }
+      : {}),
   };
+
+  const payload = {
+    title: values.title.trim(),
+    category: values.category,
+    date: values.date,
+    time: values.time || undefined,
+    notes: values.notes.trim() || undefined,
+    reminder,
+    recurrence,
+  };
+
+  const ok = editing
+    ? await editItem(editing.id, {
+        ...payload,
+        time: values.time || null,
+        notes: values.notes.trim() || null,
+      })
+    : await addItem(payload);
+
+  if (ok) {
+    closeModal();
+    void loadDay(date);
+
+    const { startDate, endDate } = getWeekRange(date);
+
+    void loadRange({ startDate, endDate });
+  }
+};
 
   const handleDelete = (id: string) => {
     if (window.confirm('Delete this task?')) {
@@ -67,12 +103,16 @@ export const ScheduleView: React.FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto space-y-5 py-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">Daily Schedule</h1>
+      <ScheduleNotificationToggle/>
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">My Pregnancy Planner</h1>
+          <p className="text-sm text-[var(--text-secondary)]">Your personalized companion for everyday pregnancy care.</p>
+        </div>
         <button
           type="button"
           onClick={openAdd}
-          className="rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 cursor-pointer"
+          className="shrink-0 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 cursor-pointer"
         >
           + Add task
         </button>
@@ -118,6 +158,28 @@ export const ScheduleView: React.FC = () => {
         </div>
       </div>
 
+      {/* Category filter */}
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter tasks by category">
+        {FILTER_OPTIONS.map((option) => {
+          const active = categoryFilter === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setCategoryFilter(option.value)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                active
+                  ? 'bg-emerald-600 text-white'
+                  : 'border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-emerald-400'
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Progress */}
       {items.length > 0 && (
         <div className="space-y-1.5">
@@ -140,15 +202,21 @@ export const ScheduleView: React.FC = () => {
       )}
 
       {loading && items.length === 0 ? (
-        <p className="py-10 text-center text-sm text-[var(--text-muted)]">Loading your schedule...</p>
+        <p className="py-10 text-center text-sm text-[var(--text-muted)]">Loading your planner...</p>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-primary)] py-12 text-center space-y-2">
           <p className="text-sm font-bold text-[var(--text-primary)]">Nothing planned for this day</p>
-          <p className="text-xs text-[var(--text-secondary)]">Add medications, meals, water reminders or exercise.</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Add medication times, nutrition goals, water intake, appointments or gentle exercise.
+          </p>
+        </div>
+      ) : visibleItems.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border-primary)] py-10 text-center">
+          <p className="text-sm text-[var(--text-secondary)]">No {activeFilterLabel.toLowerCase()} tasks on this day.</p>
         </div>
       ) : (
         <ul className="space-y-3">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <ScheduleItemRow key={item.id} item={item} onToggle={toggleItem} onEdit={openEdit} onDelete={handleDelete} />
           ))}
         </ul>
@@ -158,6 +226,7 @@ export const ScheduleView: React.FC = () => {
         <ScheduleItemModal
           key={editing?.id ?? 'new'}
           initial={editing}
+          selectedDate={date}
           saving={saving}
           error={error}
           onClose={closeModal}

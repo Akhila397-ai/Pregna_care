@@ -16,6 +16,8 @@ interface EnvironmentConfig {
     AWS_SECRET_ACCESS_KEY?: string;
     AWS_S3_BUCKET?: string;
     GOOGLE_CLIENT_ID?: string;
+    RAZORPAY_KEY_ID?: string;
+    RAZORPAY_KEY_SECRET?: string;
 }
 export declare const env: EnvironmentConfig;
 export {};
