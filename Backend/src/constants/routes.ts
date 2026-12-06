@@ -90,6 +90,12 @@ export const ROUTES = {
   PUSH_SUBSCRIBE: "/push/subscribe",
   PUSH_UNSUBSCRIBE: "/push/unsubscribe",
 },
+AI: {
+  BASE: "/api/ai",
+  CHAT: '/chat',
+  CHATS: "/chats",
+  CHAT_DETAIL: '/chats/:chatId',
+}
   
 
 } as const;

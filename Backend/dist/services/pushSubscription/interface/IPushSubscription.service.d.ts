@@ -5,10 +5,17 @@ export interface PushNotificationPayload {
     body: string;
     url?: string;
 }
+export interface PushDeliveryResult {
+    totalSubscriptions: number;
+    deliveredCount: number;
+    expiredRemovedCount: number;
+    failedCount: number;
+    errors: string[];
+}
 export interface IPushSubscriptionService {
     subscribe(data: SavePushSubscriptionData): Promise<void>;
     getSubscriptions(userId: string): Promise<IPushSubscriptionDocument[]>;
     unsubscribe(userId: string, endpoint: string): Promise<void>;
-    sendNotification(userId: string, payload: PushNotificationPayload): Promise<void>;
+    sendNotification(userId: string, payload: PushNotificationPayload): Promise<PushDeliveryResult>;
 }
 //# sourceMappingURL=IPushSubscription.service.d.ts.map

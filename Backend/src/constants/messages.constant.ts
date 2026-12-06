@@ -63,4 +63,11 @@ export const HttpResponse = {
   WRONG_PORTAL_USER: 'Access denied. This portal is for patients only. Please use the Doctor or Admin login page.',
   WRONG_PORTAL_DOCTOR: 'Access denied. This portal is for doctors only. Please use the Doctor Login page.',
   WRONG_PORTAL_ADMIN: 'Access denied. This portal is for administrators only.',
+
+    // AI Assistant
+  AI_CHAT_NOT_FOUND: 'This conversation could not be found.',
+  AI_CHAT_DELETED: 'Conversation deleted successfully.',
+  AI_UNAVAILABLE: 'The assistant is unavailable right now. Please try again shortly.',
+  AI_MESSAGE_REQUIRED: 'Please type a message.',
+  AI_MESSAGE_TOO_LONG: 'Your message is too long. Please keep it under 1000 characters.',
 } as const;

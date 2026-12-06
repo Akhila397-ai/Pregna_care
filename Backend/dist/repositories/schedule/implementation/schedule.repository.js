@@ -25,7 +25,15 @@ let ScheduleRepository = class ScheduleRepository {
             notes: data.notes,
             reminder: {
                 enabled: data.reminder?.enabled ?? false,
-                reminderTime: data.reminder?.reminderTime
+                reminderTime: data.reminder?.reminderTime,
+                lastSentFor: null,
+                deliveryStatus: "pending",
+                attempts: 0,
+                lastAttemptAt: null,
+                nextRetryAt: null,
+                sentAt: null,
+                leaseExpiresAt: null,
+                lastError: null
             },
             recurrence: {
                 frequency: data.recurrence?.frequency ?? "none",
@@ -84,15 +92,51 @@ let ScheduleRepository = class ScheduleRepository {
             return null;
         const $set = {};
         const $unset = {};
-        for (const [key, value] of Object.entries(data)) {
-            if (value === undefined)
-                continue;
-            if (value === null) {
-                $unset[key] = 1;
+        if (data.title !== undefined)
+            $set.title = data.title;
+        if (data.category !== undefined)
+            $set.category = data.category;
+        if (data.date !== undefined)
+            $set.date = data.date;
+        if (data.time === null) {
+            $unset.time = 1;
+        }
+        else if (data.time !== undefined) {
+            $set.time = data.time;
+        }
+        if (data.notes === null) {
+            $unset.notes = 1;
+        }
+        else if (data.notes !== undefined) {
+            $set.notes = data.notes;
+        }
+        if (data.reminder !== undefined) {
+            $set["reminder.enabled"] = data.reminder.enabled;
+            if (data.reminder.reminderTime !== undefined) {
+                $set["reminder.reminderTime"] = data.reminder.reminderTime;
+            }
+            else if (!data.reminder.enabled) {
+                $unset["reminder.reminderTime"] = 1;
+            }
+        }
+        if (data.recurrence !== undefined) {
+            $set["recurrence.frequency"] = data.recurrence.frequency;
+            if (data.recurrence.endDate !== undefined) {
+                $set["recurrence.endDate"] = data.recurrence.endDate;
             }
             else {
-                $set[key] = value;
+                $unset["recurrence.endDate"] = 1;
             }
+        }
+        if (data.resetReminderDelivery) {
+            $set["reminder.deliveryStatus"] = "pending";
+            $set["reminder.attempts"] = 0;
+            $set["reminder.lastSentFor"] = null;
+            $set["reminder.lastAttemptAt"] = null;
+            $set["reminder.nextRetryAt"] = null;
+            $set["reminder.sentAt"] = null;
+            $set["reminder.leaseExpiresAt"] = null;
+            $set["reminder.lastError"] = null;
         }
         const update = {};
         if (Object.keys($set).length > 0) {
@@ -117,7 +161,9 @@ let ScheduleRepository = class ScheduleRepository {
             ? {
                 $set: {
                     isCompleted: true,
-                    completedAt: new Date()
+                    completedAt: new Date(),
+                    "reminder.leaseExpiresAt": null,
+                    "reminder.nextRetryAt": null
                 }
             }
             : {
@@ -138,14 +184,15 @@ let ScheduleRepository = class ScheduleRepository {
             return false;
         const result = await scheduleItemModel.updateOne(ownerFilter(itemId, userId), {
             $set: {
-                deletedAt: new Date()
+                deletedAt: new Date(),
+                "reminder.leaseExpiresAt": null,
+                "reminder.nextRetryAt": null
             }
         });
         return result.modifiedCount > 0;
     }
-    // FIND TASKS WITH DUE REMINDERS
-    async findDueReminders(date, currentTime) {
-        return await scheduleItemModel.find({
+    buildDueReminderEligibilityFilter(date, currentTime, now, maxAttempts) {
+        return {
             date,
             "reminder.enabled": true,
             "reminder.reminderTime": {
@@ -155,26 +202,132 @@ let ScheduleRepository = class ScheduleRepository {
                 $ne: date
             },
             isCompleted: false,
-            deletedAt: null
+            deletedAt: null,
+            $and: [
+                {
+                    $or: [
+                        { "reminder.attempts": { $exists: false } },
+                        { "reminder.attempts": { $lt: maxAttempts } }
+                    ]
+                },
+                {
+                    $or: [
+                        { "reminder.deliveryStatus": { $exists: false } },
+                        {
+                            "reminder.deliveryStatus": "pending",
+                            $or: [
+                                { "reminder.nextRetryAt": null },
+                                { "reminder.nextRetryAt": { $exists: false } },
+                                { "reminder.nextRetryAt": { $lte: now } }
+                            ]
+                        },
+                        {
+                            "reminder.deliveryStatus": "processing",
+                            "reminder.leaseExpiresAt": { $lte: now }
+                        }
+                    ]
+                }
+            ]
+        };
+    }
+    // FIND TASKS WITH DUE REMINDERS
+    async findDueReminders(date, currentTime, now, maxAttempts, limit = 100) {
+        return await scheduleItemModel
+            .find(this.buildDueReminderEligibilityFilter(date, currentTime, now, maxAttempts))
+            .sort({ "reminder.nextRetryAt": 1, "reminder.reminderTime": 1 })
+            .limit(limit);
+    }
+    // ATOMICALLY CLAIM A REMINDER WITH PROCESSING LEASE
+    async claimReminder(itemId, date, currentTime, now, leaseExpiresAt, maxAttempts) {
+        if (!Types.ObjectId.isValid(itemId)) {
+            return null;
+        }
+        return await scheduleItemModel.findOneAndUpdate({
+            _id: new Types.ObjectId(itemId),
+            ...this.buildDueReminderEligibilityFilter(date, currentTime, now, maxAttempts)
+        }, {
+            $set: {
+                "reminder.deliveryStatus": "processing",
+                "reminder.lastAttemptAt": now,
+                "reminder.leaseExpiresAt": leaseExpiresAt
+            },
+            $inc: {
+                "reminder.attempts": 1
+            }
+        }, {
+            new: true
         });
     }
-    // ATOMICALLY CLAIM A REMINDER TO PREVENT DUPLICATES
-    async claimReminder(itemId, date) {
+    // FINALIZE STUCK PROCESSING REMINDERS WHOSE LEASE EXPIRED AT MAX ATTEMPTS
+    async recoverExpiredLeases(now, maxAttempts) {
+        const result = await scheduleItemModel.updateMany({
+            deletedAt: null,
+            "reminder.deliveryStatus": "processing",
+            "reminder.leaseExpiresAt": { $lte: now },
+            "reminder.attempts": { $gte: maxAttempts }
+        }, {
+            $set: {
+                "reminder.deliveryStatus": "failed",
+                "reminder.nextRetryAt": null,
+                "reminder.leaseExpiresAt": null,
+                "reminder.lastError": "Processing lease expired after reaching maximum delivery attempts."
+            }
+        });
+        return result.modifiedCount;
+    }
+    async markReminderSent(itemId, date, sentAt) {
         if (!Types.ObjectId.isValid(itemId)) {
             return false;
         }
         const result = await scheduleItemModel.updateOne({
             _id: new Types.ObjectId(itemId),
-            date,
-            "reminder.enabled": true,
-            "reminder.lastSentFor": {
-                $ne: date
-            },
-            isCompleted: false,
             deletedAt: null
         }, {
             $set: {
-                "reminder.lastSentFor": date
+                "reminder.deliveryStatus": "sent",
+                "reminder.lastSentFor": date,
+                "reminder.sentAt": sentAt,
+                "reminder.nextRetryAt": null,
+                "reminder.leaseExpiresAt": null,
+                "reminder.lastError": null
+            }
+        });
+        return result.modifiedCount > 0;
+    }
+    async scheduleReminderRetry(itemId, expectedAttempt, nextRetryAt, errorMessage) {
+        if (!Types.ObjectId.isValid(itemId)) {
+            return false;
+        }
+        const result = await scheduleItemModel.updateOne({
+            _id: new Types.ObjectId(itemId),
+            deletedAt: null,
+            "reminder.deliveryStatus": "processing",
+            "reminder.attempts": expectedAttempt
+        }, {
+            $set: {
+                "reminder.deliveryStatus": "pending",
+                "reminder.nextRetryAt": nextRetryAt,
+                "reminder.leaseExpiresAt": null,
+                "reminder.lastError": errorMessage.slice(0, 500)
+            }
+        });
+        return result.modifiedCount > 0;
+    }
+    async markReminderFailed(itemId, expectedAttempt, errorMessage) {
+        if (!Types.ObjectId.isValid(itemId)) {
+            return false;
+        }
+        const result = await scheduleItemModel.updateOne({
+            _id: new Types.ObjectId(itemId),
+            deletedAt: null,
+            "reminder.deliveryStatus": "processing",
+            "reminder.attempts": expectedAttempt
+        }, {
+            $set: {
+                "reminder.deliveryStatus": "failed",
+                "reminder.nextRetryAt": null,
+                "reminder.leaseExpiresAt": null,
+                "reminder.lastError": errorMessage.slice(0, 500)
             }
         });
         return result.modifiedCount > 0;

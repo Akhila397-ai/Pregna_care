@@ -11,6 +11,7 @@ export declare const TYPES: {
     PaymentRepository: symbol;
     ScheduleRepository: symbol;
     PushSubscriptionRepository: symbol;
+    AiChatRepository: symbol;
     AuthService: symbol;
     AdminService: symbol;
     DoctorService: symbol;
@@ -20,11 +21,14 @@ export declare const TYPES: {
     ScheduleSevice: symbol;
     PushSubscriptionService: symbol;
     ScheduleReminderService: symbol;
+    AiGateway: symbol;
+    AiService: symbol;
     AuthController: symbol;
     AdminController: symbol;
     DoctorController: symbol;
     SubscriptionController: symbol;
     ScheduleController: symbol;
     PushSubscriptionController: symbol;
+    AiController: symbol;
 };
 //# sourceMappingURL=types.d.ts.map

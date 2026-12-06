@@ -12,6 +12,7 @@ export const TYPES = {
     PaymentRepository: Symbol.for("PaymentRepository"),
     ScheduleRepository: Symbol.for("ScheduleRepository"),
     PushSubscriptionRepository: Symbol.for("PushSubscriptionRepository"),
+    AiChatRepository: Symbol.for("AiChatRepository"),
     // Services
     AuthService: Symbol.for("AuthService"),
     AdminService: Symbol.for("AdminService"),
@@ -22,12 +23,15 @@ export const TYPES = {
     ScheduleSevice: Symbol.for("ScheduleService"),
     PushSubscriptionService: Symbol.for("PushSubscriptionService"),
     ScheduleReminderService: Symbol.for("ScheduleReminderService"),
+    AiGateway: Symbol.for("AiGateway"),
+    AiService: Symbol.for("AiService"),
     // Controllers
     AuthController: Symbol.for("AuthController"),
     AdminController: Symbol.for("AdminController"),
     DoctorController: Symbol.for("DoctorController"),
     SubscriptionController: Symbol.for("SubscriptionController"),
     ScheduleController: Symbol.for("ScheduleController"),
-    PushSubscriptionController: Symbol.for("PushSubscriptionController")
+    PushSubscriptionController: Symbol.for("PushSubscriptionController"),
+    AiController: Symbol.for("AiController")
 };
 //# sourceMappingURL=types.js.map

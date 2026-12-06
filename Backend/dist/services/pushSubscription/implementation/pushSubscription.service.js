@@ -15,17 +15,55 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const webpush = require("web-push");
 import { TYPES } from "../../../container/types.js";
+import { env } from "../../../config/env.js";
+import { logger } from "../../../shared/logger/logger.js";
+const getErrorStatusCode = (error) => {
+    if (typeof error === "object" && error !== null && "statusCode" in error) {
+        const code = error.statusCode;
+        return typeof code === "number" ? code : undefined;
+    }
+    return undefined;
+};
+const getErrorMessage = (error) => {
+    if (error instanceof Error)
+        return error.message;
+    if (typeof error === "string")
+        return error;
+    return "Unknown web-push delivery error";
+};
 let PushSubscriptionService = class PushSubscriptionService {
     pushSubscriptionRepository;
+    vapidConfigured = false;
     constructor(pushSubscriptionRepository) {
         this.pushSubscriptionRepository = pushSubscriptionRepository;
-        const publicKey = process.env.VAPID_PUBLIC_KEY;
-        const privateKey = process.env.VAPID_PRIVATE_KEY;
-        const subject = process.env.VAPID_SUBJECT;
-        if (!publicKey || !privateKey || !subject) {
+        const configured = this.tryConfigureVapid();
+        if (!configured && env.NODE_ENV === "production") {
             throw new Error("Missing VAPID environment variables.");
         }
+        if (!configured) {
+            logger.warn("[PushSubscriptionService] VAPID environment variables are not configured; push delivery is disabled until configured.");
+        }
+    }
+    tryConfigureVapid() {
+        if (this.vapidConfigured)
+            return true;
+        const publicKey = process.env.VAPID_PUBLIC_KEY?.trim() || env.VAPID_PUBLIC_KEY;
+        const privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || env.VAPID_PRIVATE_KEY;
+        const subject = process.env.VAPID_SUBJECT?.trim() || env.VAPID_SUBJECT;
+        if (!publicKey || !privateKey || !subject) {
+            return false;
+        }
         webpush.setVapidDetails(subject, publicKey, privateKey);
+        this.vapidConfigured = true;
+        return true;
+    }
+    ensureVapidConfigured() {
+        if (!this.tryConfigureVapid()) {
+            throw new Error("Missing VAPID environment variables.");
+        }
+    }
+    async sendWebPushNotification(subscription, payload) {
+        await webpush.sendNotification(subscription, payload);
     }
     async subscribe(data) {
         if (!data.endpoint ||
@@ -45,6 +83,7 @@ let PushSubscriptionService = class PushSubscriptionService {
         await this.pushSubscriptionRepository.deleteByEndpoint(userId, endpoint);
     }
     async sendNotification(userId, payload) {
+        this.ensureVapidConfigured();
         const subscriptions = await this.getSubscriptions(userId);
         if (subscriptions.length === 0) {
             throw new Error("No push subscriptions found for this user.");
@@ -54,7 +93,11 @@ let PushSubscriptionService = class PushSubscriptionService {
             body: payload.body,
             url: payload.url ?? "/",
         });
-        const results = await Promise.allSettled(subscriptions.map(async (subscription) => {
+        let deliveredCount = 0;
+        let expiredRemovedCount = 0;
+        let failedCount = 0;
+        const errors = [];
+        await Promise.allSettled(subscriptions.map(async (subscription) => {
             const pushSubscription = {
                 endpoint: subscription.endpoint,
                 keys: {
@@ -63,26 +106,38 @@ let PushSubscriptionService = class PushSubscriptionService {
                 },
             };
             try {
-                await webpush.sendNotification(pushSubscription, notificationPayload);
+                await this.sendWebPushNotification(pushSubscription, notificationPayload);
+                deliveredCount += 1;
             }
             catch (error) {
-                const statusCode = typeof error === "object" &&
-                    error !== null &&
-                    "statusCode" in error
-                    ? error.statusCode
-                    : undefined;
+                const statusCode = getErrorStatusCode(error);
                 if (statusCode === 404 || statusCode === 410) {
                     await this.pushSubscriptionRepository.deleteByEndpoint(userId, subscription.endpoint);
+                    expiredRemovedCount += 1;
+                    logger.warn("[PushSubscriptionService] Removed expired push subscription", { userId, statusCode });
                     return;
                 }
-                throw error;
+                failedCount += 1;
+                const message = statusCode
+                    ? `HTTP ${statusCode}: ${getErrorMessage(error)}`
+                    : getErrorMessage(error);
+                errors.push(message);
+                logger.error("[PushSubscriptionService] Push notification delivery failed for subscription", { userId, statusCode, error: message });
             }
         }));
-        const failed = results.filter((result) => result.status === "rejected");
-        if (failed.length > 0) {
-            console.error(`${failed.length} push notification(s) failed.`);
-            throw new Error("One or more push notifications could not be delivered.");
+        if (deliveredCount === 0) {
+            if (expiredRemovedCount === subscriptions.length) {
+                throw new Error("All push subscriptions for this user expired and were removed.");
+            }
+            throw new Error(errors[0] || "One or more push notifications could not be delivered.");
         }
+        return {
+            totalSubscriptions: subscriptions.length,
+            deliveredCount,
+            expiredRemovedCount,
+            failedCount,
+            errors,
+        };
     }
 };
 PushSubscriptionService = __decorate([

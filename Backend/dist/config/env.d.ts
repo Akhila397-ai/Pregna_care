@@ -18,6 +18,16 @@ interface EnvironmentConfig {
     GOOGLE_CLIENT_ID?: string;
     RAZORPAY_KEY_ID?: string;
     RAZORPAY_KEY_SECRET?: string;
+    VAPID_PUBLIC_KEY?: string;
+    VAPID_PRIVATE_KEY?: string;
+    VAPID_SUBJECT?: string;
+    REMINDER_MAX_ATTEMPTS: number;
+    REMINDER_RETRY_BASE_DELAY_MS: number;
+    REMINDER_LEASE_DURATION_MS: number;
+    REMINDER_BATCH_SIZE: number;
+    AI_API_KEY?: string;
+    AI_MODEL: string;
+    AI_MAX_HISTORY: number;
 }
 export declare const env: EnvironmentConfig;
 export {};

@@ -7,7 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "lint": "eslint src",
-    "test": "tsx --test tests/step1-reliable-delivery.test.ts",
+    "test": "tsx --test tests/step1-reliable-delivery.test.ts tests/ai-chat.repository.test.ts",
     "seed:admin": "tsx src/seed/admin.seed.ts"
   },
   "keywords": [],

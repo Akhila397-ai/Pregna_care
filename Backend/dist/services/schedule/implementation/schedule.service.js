@@ -114,7 +114,16 @@ let ScheduleSevice = class ScheduleSevice {
         if (dto.recurrence !== undefined) {
             validateRecurrence(dto.recurrence, dto.date ?? existing.date);
         }
-        const updated = await this.scheduleRepository.updateItem(itemId, userId, dto);
+        const dateChanged = dto.date !== undefined && dto.date !== existing.date;
+        const reminderEnabledChanged = dto.reminder !== undefined &&
+            dto.reminder.enabled !== (existing.reminder?.enabled ?? false);
+        const reminderTimeChanged = dto.reminder !== undefined &&
+            dto.reminder.reminderTime !== existing.reminder?.reminderTime;
+        const resetReminderDelivery = dateChanged || reminderEnabledChanged || reminderTimeChanged;
+        const updated = await this.scheduleRepository.updateItem(itemId, userId, {
+            ...dto,
+            resetReminderDelivery
+        });
         if (!updated) {
             throw new NotFoundError("Task not found.");
         }

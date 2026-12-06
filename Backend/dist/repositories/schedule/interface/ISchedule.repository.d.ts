@@ -30,6 +30,7 @@ export interface UpdateScheduleItemData {
         frequency: RecurrenceFrequency;
         endDate?: string;
     };
+    resetReminderDelivery?: boolean;
 }
 export interface IScheduleRepository {
     createitem(data: CreateScheduleItemData): Promise<IScheduleItemDocument>;
@@ -40,7 +41,11 @@ export interface IScheduleRepository {
     updateItem(itemId: string, userId: string, data: UpdateScheduleItemData): Promise<IScheduleItemDocument | null>;
     setCompleted(itemId: string, userId: string, isCompleted: boolean): Promise<IScheduleItemDocument | null>;
     deleteItem(itemId: string, userId: string): Promise<boolean>;
-    findDueReminders(date: string, currentTime: string): Promise<IScheduleItemDocument[]>;
-    claimReminder(itemId: string, date: string): Promise<boolean>;
+    findDueReminders(date: string, currentTime: string, now: Date, maxAttempts: number, limit?: number): Promise<IScheduleItemDocument[]>;
+    claimReminder(itemId: string, date: string, currentTime: string, now: Date, leaseExpiresAt: Date, maxAttempts: number): Promise<IScheduleItemDocument | null>;
+    recoverExpiredLeases(now: Date, maxAttempts: number): Promise<number>;
+    markReminderSent(itemId: string, date: string, sentAt: Date): Promise<boolean>;
+    scheduleReminderRetry(itemId: string, expectedAttempt: number, nextRetryAt: Date, errorMessage: string): Promise<boolean>;
+    markReminderFailed(itemId: string, expectedAttempt: number, errorMessage: string): Promise<boolean>;
 }
 //# sourceMappingURL=ISchedule.repository.d.ts.map

@@ -3,6 +3,8 @@ export declare const SCHEDULE_CATEGORIES: readonly ["medication", "nutrition", "
 export type ScheduleCategory = (typeof SCHEDULE_CATEGORIES)[number];
 export type ScheduleSource = "patient" | "template" | "doctor";
 export type RecurrenceFrequency = "none" | "daily" | "weekly";
+export declare const REMINDER_DELIVERY_STATUSES: readonly ["pending", "processing", "sent", "failed"];
+export type ReminderDeliveryStatus = (typeof REMINDER_DELIVERY_STATUSES)[number];
 export interface IScheduleItemDocument extends Document {
     userId: mongoose.Types.ObjectId;
     title: string;
@@ -16,6 +18,13 @@ export interface IScheduleItemDocument extends Document {
         enabled: boolean;
         reminderTime?: string;
         lastSentFor?: string | null;
+        deliveryStatus: ReminderDeliveryStatus;
+        attempts: number;
+        lastAttemptAt?: Date | null;
+        nextRetryAt?: Date | null;
+        sentAt?: Date | null;
+        leaseExpiresAt?: Date | null;
+        lastError?: string | null;
     };
     recurrence: {
         frequency: RecurrenceFrequency;

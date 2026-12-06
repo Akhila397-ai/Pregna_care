@@ -1,7 +1,15 @@
-import { ScheduleCategory, ScheduleSource, RecurrenceFrequency } from "../models/scheduleItem.model.js";
+import { ScheduleCategory, ScheduleSource, RecurrenceFrequency, ReminderDeliveryStatus } from "../models/scheduleItem.model.js";
 export interface ScheduleReminderDTO {
     enabled: boolean;
     reminderTime?: string;
+}
+export interface ScheduleReminderStatusDTO extends ScheduleReminderDTO {
+    deliveryStatus?: ReminderDeliveryStatus;
+    attempts?: number;
+    lastAttemptAt?: string | null;
+    nextRetryAt?: string | null;
+    sentAt?: string | null;
+    lastError?: string | null;
 }
 export interface ScheduleRecurrenceDTO {
     frequency: RecurrenceFrequency;
@@ -16,7 +24,7 @@ export interface ScheduleItemDTO {
     notes?: string;
     isCompleted: boolean;
     completedAt?: string;
-    reminder: ScheduleReminderDTO;
+    reminder: ScheduleReminderStatusDTO;
     recurrence: ScheduleRecurrenceDTO;
     source: ScheduleSource;
     createdAt: string;

@@ -37,6 +37,9 @@ interface EnvironmentConfig {
   REMINDER_RETRY_BASE_DELAY_MS: number;
   REMINDER_LEASE_DURATION_MS: number;
   REMINDER_BATCH_SIZE: number;
+  AI_API_KEY?: string;
+  AI_MODEL: string;
+  AI_MAX_HISTORY: number;
 }
 
 function parsePositiveInt(value: string | undefined, fallback: number, min: number): number {
@@ -88,6 +91,9 @@ function validateEnv(): EnvironmentConfig {
     REMINDER_RETRY_BASE_DELAY_MS: parsePositiveInt(process.env.REMINDER_RETRY_BASE_DELAY_MS, 60_000, 1_000),
     REMINDER_LEASE_DURATION_MS: parsePositiveInt(process.env.REMINDER_LEASE_DURATION_MS, 120_000, 10_000),
     REMINDER_BATCH_SIZE: parsePositiveInt(process.env.REMINDER_BATCH_SIZE, 100, 1),
+        AI_API_KEY: process.env.AI_API_KEY?.trim(),
+    AI_MODEL: process.env.AI_MODEL?.trim() || "gemini-2.5-flash",
+    AI_MAX_HISTORY: parsePositiveInt(process.env.AI_MAX_HISTORY, 12, 2),
   };
 }
 
