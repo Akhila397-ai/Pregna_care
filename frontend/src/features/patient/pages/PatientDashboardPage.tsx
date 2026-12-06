@@ -32,6 +32,7 @@ import { SubscriptionView } from '@/features/subscription/components/Subscriptio
 import { PremiumGate } from '@/features/subscription/components/PremiumGate';
 import { useSubscriptionBootstrap } from '@/features/subscription/hooks/useSubscription';
 import { ScheduleView } from '@/features/schedule/components/ScheduleView';
+import { AiAssistantView } from '@/features/ai/components/AiAssistantView';
 
 
 type ViewMode =
@@ -581,9 +582,9 @@ const PatientDashboardPage: React.FC = () => {
             <PatientPlaceholderView title="Care" description="Your care team, prescriptions and consultation notes." />
           )}
                    {viewMode === 'subscription' && <SubscriptionView />}
-          {viewMode === 'ai' && (
+         {viewMode === 'ai' && (
             <PremiumGate feature="AI Assistant" description="Ask pregnancy and health questions any time with Premium.">
-              <PatientPlaceholderView title="AI Assistant" description="Coming soon." />
+              <AiAssistantView />
             </PremiumGate>
           )}
            {viewMode === 'schedule' && (

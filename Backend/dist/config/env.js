@@ -7,6 +7,13 @@ dotenv.config();
 if (!process.env.MONGO_URI) {
     dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 }
+function parsePositiveInt(value, fallback, min) {
+    const parsed = value ? Number.parseInt(value, 10) : Number.NaN;
+    if (Number.isNaN(parsed) || parsed < min) {
+        return fallback;
+    }
+    return parsed;
+}
 function validateEnv() {
     const isProduction = process.env.NODE_ENV === "production";
     const requiredVars = [
@@ -38,6 +45,16 @@ function validateEnv() {
         GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID,
         RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID?.trim(),
         RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET?.trim(),
+        VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY?.trim(),
+        VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY?.trim(),
+        VAPID_SUBJECT: process.env.VAPID_SUBJECT?.trim(),
+        REMINDER_MAX_ATTEMPTS: parsePositiveInt(process.env.REMINDER_MAX_ATTEMPTS, 3, 1),
+        REMINDER_RETRY_BASE_DELAY_MS: parsePositiveInt(process.env.REMINDER_RETRY_BASE_DELAY_MS, 60_000, 1_000),
+        REMINDER_LEASE_DURATION_MS: parsePositiveInt(process.env.REMINDER_LEASE_DURATION_MS, 120_000, 10_000),
+        REMINDER_BATCH_SIZE: parsePositiveInt(process.env.REMINDER_BATCH_SIZE, 100, 1),
+        AI_API_KEY: process.env.AI_API_KEY?.trim(),
+        AI_MODEL: process.env.AI_MODEL?.trim() || "gemini-2.5-flash",
+        AI_MAX_HISTORY: parsePositiveInt(process.env.AI_MAX_HISTORY, 12, 2),
     };
 }
 export const env = validateEnv();

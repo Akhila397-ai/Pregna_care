@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 import { inject, injectable } from "inversify";
 import { TYPES } from "../../../container/types.js";
+import { logger } from "../../../shared/logger/logger.js";
 let PushSubscriptionController = class PushSubscriptionController {
     pushSubscriptionService;
     constructor(pushSubscriptionService) {
@@ -47,7 +48,7 @@ let PushSubscriptionController = class PushSubscriptionController {
             });
         }
         catch (error) {
-            console.error("PushSubscriptionController.subscribe:", error);
+            logger.error("PushSubscriptionController.subscribe:", error);
             res.status(500).json({
                 success: false,
                 message: "Unable to save browser subscription.",
@@ -72,7 +73,7 @@ let PushSubscriptionController = class PushSubscriptionController {
             });
         }
         catch (error) {
-            console.error("PushSubscriptionController.unsubscribe:", error);
+            logger.error("PushSubscriptionController.unsubscribe:", error);
             res.status(500).json({
                 success: false,
                 message: "Unable to remove browser subscription.",
@@ -85,7 +86,7 @@ let PushSubscriptionController = class PushSubscriptionController {
             await this.pushSubscriptionService.sendNotification(userId, {
                 title: "PregnaCare Test Notification",
                 body: "Congratulations! Your browser push notification is working.",
-                url: "/schedule",
+                url: "/dashboard/schedule",
             });
             res.status(200).json({
                 success: true,
@@ -93,7 +94,7 @@ let PushSubscriptionController = class PushSubscriptionController {
             });
         }
         catch (error) {
-            console.error("PushSubscriptionController.sendTestNotification:", error);
+            logger.error("PushSubscriptionController.sendTestNotification:", error);
             res.status(500).json({
                 success: false,
                 message: error instanceof Error

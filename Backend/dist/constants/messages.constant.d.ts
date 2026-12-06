@@ -53,5 +53,10 @@ export declare const HttpResponse: {
     readonly WRONG_PORTAL_USER: "Access denied. This portal is for patients only. Please use the Doctor or Admin login page.";
     readonly WRONG_PORTAL_DOCTOR: "Access denied. This portal is for doctors only. Please use the Doctor Login page.";
     readonly WRONG_PORTAL_ADMIN: "Access denied. This portal is for administrators only.";
+    readonly AI_CHAT_NOT_FOUND: "This conversation could not be found.";
+    readonly AI_CHAT_DELETED: "Conversation deleted successfully.";
+    readonly AI_UNAVAILABLE: "The assistant is unavailable right now. Please try again shortly.";
+    readonly AI_MESSAGE_REQUIRED: "Please type a message.";
+    readonly AI_MESSAGE_TOO_LONG: "Your message is too long. Please keep it under 1000 characters.";
 };
 //# sourceMappingURL=messages.constant.d.ts.map

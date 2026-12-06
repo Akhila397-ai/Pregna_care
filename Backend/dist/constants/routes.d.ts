@@ -74,5 +74,11 @@ export declare const ROUTES: {
         readonly PUSH_SUBSCRIBE: "/push/subscribe";
         readonly PUSH_UNSUBSCRIBE: "/push/unsubscribe";
     };
+    readonly AI: {
+        readonly BASE: "/api/ai";
+        readonly CHAT: "/chat";
+        readonly CHATS: "/chats";
+        readonly CHAT_DETAIL: "/chats/:chatId";
+    };
 };
 //# sourceMappingURL=routes.d.ts.map

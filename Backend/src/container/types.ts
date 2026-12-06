@@ -8,6 +8,9 @@ import { ScheduleController } from "../controllers/schedule/implementation/sched
 import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
 import { PushSubscriptionService } from "../services/pushSubscription/implementation/pushSubscription.service.js";
 import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
+import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.repository.js";
+import { AiController } from "../controllers/ai/implementation/ai.controller.js";
+
 
 
 export const TYPES = {
@@ -24,6 +27,7 @@ export const TYPES = {
   PaymentRepository: Symbol.for("PaymentRepository"),
   ScheduleRepository: Symbol.for("ScheduleRepository"),
   PushSubscriptionRepository: Symbol.for("PushSubscriptionRepository"),
+  AiChatRepository: Symbol.for("AiChatRepository"),
 
 
   // Services
@@ -36,6 +40,9 @@ export const TYPES = {
   ScheduleSevice: Symbol.for("ScheduleService"),
   PushSubscriptionService: Symbol.for("PushSubscriptionService"),
   ScheduleReminderService: Symbol.for("ScheduleReminderService"),
+  AiGateway: Symbol.for("AiGateway"),
+  AiService: Symbol.for("AiService"),
+  
 
   // Controllers
   AuthController: Symbol.for("AuthController"),
@@ -43,5 +50,6 @@ export const TYPES = {
   DoctorController: Symbol.for("DoctorController"),
   SubscriptionController: Symbol.for("SubscriptionController"),
   ScheduleController: Symbol.for("ScheduleController"),
-  PushSubscriptionController: Symbol.for("PushSubscriptionController")
+  PushSubscriptionController: Symbol.for("PushSubscriptionController"),
+  AiController: Symbol.for("AiController")
 };

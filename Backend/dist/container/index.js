@@ -13,6 +13,7 @@ import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/imp
 import { PaymentRepository } from "../repositories/payment/implementation/payment.repository.js";
 import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
 import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
+import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.repository.js";
 import { EmailService } from "../services/email/implementation/email.service.js";
 import { AuthService } from "../services/auth/implementation/auth.service.js";
 import { AdminService } from "../services/admin/implementation/admin.service.js";
@@ -21,6 +22,8 @@ import { Razorpaygateway } from "../services/payment/implementation/razorpay.gat
 import { SubscriptionService } from "../services/subscription/implementation/subscription.service.js";
 import { PushSubscriptionService } from "../services/pushSubscription/implementation/pushSubscription.service.js";
 import { ScheduleReminderService } from "../services/scheduleReminder/implementation/scheduleReminder.service.js";
+import { GeminiGateway } from "../services/ai/implementation/gemini.gateway.js";
+import { AiService } from "../services/ai/implementation/ai.service.js";
 import { AuthController } from "../controllers/auth/implementation/auth.controller.js";
 import { AdminController } from "../controllers/admin/implementation/admin.controller.js";
 import { DoctorController } from "../controllers/doctor/implementation/doctor.controller.js";
@@ -28,6 +31,7 @@ import { SubscriptionController } from "../controllers/subscription/implementati
 import { ScheduleSevice } from "../services/schedule/implementation/schedule.service.js";
 import { ScheduleController } from "../controllers/schedule/implementation/schedule.controller.js";
 import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
+import { AiController } from "../controllers/ai/implementation/ai.controller.js";
 const container = new Container();
 // Repositories
 container.bind(TYPES.UserRepository).to(UserRepository);
@@ -43,6 +47,7 @@ container.bind(TYPES.PaymentRepository).to(PaymentRepository);
 container.bind(TYPES.PaymentGateway).to(Razorpaygateway);
 container.bind(TYPES.ScheduleRepository).to(ScheduleRepository);
 container.bind(TYPES.PushSubscriptionRepository).to(PushSubscriptionRepository);
+container.bind(TYPES.AiChatRepository).to(AiChatRepository);
 // Services
 container.bind(TYPES.EmailService).to(EmailService);
 container.bind(TYPES.AuthService).to(AuthService);
@@ -52,6 +57,8 @@ container.bind(TYPES.SubscriptionService).to(SubscriptionService);
 container.bind(TYPES.ScheduleSevice).to(ScheduleSevice);
 container.bind(TYPES.PushSubscriptionService).to(PushSubscriptionService);
 container.bind(TYPES.ScheduleReminderService).to(ScheduleReminderService);
+container.bind(TYPES.AiGateway).to(GeminiGateway);
+container.bind(TYPES.AiService).to(AiService);
 // Controllers
 container.bind(TYPES.AuthController).to(AuthController);
 container.bind(TYPES.AdminController).to(AdminController);
@@ -59,5 +66,6 @@ container.bind(TYPES.DoctorController).to(DoctorController);
 container.bind(TYPES.SubscriptionController).to(SubscriptionController);
 container.bind(TYPES.ScheduleController).to(ScheduleController);
 container.bind(TYPES.PushSubscriptionController).to(PushSubscriptionController);
+container.bind(TYPES.AiController).to(AiController);
 export { container };
 //# sourceMappingURL=index.js.map

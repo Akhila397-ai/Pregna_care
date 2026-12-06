@@ -26,6 +26,8 @@ import { PaymentRepository } from "../repositories/payment/implementation/paymen
 import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
 import type { IPushSubscriptionRepository } from "../repositories/pushSubscription/interface/IPushSubscription.repository.js";
 import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
+import { IAiChatRepository } from "../repositories/aiChat/interface/IAiChat.repository.js";
+import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -44,6 +46,10 @@ import type { IPushSubscriptionService } from "../services/pushSubscription/inte
 import  { PushSubscriptionService } from "../services/pushSubscription/implementation/pushSubscription.service.js";
 import type { IScheduleReminderService } from "../services/scheduleReminder/interface/IScheduleReminder.service.js";
 import { ScheduleReminderService } from "../services/scheduleReminder/implementation/scheduleReminder.service.js";
+import { IAiGateway } from "../services/ai/interface/IAiGateway.service.js";
+import { GeminiGateway } from "../services/ai/implementation/gemini.gateway.js";
+import { IAiService } from "../services/ai/interface/IAi.service.js";
+import { AiService } from "../services/ai/implementation/ai.service.js";
 
 // Controllers
 import { IAuthController } from "../controllers/auth/interface/IAuth.controller.js";
@@ -61,6 +67,8 @@ import { ScheduleController } from "../controllers/schedule/implementation/sched
 import { IScheduleRepository } from "../repositories/schedule/interface/ISchedule.repository.js";
 import type { IPushSubscriptionController } from "../controllers/pushSubscription/interface/IPushSubscription.controller.js";
 import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
+import { IAiController } from "../controllers/ai/interface/IAi.controller.js";
+import { AiController } from "../controllers/ai/implementation/ai.controller.js";
 
 const container = new Container();
 
@@ -78,6 +86,7 @@ container.bind<IPaymentRepository>(TYPES.PaymentRepository).to(PaymentRepository
 container.bind<IPaymentGateway>(TYPES.PaymentGateway).to(Razorpaygateway);
 container.bind<IScheduleRepository>(TYPES.ScheduleRepository).to(ScheduleRepository);
 container.bind<IPushSubscriptionRepository>(TYPES.PushSubscriptionRepository).to(PushSubscriptionRepository);
+container.bind<IAiChatRepository>(TYPES.AiChatRepository).to(AiChatRepository);
 
 
 // Services
@@ -89,6 +98,8 @@ container.bind<ISubscriptionService>(TYPES.SubscriptionService).to(SubscriptionS
 container.bind<IScheduleService>(TYPES.ScheduleSevice).to(ScheduleSevice)
 container.bind<IPushSubscriptionService>(TYPES.PushSubscriptionService).to(PushSubscriptionService);
 container.bind<IScheduleReminderService>(TYPES.ScheduleReminderService).to(ScheduleReminderService);
+container.bind<IAiGateway>(TYPES.AiGateway).to(GeminiGateway);
+container.bind<IAiService>(TYPES.AiService).to(AiService);
 
 // Controllers
 container.bind<IAuthController>(TYPES.AuthController).to(AuthController);
@@ -97,5 +108,6 @@ container.bind<IDoctorController>(TYPES.DoctorController).to(DoctorController);
 container.bind<ISubscriptionController>(TYPES.SubscriptionController).to(SubscriptionController);
 container.bind<IScheduleController>(TYPES.ScheduleController).to(ScheduleController)
 container.bind<IPushSubscriptionController>(TYPES.PushSubscriptionController).to(PushSubscriptionController);
+container.bind<IAiController>(TYPES.AiController).to(AiController);
 
 export { container };

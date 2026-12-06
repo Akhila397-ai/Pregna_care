@@ -7,4 +7,5 @@ export enum HttpStatus {
   INTERNAL_SERVER_ERROR = 500,
   CONFLICT = 409,
   FORBIDDEN = 403,
+  SERVICE_UNAVAILABLE = 503,
 }

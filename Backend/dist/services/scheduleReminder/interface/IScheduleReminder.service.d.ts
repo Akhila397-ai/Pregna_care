@@ -1,4 +1,4 @@
 export interface IScheduleReminderService {
-    processDueReminders(): Promise<void>;
+    processDueReminders(now?: Date): Promise<void>;
 }
 //# sourceMappingURL=IScheduleReminder.service.d.ts.map
