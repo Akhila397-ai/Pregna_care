@@ -3,6 +3,7 @@ import { inject, injectable } from "inversify";
 import type { Request, Response } from "express";
 
 import { TYPES } from "../../../container/types.js";
+import { logger } from "../../../shared/logger/logger.js";
 import type { IPushSubscriptionService } from "../../../services/pushSubscription/interface/IPushSubscription.service.js";
 import type { IPushSubscriptionController } from "../interface/IPushSubscription.controller.js";
 
@@ -49,7 +50,7 @@ export class PushSubscriptionController
         message: "Browser notifications enabled successfully.",
       });
     } catch (error: unknown) {
-      console.error("PushSubscriptionController.subscribe:", error);
+      logger.error("PushSubscriptionController.subscribe:", error);
 
       res.status(500).json({
         success: false,
@@ -78,7 +79,7 @@ export class PushSubscriptionController
         message: "Browser notifications disabled successfully.",
       });
     } catch (error: unknown) {
-      console.error("PushSubscriptionController.unsubscribe:", error);
+      logger.error("PushSubscriptionController.unsubscribe:", error);
 
       res.status(500).json({
         success: false,
@@ -98,7 +99,7 @@ export class PushSubscriptionController
       {
         title: "PregnaCare Test Notification",
         body: "Congratulations! Your browser push notification is working.",
-        url: "/schedule",
+        url: "/dashboard/schedule",
       }
     );
 
@@ -107,7 +108,7 @@ export class PushSubscriptionController
       message: "Test notification sent successfully.",
     });
   } catch (error: unknown) {
-    console.error(
+    logger.error(
       "PushSubscriptionController.sendTestNotification:",
       error
     );
