@@ -30,6 +30,21 @@ interface EnvironmentConfig {
   GOOGLE_CLIENT_ID?: string;
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  REMINDER_MAX_ATTEMPTS: number;
+  REMINDER_RETRY_BASE_DELAY_MS: number;
+  REMINDER_LEASE_DURATION_MS: number;
+  REMINDER_BATCH_SIZE: number;
+}
+
+function parsePositiveInt(value: string | undefined, fallback: number, min: number): number {
+  const parsed = value ? Number.parseInt(value, 10) : Number.NaN;
+  if (Number.isNaN(parsed) || parsed < min) {
+    return fallback;
+  }
+  return parsed;
 }
 
 function validateEnv(): EnvironmentConfig {
@@ -66,6 +81,13 @@ function validateEnv(): EnvironmentConfig {
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID,
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID?.trim(),
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET?.trim(),
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY?.trim(),
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY?.trim(),
+    VAPID_SUBJECT: process.env.VAPID_SUBJECT?.trim(),
+    REMINDER_MAX_ATTEMPTS: parsePositiveInt(process.env.REMINDER_MAX_ATTEMPTS, 3, 1),
+    REMINDER_RETRY_BASE_DELAY_MS: parsePositiveInt(process.env.REMINDER_RETRY_BASE_DELAY_MS, 60_000, 1_000),
+    REMINDER_LEASE_DURATION_MS: parsePositiveInt(process.env.REMINDER_LEASE_DURATION_MS, 120_000, 10_000),
+    REMINDER_BATCH_SIZE: parsePositiveInt(process.env.REMINDER_BATCH_SIZE, 100, 1),
   };
 }
 

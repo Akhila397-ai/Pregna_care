@@ -24,6 +24,16 @@ export type RecurrenceFrequency =
     | "daily"
     | "weekly";
 
+export const REMINDER_DELIVERY_STATUSES = [
+    "pending",
+    "processing",
+    "sent",
+    "failed"
+] as const;
+
+export type ReminderDeliveryStatus =
+    (typeof REMINDER_DELIVERY_STATUSES)[number];
+
 export interface IScheduleItemDocument extends Document {
     userId: mongoose.Types.ObjectId;
 
@@ -37,11 +47,18 @@ export interface IScheduleItemDocument extends Document {
     isCompleted: boolean;
     completedAt?: Date;
 
-   reminder: {
-    enabled: boolean;
-    reminderTime?: string;
-    lastSentFor?: string | null;
-};
+    reminder: {
+        enabled: boolean;
+        reminderTime?: string;
+        lastSentFor?: string | null;
+        deliveryStatus: ReminderDeliveryStatus;
+        attempts: number;
+        lastAttemptAt?: Date | null;
+        nextRetryAt?: Date | null;
+        sentAt?: Date | null;
+        leaseExpiresAt?: Date | null;
+        lastError?: string | null;
+    };
 
     recurrence: {
         frequency: RecurrenceFrequency;
@@ -103,18 +120,49 @@ const ScheduleItemSchema =
             },
 
             reminder: {
-            enabled: {
-                type: Boolean,
-                default: false
+                enabled: {
+                    type: Boolean,
+                    default: false
+                },
+                reminderTime: {
+                    type: String
+                },
+                lastSentFor: {
+                    type: String,
+                    default: null
+                },
+                deliveryStatus: {
+                    type: String,
+                    enum: [...REMINDER_DELIVERY_STATUSES],
+                    default: "pending"
+                },
+                attempts: {
+                    type: Number,
+                    default: 0,
+                    min: 0
+                },
+                lastAttemptAt: {
+                    type: Date,
+                    default: null
+                },
+                nextRetryAt: {
+                    type: Date,
+                    default: null
+                },
+                sentAt: {
+                    type: Date,
+                    default: null
+                },
+                leaseExpiresAt: {
+                    type: Date,
+                    default: null
+                },
+                lastError: {
+                    type: String,
+                    default: null,
+                    maxlength: 500
+                }
             },
-            reminderTime: {
-                type: String
-            },
-            lastSentFor: {
-                type: String,
-                default: null
-            }
-        },
 
             recurrence: {
                 frequency: {
@@ -148,6 +196,26 @@ ScheduleItemSchema.index({
     date: 1,
     time: 1
 });
+
+ScheduleItemSchema.index(
+    {
+        deletedAt: 1,
+        isCompleted: 1,
+        "reminder.enabled": 1,
+        "reminder.deliveryStatus": 1,
+        date: 1,
+        "reminder.reminderTime": 1
+    },
+    { name: "idx_schedule_due_reminders" }
+);
+
+ScheduleItemSchema.index(
+    {
+        "reminder.deliveryStatus": 1,
+        "reminder.leaseExpiresAt": 1
+    },
+    { name: "idx_schedule_reminder_lease" }
+);
 
 export default
     (mongoose.models.ScheduleItem as

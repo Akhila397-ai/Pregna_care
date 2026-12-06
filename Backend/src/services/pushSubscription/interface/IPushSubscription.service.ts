@@ -11,6 +11,14 @@ export interface PushNotificationPayload {
   url?: string;
 }
 
+export interface PushDeliveryResult {
+  totalSubscriptions: number;
+  deliveredCount: number;
+  expiredRemovedCount: number;
+  failedCount: number;
+  errors: string[];
+}
+
 export interface IPushSubscriptionService {
   subscribe(data: SavePushSubscriptionData): Promise<void>;
 
@@ -26,5 +34,5 @@ export interface IPushSubscriptionService {
   sendNotification(
     userId: string,
     payload: PushNotificationPayload
-  ): Promise<void>;
+  ): Promise<PushDeliveryResult>;
 }

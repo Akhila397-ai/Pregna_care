@@ -226,11 +226,26 @@ export class ScheduleSevice implements IScheduleService {
             );
         }
 
+        const dateChanged =
+            dto.date !== undefined && dto.date !== existing.date;
+        const reminderEnabledChanged =
+            dto.reminder !== undefined &&
+            dto.reminder.enabled !== (existing.reminder?.enabled ?? false);
+        const reminderTimeChanged =
+            dto.reminder !== undefined &&
+            dto.reminder.reminderTime !== existing.reminder?.reminderTime;
+
+        const resetReminderDelivery =
+            dateChanged || reminderEnabledChanged || reminderTimeChanged;
+
         const updated =
             await this.scheduleRepository.updateItem(
                 itemId,
                 userId,
-                dto
+                {
+                    ...dto,
+                    resetReminderDelivery
+                }
             );
 
         if (!updated) {

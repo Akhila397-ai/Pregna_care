@@ -43,6 +43,8 @@ export interface UpdateScheduleItemData {
         frequency: RecurrenceFrequency;
         endDate?: string;
     };
+
+    resetReminderDelivery?: boolean;
 }
 
 export interface IScheduleRepository {
@@ -90,12 +92,43 @@ export interface IScheduleRepository {
     ): Promise<boolean>;
 
     findDueReminders(
-    date: string,
-    currentTime: string
+        date: string,
+        currentTime: string,
+        now: Date,
+        maxAttempts: number,
+        limit?: number
     ): Promise<IScheduleItemDocument[]>;
 
     claimReminder(
         itemId: string,
-        date: string
+        date: string,
+        currentTime: string,
+        now: Date,
+        leaseExpiresAt: Date,
+        maxAttempts: number
+    ): Promise<IScheduleItemDocument | null>;
+
+    recoverExpiredLeases(
+        now: Date,
+        maxAttempts: number
+    ): Promise<number>;
+
+    markReminderSent(
+        itemId: string,
+        date: string,
+        sentAt: Date
+    ): Promise<boolean>;
+
+    scheduleReminderRetry(
+        itemId: string,
+        expectedAttempt: number,
+        nextRetryAt: Date,
+        errorMessage: string
+    ): Promise<boolean>;
+
+    markReminderFailed(
+        itemId: string,
+        expectedAttempt: number,
+        errorMessage: string
     ): Promise<boolean>;
     }

@@ -19,7 +19,19 @@ export const toScheduleItemDTO = (
 
     reminder: {
         enabled: item.reminder?.enabled ?? false,
-        reminderTime: item.reminder?.reminderTime
+        reminderTime: item.reminder?.reminderTime,
+        deliveryStatus: item.reminder?.deliveryStatus ?? "pending",
+        attempts: item.reminder?.attempts ?? 0,
+        lastAttemptAt: item.reminder?.lastAttemptAt
+            ? item.reminder.lastAttemptAt.toISOString()
+            : null,
+        nextRetryAt: item.reminder?.nextRetryAt
+            ? item.reminder.nextRetryAt.toISOString()
+            : null,
+        sentAt: item.reminder?.sentAt
+            ? item.reminder.sentAt.toISOString()
+            : null,
+        lastError: item.reminder?.lastError ?? null
     },
 
     recurrence: {
