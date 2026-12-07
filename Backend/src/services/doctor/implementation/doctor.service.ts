@@ -7,6 +7,7 @@ import type { IUserRepository } from '../../../repositories/auth/interface/IUser
 import type { IAppointmentRepository } from '../../../repositories/appointment/interface/IAppointment.repository.js';
 import type { IPrimaryDoctorRepository } from '../../../repositories/primaryDoctor/interface/IPrimaryDoctor.repository.js';
 import type { IDoctorReportRepository } from '../../../repositories/doctorReport/interface/IDoctorReport.repository.js';
+import type { IStorageService } from '../../storage/interface/IStorage.service.js';
 import type { IDoctorService } from '../interface/IDoctor.service.js';
 import {
   toDoctorApplicationDTO,
@@ -34,9 +35,6 @@ import {
 } from '../../../dtos/doctor.dto.js';
 import UserModel from '../../../models/User.model.js';
 import {
-  uploadToS3,
-  generateS3Key,
-  getPresignedUrl,
   validateFile,
   PDF_ONLY,
   ALLOWED_MIME_TYPES,
@@ -65,6 +63,7 @@ export class DoctorService implements IDoctorService {
     @inject(TYPES.AppointmentRepository) private appointmentRepository: IAppointmentRepository,
     @inject(TYPES.PrimaryDoctorRepository) private primaryDoctorRepository: IPrimaryDoctorRepository,
     @inject(TYPES.DoctorReportRepository) private doctorReportRepository: IDoctorReportRepository,
+    @inject(TYPES.StorageService) private storageService: IStorageService,
   ) {}
 
   async apply(
@@ -113,9 +112,13 @@ export class DoctorService implements IDoctorService {
       if (!profileValidation.valid) {
         throw new ValidationError(`Profile Image: ${profileValidation.error}`);
       }
-      profileKey = generateS3Key('doctor-profiles', profileImageFile.mimetype);
+      profileKey = this.storageService.generateObjectKey('doctor-profiles', profileImageFile.mimetype);
       uploadPromises.push(
-        uploadToS3(profileImageFile.buffer, profileKey, profileImageFile.mimetype)
+        this.storageService.uploadPublicOrManagedObject(
+          profileImageFile.buffer,
+          profileKey,
+          profileImageFile.mimetype
+        )
       );
     }
 
@@ -149,14 +152,14 @@ export class DoctorService implements IDoctorService {
       throw new ValidationError(`Government ID: ${govValidation.error}`);
     }
 
-    const degreeKey = generateS3Key('doctor-documents', degreeFile.mimetype);
-    const regKey = generateS3Key('doctor-documents', regFile.mimetype);
-    const govKey = generateS3Key('doctor-documents', govFile.mimetype);
+    const degreeKey = this.storageService.generateObjectKey('doctor-documents', degreeFile.mimetype);
+    const regKey = this.storageService.generateObjectKey('doctor-documents', regFile.mimetype);
+    const govKey = this.storageService.generateObjectKey('doctor-documents', govFile.mimetype);
 
     uploadPromises.push(
-      uploadToS3(degreeFile.buffer, degreeKey, degreeFile.mimetype),
-      uploadToS3(regFile.buffer, regKey, regFile.mimetype),
-      uploadToS3(govFile.buffer, govKey, govFile.mimetype)
+      this.storageService.uploadPublicOrManagedObject(degreeFile.buffer, degreeKey, degreeFile.mimetype),
+      this.storageService.uploadPublicOrManagedObject(regFile.buffer, regKey, regFile.mimetype),
+      this.storageService.uploadPublicOrManagedObject(govFile.buffer, govKey, govFile.mimetype)
     );
 
     await Promise.all(uploadPromises);
@@ -214,7 +217,10 @@ export class DoctorService implements IDoctorService {
         let profileUrl: string | undefined;
         if (doc.application.profileImage) {
           try {
-            profileUrl = await getPresignedUrl(doc.application.profileImage);
+            profileUrl = await this.storageService.getSignedUrl(
+              doc.application.profileImage,
+              { expiresIn: 600 }
+            );
           } catch {
             profileUrl = undefined;
           }
@@ -559,13 +565,13 @@ export class DoctorService implements IDoctorService {
   }> {
     const [degreeUrl, regUrl, govUrl] = await Promise.allSettled([
       application.degreeCertificateUrl
-        ? getPresignedUrl(application.degreeCertificateUrl)
+        ? this.storageService.getSignedUrl(application.degreeCertificateUrl, { expiresIn: 600 })
         : Promise.resolve(undefined),
       application.registrationCertificateUrl
-        ? getPresignedUrl(application.registrationCertificateUrl)
+        ? this.storageService.getSignedUrl(application.registrationCertificateUrl, { expiresIn: 600 })
         : Promise.resolve(undefined),
       application.governmentIdUrl
-        ? getPresignedUrl(application.governmentIdUrl)
+        ? this.storageService.getSignedUrl(application.governmentIdUrl, { expiresIn: 600 })
         : Promise.resolve(undefined),
     ]);
 

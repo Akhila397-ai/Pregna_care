@@ -17,7 +17,7 @@ import { TYPES } from '../../../container/types.js';
 import { toDoctorApplicationDTO, toDoctorStatusDTO, toDoctorDashboardDTO, toVerifiedDoctorDTO, toAppointmentDTO, toPrimaryDoctorRelationshipDTO, toDoctorReportDTO, } from '../../../mapper/doctor.mapper.js';
 import { HttpResponse } from '../../../constants/messages.constant.js';
 import UserModel from '../../../models/User.model.js';
-import { uploadToS3, generateS3Key, getPresignedUrl, validateFile, PDF_ONLY, ALLOWED_MIME_TYPES, IMAGE_ONLY, } from '../../../utils/s3Upload.js';
+import { validateFile, PDF_ONLY, ALLOWED_MIME_TYPES, IMAGE_ONLY, } from '../../../utils/s3Upload.js';
 import { ValidationError, NotFoundError, ForbiddenError, ConflictError, } from '../../../shared/errors/AppError.js';
 let DoctorService = class DoctorService {
     doctorRepository;
@@ -25,12 +25,14 @@ let DoctorService = class DoctorService {
     appointmentRepository;
     primaryDoctorRepository;
     doctorReportRepository;
-    constructor(doctorRepository, userRepository, appointmentRepository, primaryDoctorRepository, doctorReportRepository) {
+    storageService;
+    constructor(doctorRepository, userRepository, appointmentRepository, primaryDoctorRepository, doctorReportRepository, storageService) {
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
         this.appointmentRepository = appointmentRepository;
         this.primaryDoctorRepository = primaryDoctorRepository;
         this.doctorReportRepository = doctorReportRepository;
+        this.storageService = storageService;
     }
     async apply(userId, data, files) {
         const user = await this.userRepository.findById(userId);
@@ -61,8 +63,8 @@ let DoctorService = class DoctorService {
             if (!profileValidation.valid) {
                 throw new ValidationError(`Profile Image: ${profileValidation.error}`);
             }
-            profileKey = generateS3Key('doctor-profiles', profileImageFile.mimetype);
-            uploadPromises.push(uploadToS3(profileImageFile.buffer, profileKey, profileImageFile.mimetype));
+            profileKey = this.storageService.generateObjectKey('doctor-profiles', profileImageFile.mimetype);
+            uploadPromises.push(this.storageService.uploadPublicOrManagedObject(profileImageFile.buffer, profileKey, profileImageFile.mimetype));
         }
         // degree — PDF only
         const degreeValidation = validateFile(degreeFile.mimetype, degreeFile.size, PDF_ONLY);
@@ -79,10 +81,10 @@ let DoctorService = class DoctorService {
         if (!govValidation.valid) {
             throw new ValidationError(`Government ID: ${govValidation.error}`);
         }
-        const degreeKey = generateS3Key('doctor-documents', degreeFile.mimetype);
-        const regKey = generateS3Key('doctor-documents', regFile.mimetype);
-        const govKey = generateS3Key('doctor-documents', govFile.mimetype);
-        uploadPromises.push(uploadToS3(degreeFile.buffer, degreeKey, degreeFile.mimetype), uploadToS3(regFile.buffer, regKey, regFile.mimetype), uploadToS3(govFile.buffer, govKey, govFile.mimetype));
+        const degreeKey = this.storageService.generateObjectKey('doctor-documents', degreeFile.mimetype);
+        const regKey = this.storageService.generateObjectKey('doctor-documents', regFile.mimetype);
+        const govKey = this.storageService.generateObjectKey('doctor-documents', govFile.mimetype);
+        uploadPromises.push(this.storageService.uploadPublicOrManagedObject(degreeFile.buffer, degreeKey, degreeFile.mimetype), this.storageService.uploadPublicOrManagedObject(regFile.buffer, regKey, regFile.mimetype), this.storageService.uploadPublicOrManagedObject(govFile.buffer, govKey, govFile.mimetype));
         await Promise.all(uploadPromises);
         const docApp = await this.doctorRepository.createApplication({
             userId: new Types.ObjectId(userId),
@@ -131,7 +133,7 @@ let DoctorService = class DoctorService {
             let profileUrl;
             if (doc.application.profileImage) {
                 try {
-                    profileUrl = await getPresignedUrl(doc.application.profileImage);
+                    profileUrl = await this.storageService.getSignedUrl(doc.application.profileImage, { expiresIn: 600 });
                 }
                 catch {
                     profileUrl = undefined;
@@ -371,13 +373,13 @@ let DoctorService = class DoctorService {
     async _resolvePresignedUrls(application) {
         const [degreeUrl, regUrl, govUrl] = await Promise.allSettled([
             application.degreeCertificateUrl
-                ? getPresignedUrl(application.degreeCertificateUrl)
+                ? this.storageService.getSignedUrl(application.degreeCertificateUrl, { expiresIn: 600 })
                 : Promise.resolve(undefined),
             application.registrationCertificateUrl
-                ? getPresignedUrl(application.registrationCertificateUrl)
+                ? this.storageService.getSignedUrl(application.registrationCertificateUrl, { expiresIn: 600 })
                 : Promise.resolve(undefined),
             application.governmentIdUrl
-                ? getPresignedUrl(application.governmentIdUrl)
+                ? this.storageService.getSignedUrl(application.governmentIdUrl, { expiresIn: 600 })
                 : Promise.resolve(undefined),
         ]);
         return {
@@ -397,7 +399,8 @@ DoctorService = __decorate([
     __param(2, inject(TYPES.AppointmentRepository)),
     __param(3, inject(TYPES.PrimaryDoctorRepository)),
     __param(4, inject(TYPES.DoctorReportRepository)),
-    __metadata("design:paramtypes", [Object, Object, Object, Object, Object])
+    __param(5, inject(TYPES.StorageService)),
+    __metadata("design:paramtypes", [Object, Object, Object, Object, Object, Object])
 ], DoctorService);
 export { DoctorService };
 //# sourceMappingURL=doctor.service.js.map

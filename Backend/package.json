@@ -7,7 +7,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "lint": "eslint src",
-    "test": "tsx --test tests/step1-reliable-delivery.test.ts tests/ai-chat.repository.test.ts",
+    "test": "tsx --test tests/step1-reliable-delivery.test.ts tests/ai-chat.repository.test.ts tests/symptoms.test.ts tests/medicalRecords.test.ts tests/b2-storage.test.ts",
+    "migrate:b2": "tsx src/scripts/migrate-aws-to-b2.ts",
     "seed:admin": "tsx src/seed/admin.seed.ts"
   },
   "keywords": [],
@@ -15,8 +16,8 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1079.0",
-    "@aws-sdk/s3-request-presigner": "^3.1079.0",
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

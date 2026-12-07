@@ -1,4 +1,7 @@
 Backend/.env
 .env
+.env.*
+!.env.example
 # Local uploads may contain private medical documents
 /uploads/
+/private-uploads/

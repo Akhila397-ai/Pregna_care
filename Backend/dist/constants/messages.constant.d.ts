@@ -58,5 +58,14 @@ export declare const HttpResponse: {
     readonly AI_UNAVAILABLE: "The assistant is unavailable right now. Please try again shortly.";
     readonly AI_MESSAGE_REQUIRED: "Please type a message.";
     readonly AI_MESSAGE_TOO_LONG: "Your message is too long. Please keep it under 1000 characters.";
+    readonly SYMPTOM_NOT_FOUND: "Symptom record could not be found.";
+    readonly SYMPTOM_CREATED: "Symptom logged successfully.";
+    readonly SYMPTOM_UPDATED: "Symptom entry updated successfully.";
+    readonly SYMPTOM_DELETED: "Symptom entry deleted successfully.";
+    readonly MEDICAL_RECORD_NOT_FOUND: "Medical record could not be found.";
+    readonly MEDICAL_RECORD_UPLOADED: "Medical document uploaded successfully.";
+    readonly MEDICAL_RECORD_DELETED: "Medical document deleted successfully.";
+    readonly MEDICAL_RECORD_ACCESS_DENIED: "You don't have permission to access this medical document.";
+    readonly MEDICAL_RECORD_FILE_MISSING: "The stored document file could not be retrieved.";
 };
 //# sourceMappingURL=messages.constant.d.ts.map

@@ -7,6 +7,12 @@ dotenv.config();
 if (!process.env.MONGO_URI) {
     dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 }
+function normalizeEndpointUrl(endpoint) {
+    const trimmed = endpoint?.trim();
+    if (!trimmed)
+        return undefined;
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 function parsePositiveInt(value, fallback, min) {
     const parsed = value ? Number.parseInt(value, 10) : Number.NaN;
     if (Number.isNaN(parsed) || parsed < min) {
@@ -45,6 +51,11 @@ function validateEnv() {
         GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID,
         RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID?.trim(),
         RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET?.trim(),
+        B2_KEY_ID: process.env.B2_KEY_ID?.trim(),
+        B2_APPLICATION_KEY: process.env.B2_APPLICATION_KEY?.trim(),
+        B2_BUCKET_NAME: process.env.B2_BUCKET_NAME?.trim(),
+        B2_ENDPOINT: normalizeEndpointUrl(process.env.B2_ENDPOINT),
+        B2_REGION: process.env.B2_REGION?.trim() || "eu-central-003",
         VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY?.trim(),
         VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY?.trim(),
         VAPID_SUBJECT: process.env.VAPID_SUBJECT?.trim(),

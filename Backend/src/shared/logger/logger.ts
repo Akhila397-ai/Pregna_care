@@ -12,6 +12,8 @@ const SENSITIVE_KEYS = new Set([
   'email_pass',
   'aws_secret_access_key',
   'aws_access_key_id',
+  'b2_application_key',
+  'b2_key_id',
 ]);
 
 function sanitizeData(data: any): any {

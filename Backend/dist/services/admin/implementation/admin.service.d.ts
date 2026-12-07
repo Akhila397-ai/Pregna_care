@@ -3,12 +3,14 @@ import type { IAdminService } from "../interface/IAdmin.service.js";
 import type { IAdminRepository } from "../../../repositories/admin/interface/IAdmin.repository.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
 import { GetMappedDoctorsResponse, GetMappedUsersResponse } from "../../../dtos/admin.dto.js";
+import type { IStorageService } from "../../storage/interface/IStorage.service.js";
 import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import { DocumentType } from "../interface/IAdmin.service.js";
 import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
 export declare class AdminService implements IAdminService {
     private adminRepository;
-    constructor(adminRepository: IAdminRepository);
+    private storageService;
+    constructor(adminRepository: IAdminRepository, storageService: IStorageService);
     getAllUsers(page: number, limit: number): Promise<GetMappedUsersResponse>;
     blockUser(userId: string): Promise<MessageResponseDTO>;
     unblockUser(userId: string): Promise<MessageResponseDTO>;

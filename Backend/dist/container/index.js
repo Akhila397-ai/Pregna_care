@@ -14,6 +14,8 @@ import { PaymentRepository } from "../repositories/payment/implementation/paymen
 import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
 import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
 import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.repository.js";
+import { SymptomRepository } from "../repositories/symptom/implementation/symptom.repository.js";
+import { MedicalRecordRepository } from "../repositories/medicalRecord/implementation/medicalRecord.repository.js";
 import { EmailService } from "../services/email/implementation/email.service.js";
 import { AuthService } from "../services/auth/implementation/auth.service.js";
 import { AdminService } from "../services/admin/implementation/admin.service.js";
@@ -24,6 +26,9 @@ import { PushSubscriptionService } from "../services/pushSubscription/implementa
 import { ScheduleReminderService } from "../services/scheduleReminder/implementation/scheduleReminder.service.js";
 import { GeminiGateway } from "../services/ai/implementation/gemini.gateway.js";
 import { AiService } from "../services/ai/implementation/ai.service.js";
+import { SymptomService } from "../services/symptom/implementation/symptom.service.js";
+import { MedicalRecordService } from "../services/medicalRecord/implementation/medicalRecord.service.js";
+import { B2StorageService } from "../services/storage/implementation/b2Storage.service.js";
 import { AuthController } from "../controllers/auth/implementation/auth.controller.js";
 import { AdminController } from "../controllers/admin/implementation/admin.controller.js";
 import { DoctorController } from "../controllers/doctor/implementation/doctor.controller.js";
@@ -32,6 +37,8 @@ import { ScheduleSevice } from "../services/schedule/implementation/schedule.ser
 import { ScheduleController } from "../controllers/schedule/implementation/schedule.controller.js";
 import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
 import { AiController } from "../controllers/ai/implementation/ai.controller.js";
+import { SymptomController } from "../controllers/symptom/implementation/symptom.controller.js";
+import { MedicalRecordController } from "../controllers/medicalRecord/implementation/medicalRecord.controller.js";
 const container = new Container();
 // Repositories
 container.bind(TYPES.UserRepository).to(UserRepository);
@@ -48,6 +55,8 @@ container.bind(TYPES.PaymentGateway).to(Razorpaygateway);
 container.bind(TYPES.ScheduleRepository).to(ScheduleRepository);
 container.bind(TYPES.PushSubscriptionRepository).to(PushSubscriptionRepository);
 container.bind(TYPES.AiChatRepository).to(AiChatRepository);
+container.bind(TYPES.SymptomRepository).to(SymptomRepository);
+container.bind(TYPES.MedicalRecordRepository).to(MedicalRecordRepository);
 // Services
 container.bind(TYPES.EmailService).to(EmailService);
 container.bind(TYPES.AuthService).to(AuthService);
@@ -59,6 +68,9 @@ container.bind(TYPES.PushSubscriptionService).to(PushSubscriptionService);
 container.bind(TYPES.ScheduleReminderService).to(ScheduleReminderService);
 container.bind(TYPES.AiGateway).to(GeminiGateway);
 container.bind(TYPES.AiService).to(AiService);
+container.bind(TYPES.SymptomService).to(SymptomService);
+container.bind(TYPES.MedicalRecordService).to(MedicalRecordService);
+container.bind(TYPES.StorageService).to(B2StorageService);
 // Controllers
 container.bind(TYPES.AuthController).to(AuthController);
 container.bind(TYPES.AdminController).to(AdminController);
@@ -67,5 +79,7 @@ container.bind(TYPES.SubscriptionController).to(SubscriptionController);
 container.bind(TYPES.ScheduleController).to(ScheduleController);
 container.bind(TYPES.PushSubscriptionController).to(PushSubscriptionController);
 container.bind(TYPES.AiController).to(AiController);
+container.bind(TYPES.SymptomController).to(SymptomController);
+container.bind(TYPES.MedicalRecordController).to(MedicalRecordController);
 export { container };
 //# sourceMappingURL=index.js.map

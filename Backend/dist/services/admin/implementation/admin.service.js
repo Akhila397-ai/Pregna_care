@@ -15,11 +15,12 @@ import { injectable, inject } from "inversify";
 import { TYPES } from "../../../container/types.js";
 import { toUserMappedData, toDoctorsMappedData } from "../../../mapper/admin.mapper.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
-import { getPresignedUrl } from "../../../utils/s3Upload.js";
 let AdminService = class AdminService {
     adminRepository;
-    constructor(adminRepository) {
+    storageService;
+    constructor(adminRepository, storageService) {
         this.adminRepository = adminRepository;
+        this.storageService = storageService;
     }
     async getAllUsers(page, limit) {
         const { users, total } = await this.adminRepository.findAllUsers(page, limit);
@@ -59,7 +60,7 @@ let AdminService = class AdminService {
             if (!profileImageKey) {
                 return mappedDoctor;
             }
-            const profileImageUrl = await getPresignedUrl(profileImageKey, 600);
+            const profileImageUrl = await this.storageService.getSignedUrl(profileImageKey, { expiresIn: 600 });
             return {
                 ...mappedDoctor,
                 profileImage: profileImageUrl,
@@ -140,7 +141,9 @@ let AdminService = class AdminService {
             throw new Error(`Document "${documentType}" not found for this application.`);
         }
         const EXPIRY_SECONDS = 600; // 10 minutes
-        const url = await getPresignedUrl(s3Key, EXPIRY_SECONDS);
+        const url = await this.storageService.getSignedUrl(s3Key, {
+            expiresIn: EXPIRY_SECONDS,
+        });
         return {
             url,
             expiresIn: EXPIRY_SECONDS,
@@ -151,7 +154,8 @@ let AdminService = class AdminService {
 AdminService = __decorate([
     injectable(),
     __param(0, inject(TYPES.AdminRepository)),
-    __metadata("design:paramtypes", [Object])
+    __param(1, inject(TYPES.StorageService)),
+    __metadata("design:paramtypes", [Object, Object])
 ], AdminService);
 export { AdminService };
 //# sourceMappingURL=admin.service.js.map

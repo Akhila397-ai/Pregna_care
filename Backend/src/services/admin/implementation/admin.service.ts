@@ -7,7 +7,7 @@ import { toUserMappedData, toDoctorsMappedData } from "../../../mapper/admin.map
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
 import { GetMappedDoctorsResponse, GetMappedUsersResponse } from "../../../dtos/admin.dto.js";
-import { getPresignedUrl } from "../../../utils/s3Upload.js";
+import type { IStorageService } from "../../storage/interface/IStorage.service.js";
 import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import { DocumentType } from "../interface/IAdmin.service.js";
 import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
@@ -15,7 +15,8 @@ import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
 @injectable()
 export class AdminService implements IAdminService {
   constructor(
-    @inject(TYPES.AdminRepository) private adminRepository: IAdminRepository
+    @inject(TYPES.AdminRepository) private adminRepository: IAdminRepository,
+    @inject(TYPES.StorageService) private storageService: IStorageService
   ) {}
 
   async getAllUsers(page: number, limit: number): Promise<GetMappedUsersResponse> {
@@ -65,9 +66,9 @@ export class AdminService implements IAdminService {
         return mappedDoctor;
       }
 
-      const profileImageUrl = await getPresignedUrl(
+      const profileImageUrl = await this.storageService.getSignedUrl(
         profileImageKey,
-        600
+        { expiresIn: 600 }
       );
 
       return {
@@ -177,7 +178,9 @@ export class AdminService implements IAdminService {
     }
 
     const EXPIRY_SECONDS = 600; // 10 minutes
-    const url = await getPresignedUrl(s3Key, EXPIRY_SECONDS);
+    const url = await this.storageService.getSignedUrl(s3Key, {
+      expiresIn: EXPIRY_SECONDS,
+    });
 
     return {
       url,
