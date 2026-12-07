@@ -5,6 +5,8 @@ import doctorReducer from '@/features/doctor/store/doctor.slice';
 import subscriptionReducer  from '@/features/subscription/store/subscription.slice'
 import scheduleReducer from '@/features/schedule/store/schedule.slice'
 import aiReducer from '@features/ai/store/ai.slice';
+import symptomReducer from '@/features/symptoms/store/symptom.slice';
+import medicalRecordReducer from '@/features/medicalRecords/store/medicalRecord.slice';
 
 const traceMiddleware: Middleware = () => (next) => (action: unknown) => {
   if (import.meta.env.DEV && typeof action === 'object' && action !== null && 'type' in action) {
@@ -29,6 +31,8 @@ export const store = configureStore({
     subscription: subscriptionReducer,
     schedule: scheduleReducer,
     ai: aiReducer,
+    symptoms: symptomReducer,
+    medicalRecords: medicalRecordReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(import.meta.env.DEV ? [traceMiddleware] : []),

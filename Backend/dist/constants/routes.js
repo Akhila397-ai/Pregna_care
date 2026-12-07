@@ -84,6 +84,20 @@ export const ROUTES = {
         CHAT: '/chat',
         CHATS: "/chats",
         CHAT_DETAIL: '/chats/:chatId',
+    },
+    SYMPTOMS: {
+        BASE: "/api/symptoms",
+        LIST: "/",
+        ANALYTICS: "/analytics",
+        ITEM: "/:id",
+    },
+    MEDICAL_RECORDS: {
+        BASE: "/api/medical-records",
+        LIST: "/",
+        PATIENT_RECORDS: "/patient/:patientId",
+        ITEM: "/:id",
+        VIEW: "/:id/view",
+        DOWNLOAD: "/:id/download",
     }
 };
 //# sourceMappingURL=routes.js.map

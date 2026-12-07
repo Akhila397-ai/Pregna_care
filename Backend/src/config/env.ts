@@ -23,13 +23,18 @@ interface EnvironmentConfig {
   EMAIL_HOST?: string;
   EMAIL_PORT?: number;
   EMAIL_SECURE: boolean;
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  B2_KEY_ID?: string;
+  B2_APPLICATION_KEY?: string;
+  B2_BUCKET_NAME?: string;
+  B2_ENDPOINT?: string;
+  B2_REGION: string;
   AWS_REGION: string;
   AWS_ACCESS_KEY_ID?: string;
   AWS_SECRET_ACCESS_KEY?: string;
   AWS_S3_BUCKET?: string;
-  GOOGLE_CLIENT_ID?: string;
-  RAZORPAY_KEY_ID?: string;
-  RAZORPAY_KEY_SECRET?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
@@ -40,6 +45,12 @@ interface EnvironmentConfig {
   AI_API_KEY?: string;
   AI_MODEL: string;
   AI_MAX_HISTORY: number;
+}
+
+function normalizeEndpointUrl(endpoint?: string): string | undefined {
+  const trimmed = endpoint?.trim();
+  if (!trimmed) return undefined;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 function parsePositiveInt(value: string | undefined, fallback: number, min: number): number {
@@ -84,6 +95,11 @@ function validateEnv(): EnvironmentConfig {
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID,
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID?.trim(),
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET?.trim(),
+    B2_KEY_ID: process.env.B2_KEY_ID?.trim(),
+    B2_APPLICATION_KEY: process.env.B2_APPLICATION_KEY?.trim(),
+    B2_BUCKET_NAME: process.env.B2_BUCKET_NAME?.trim(),
+    B2_ENDPOINT: normalizeEndpointUrl(process.env.B2_ENDPOINT),
+    B2_REGION: process.env.B2_REGION?.trim() || "eu-central-003",
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY?.trim(),
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY?.trim(),
     VAPID_SUBJECT: process.env.VAPID_SUBJECT?.trim(),

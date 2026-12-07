@@ -64,5 +64,16 @@ export const HttpResponse = {
     AI_UNAVAILABLE: 'The assistant is unavailable right now. Please try again shortly.',
     AI_MESSAGE_REQUIRED: 'Please type a message.',
     AI_MESSAGE_TOO_LONG: 'Your message is too long. Please keep it under 1000 characters.',
+    // Symptoms Tracker
+    SYMPTOM_NOT_FOUND: 'Symptom record could not be found.',
+    SYMPTOM_CREATED: 'Symptom logged successfully.',
+    SYMPTOM_UPDATED: 'Symptom entry updated successfully.',
+    SYMPTOM_DELETED: 'Symptom entry deleted successfully.',
+    // Medical Records
+    MEDICAL_RECORD_NOT_FOUND: 'Medical record could not be found.',
+    MEDICAL_RECORD_UPLOADED: 'Medical document uploaded successfully.',
+    MEDICAL_RECORD_DELETED: 'Medical document deleted successfully.',
+    MEDICAL_RECORD_ACCESS_DENIED: "You don't have permission to access this medical document.",
+    MEDICAL_RECORD_FILE_MISSING: 'The stored document file could not be retrieved.',
 };
 //# sourceMappingURL=messages.constant.js.map

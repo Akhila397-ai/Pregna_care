@@ -15,6 +15,8 @@ import subscriptionRoutes from './routes/subscription.routes.js'
 import scheduleRoutes from './routes/schedule.routes.js';
 import pushSubscriptionRoutes from './routes/pushSubscription.routes.js';
 import aiRoutes from "./routes/ai.routes.js";
+import symptomRoutes from "./routes/symptom.routes.js";
+import medicalRecordRoutes from "./routes/medicalRecord.routes.js";
 
 
 const app = express();
@@ -48,6 +50,8 @@ app.use(
   pushSubscriptionRoutes
 );
 app.use(ROUTES.AI.BASE, aiRoutes);
+app.use(ROUTES.SYMPTOMS.BASE, symptomRoutes);
+app.use(ROUTES.MEDICAL_RECORDS.BASE, medicalRecordRoutes);
 app.use(errorMiddleware);
 
 export default app;

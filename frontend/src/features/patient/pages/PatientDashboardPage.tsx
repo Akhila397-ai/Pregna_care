@@ -32,6 +32,8 @@ import { SubscriptionView } from '@/features/subscription/components/Subscriptio
 import { PremiumGate } from '@/features/subscription/components/PremiumGate';
 import { useSubscriptionBootstrap } from '@/features/subscription/hooks/useSubscription';
 import { ScheduleView } from '@/features/schedule/components/ScheduleView';
+import { SymptomsTrackerView } from '@/features/symptoms/components/SymptomsTrackerView';
+import { MedicalRecordsView } from '@/features/medicalRecords/components/MedicalRecordsView';
 import { AiAssistantView } from '@/features/ai/components/AiAssistantView';
 
 
@@ -569,12 +571,8 @@ const PatientDashboardPage: React.FC = () => {
               />
             </div>
           )}
-                    {viewMode === 'symptoms' && (
-            <PatientPlaceholderView title="Symptoms" description="Log and review your daily symptoms." />
-          )}
-          {viewMode === 'records' && (
-            <PatientPlaceholderView title="Medical Records" description="Store and access your medical documents securely." />
-          )}
+          {viewMode === 'symptoms' && <SymptomsTrackerView />}
+          {viewMode === 'records' && <MedicalRecordsView />}
           {viewMode === 'tests' && (
             <PatientPlaceholderView title="Tests & Scans" description="Keep track of your lab tests and ultrasound scans." />
           )}

@@ -80,5 +80,19 @@ export declare const ROUTES: {
         readonly CHATS: "/chats";
         readonly CHAT_DETAIL: "/chats/:chatId";
     };
+    readonly SYMPTOMS: {
+        readonly BASE: "/api/symptoms";
+        readonly LIST: "/";
+        readonly ANALYTICS: "/analytics";
+        readonly ITEM: "/:id";
+    };
+    readonly MEDICAL_RECORDS: {
+        readonly BASE: "/api/medical-records";
+        readonly LIST: "/";
+        readonly PATIENT_RECORDS: "/patient/:patientId";
+        readonly ITEM: "/:id";
+        readonly VIEW: "/:id/view";
+        readonly DOWNLOAD: "/:id/download";
+    };
 };
 //# sourceMappingURL=routes.d.ts.map

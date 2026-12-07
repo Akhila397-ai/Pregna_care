@@ -4,6 +4,7 @@ import type { IUserRepository } from '../../../repositories/auth/interface/IUser
 import type { IAppointmentRepository } from '../../../repositories/appointment/interface/IAppointment.repository.js';
 import type { IPrimaryDoctorRepository } from '../../../repositories/primaryDoctor/interface/IPrimaryDoctor.repository.js';
 import type { IDoctorReportRepository } from '../../../repositories/doctorReport/interface/IDoctorReport.repository.js';
+import type { IStorageService } from '../../storage/interface/IStorage.service.js';
 import type { IDoctorService } from '../interface/IDoctor.service.js';
 import { DoctorApplyDTO, DoctorDashboardDTO, GetVerifiedDoctorsResponseDTO, BookAppointmentDTO, AppointmentDTO, CompleteAppointmentDTO, CancelAppointmentDTO, PatientPrimaryDoctorStatusDTO, PrimaryDoctorRelationshipDTO, RespondPrimaryDoctorRequestDTO, SubmitDoctorReportDTO, DoctorReportDTO } from '../../../dtos/doctor.dto.js';
 export interface UploadFiles {
@@ -18,7 +19,8 @@ export declare class DoctorService implements IDoctorService {
     private appointmentRepository;
     private primaryDoctorRepository;
     private doctorReportRepository;
-    constructor(doctorRepository: IDoctorRepository, userRepository: IUserRepository, appointmentRepository: IAppointmentRepository, primaryDoctorRepository: IPrimaryDoctorRepository, doctorReportRepository: IDoctorReportRepository);
+    private storageService;
+    constructor(doctorRepository: IDoctorRepository, userRepository: IUserRepository, appointmentRepository: IAppointmentRepository, primaryDoctorRepository: IPrimaryDoctorRepository, doctorReportRepository: IDoctorReportRepository, storageService: IStorageService);
     apply(userId: string, data: DoctorApplyDTO, files: {
         [field: string]: Express.Multer.File[];
     }): Promise<{

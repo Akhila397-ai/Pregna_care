@@ -28,6 +28,10 @@ import type { IPushSubscriptionRepository } from "../repositories/pushSubscripti
 import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
 import { IAiChatRepository } from "../repositories/aiChat/interface/IAiChat.repository.js";
 import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.repository.js";
+import type { ISymptomRepository } from "../repositories/symptom/interface/ISymptom.repository.js";
+import { SymptomRepository } from "../repositories/symptom/implementation/symptom.repository.js";
+import type { IMedicalRecordRepository } from "../repositories/medicalRecord/interface/IMedicalRecord.repository.js";
+import { MedicalRecordRepository } from "../repositories/medicalRecord/implementation/medicalRecord.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -50,6 +54,12 @@ import { IAiGateway } from "../services/ai/interface/IAiGateway.service.js";
 import { GeminiGateway } from "../services/ai/implementation/gemini.gateway.js";
 import { IAiService } from "../services/ai/interface/IAi.service.js";
 import { AiService } from "../services/ai/implementation/ai.service.js";
+import type { ISymptomService } from "../services/symptom/interface/ISymptom.service.js";
+import { SymptomService } from "../services/symptom/implementation/symptom.service.js";
+import type { IMedicalRecordService } from "../services/medicalRecord/interface/IMedicalRecord.service.js";
+import { MedicalRecordService } from "../services/medicalRecord/implementation/medicalRecord.service.js";
+import type { IStorageService } from "../services/storage/interface/IStorage.service.js";
+import { B2StorageService } from "../services/storage/implementation/b2Storage.service.js";
 
 // Controllers
 import { IAuthController } from "../controllers/auth/interface/IAuth.controller.js";
@@ -69,6 +79,10 @@ import type { IPushSubscriptionController } from "../controllers/pushSubscriptio
 import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
 import { IAiController } from "../controllers/ai/interface/IAi.controller.js";
 import { AiController } from "../controllers/ai/implementation/ai.controller.js";
+import type { ISymptomController } from "../controllers/symptom/interface/ISymptom.controller.js";
+import { SymptomController } from "../controllers/symptom/implementation/symptom.controller.js";
+import type { IMedicalRecordController } from "../controllers/medicalRecord/interface/IMedicalRecord.controller.js";
+import { MedicalRecordController } from "../controllers/medicalRecord/implementation/medicalRecord.controller.js";
 
 const container = new Container();
 
@@ -87,6 +101,8 @@ container.bind<IPaymentGateway>(TYPES.PaymentGateway).to(Razorpaygateway);
 container.bind<IScheduleRepository>(TYPES.ScheduleRepository).to(ScheduleRepository);
 container.bind<IPushSubscriptionRepository>(TYPES.PushSubscriptionRepository).to(PushSubscriptionRepository);
 container.bind<IAiChatRepository>(TYPES.AiChatRepository).to(AiChatRepository);
+container.bind<ISymptomRepository>(TYPES.SymptomRepository).to(SymptomRepository);
+container.bind<IMedicalRecordRepository>(TYPES.MedicalRecordRepository).to(MedicalRecordRepository);
 
 
 // Services
@@ -100,6 +116,9 @@ container.bind<IPushSubscriptionService>(TYPES.PushSubscriptionService).to(PushS
 container.bind<IScheduleReminderService>(TYPES.ScheduleReminderService).to(ScheduleReminderService);
 container.bind<IAiGateway>(TYPES.AiGateway).to(GeminiGateway);
 container.bind<IAiService>(TYPES.AiService).to(AiService);
+container.bind<ISymptomService>(TYPES.SymptomService).to(SymptomService);
+container.bind<IMedicalRecordService>(TYPES.MedicalRecordService).to(MedicalRecordService);
+container.bind<IStorageService>(TYPES.StorageService).to(B2StorageService);
 
 // Controllers
 container.bind<IAuthController>(TYPES.AuthController).to(AuthController);
@@ -109,5 +128,7 @@ container.bind<ISubscriptionController>(TYPES.SubscriptionController).to(Subscri
 container.bind<IScheduleController>(TYPES.ScheduleController).to(ScheduleController)
 container.bind<IPushSubscriptionController>(TYPES.PushSubscriptionController).to(PushSubscriptionController);
 container.bind<IAiController>(TYPES.AiController).to(AiController);
+container.bind<ISymptomController>(TYPES.SymptomController).to(SymptomController);
+container.bind<IMedicalRecordController>(TYPES.MedicalRecordController).to(MedicalRecordController);
 
 export { container };
