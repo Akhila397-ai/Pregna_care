@@ -139,6 +139,16 @@ export type AppointmentStatus =
   | 'cancelled'
   | 'no_show';
 
+export type AppointmentType =
+  | 'consultation'
+  | 'antenatal_checkup'
+  | 'follow_up'
+  | 'emergency';
+
+export type ConsultationMode = 'in_person' | 'online';
+
+export type CareVisibility = 'private' | 'shared_with_patient';
+
 export interface Appointment {
   id: string;
   patientId: string;
@@ -157,10 +167,14 @@ export interface Appointment {
   doctorProfileImage?: string;
   appointmentDate: string;
   timeSlot: string;
+  appointmentType?: AppointmentType;
+  consultationMode?: ConsultationMode;
   reason?: string;
   status: AppointmentStatus;
   consultationNotes?: string;
+  consultationVisibility?: CareVisibility;
   prescription?: string;
+  prescriptionVisibility?: CareVisibility;
   cancelledBy?: 'patient' | 'doctor' | 'admin';
   cancelReason?: string;
   completedAt?: string;
@@ -171,12 +185,16 @@ export interface BookAppointmentRequest {
   doctorId: string;
   appointmentDate: string;
   timeSlot: string;
+  appointmentType?: AppointmentType;
+  consultationMode?: ConsultationMode;
   reason?: string;
 }
 
 export interface CompleteAppointmentRequest {
   consultationNotes?: string;
   prescription?: string;
+  consultationVisibility?: CareVisibility;
+  prescriptionVisibility?: CareVisibility;
 }
 
 export interface CancelAppointmentRequest {
@@ -221,11 +239,18 @@ export interface PrimaryDoctorRelationship {
 }
 
 export interface PatientPrimaryDoctorStatus {
+  status?: 'none' | 'pending' | 'active';
   hasPrimaryDoctor: boolean;
   hasPendingRequest: boolean;
   primaryDoctor?: VerifiedDoctor;
   pendingDoctor?: VerifiedDoctor;
+  pendingRequest?: {
+    id: string;
+    doctor: VerifiedDoctor;
+    requestedAt: string;
+  };
   relationship?: PrimaryDoctorRelationship;
+  relationshipId?: string;
 }
 
 export interface RespondPrimaryDoctorRequest {

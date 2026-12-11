@@ -7,6 +7,8 @@ export const SCHEDULE_CATEGORIES = [
     "water",
     "exercise",
     "appointment",
+    "test_scan",
+    "follow_up",
     "personal_care",
     "other"
 ] as const;

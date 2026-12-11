@@ -3,11 +3,11 @@ export declare const createMedicalRecordSchema: z.ZodObject<{
     title: z.ZodString;
     category: z.ZodEnum<{
         other: "other";
+        consultation: "consultation";
         prescription: "prescription";
         ultrasound: "ultrasound";
         blood_test: "blood_test";
         lab_report: "lab_report";
-        consultation: "consultation";
         scan: "scan";
     }>;
     documentDate: z.ZodString;
@@ -18,11 +18,11 @@ export declare const medicalRecordQuerySchema: z.ZodObject<{
     limit: z.ZodDefault<z.z.ZodCoercedNumber<unknown>>;
     category: z.ZodOptional<z.ZodEnum<{
         other: "other";
+        consultation: "consultation";
         prescription: "prescription";
         ultrasound: "ultrasound";
         blood_test: "blood_test";
         lab_report: "lab_report";
-        consultation: "consultation";
         scan: "scan";
     }>>;
     startDate: z.ZodOptional<z.ZodString>;

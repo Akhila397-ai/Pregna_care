@@ -18,11 +18,29 @@ export declare const bookAppointmentSchema: z.ZodObject<{
     doctorId: z.ZodString;
     appointmentDate: z.ZodString;
     timeSlot: z.ZodString;
+    appointmentType: z.ZodOptional<z.ZodEnum<{
+        follow_up: "follow_up";
+        consultation: "consultation";
+        antenatal_checkup: "antenatal_checkup";
+        emergency: "emergency";
+    }>>;
+    consultationMode: z.ZodOptional<z.ZodEnum<{
+        in_person: "in_person";
+        online: "online";
+    }>>;
     reason: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export declare const completeAppointmentSchema: z.ZodObject<{
     consultationNotes: z.ZodOptional<z.ZodString>;
     prescription: z.ZodOptional<z.ZodString>;
+    consultationVisibility: z.ZodOptional<z.ZodEnum<{
+        private: "private";
+        shared_with_patient: "shared_with_patient";
+    }>>;
+    prescriptionVisibility: z.ZodOptional<z.ZodEnum<{
+        private: "private";
+        shared_with_patient: "shared_with_patient";
+    }>>;
 }, z.core.$strip>;
 export declare const cancelAppointmentSchema: z.ZodObject<{
     cancelReason: z.ZodOptional<z.ZodString>;

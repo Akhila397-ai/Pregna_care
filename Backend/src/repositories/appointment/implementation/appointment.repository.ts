@@ -1,6 +1,9 @@
 import { injectable } from "inversify";
 import { Types } from "mongoose";
-import AppointmentModel, { IAppointmentDocument } from "../../../models/appointment.model.js";
+import AppointmentModel, {
+  IAppointmentDocument,
+  RecordVisibility,
+} from "../../../models/appointment.model.js";
 import { CreateAppointmentData, IAppointmentRepository } from "../interface/IAppointment.repository.js";
 
 @injectable()
@@ -12,6 +15,8 @@ export class AppointmentRepository implements IAppointmentRepository {
       doctorApplicationId: new Types.ObjectId(data.doctorApplicationId),
       appointmentDate: data.appointmentDate,
       timeSlot: data.timeSlot.trim(),
+      appointmentType: data.appointmentType ?? 'consultation',
+      consultationMode: data.consultationMode ?? 'in_person',
       reason: data.reason?.trim(),
       status: 'scheduled',
     });
@@ -22,7 +27,7 @@ export class AppointmentRepository implements IAppointmentRepository {
     const pId = Types.ObjectId.isValid(patientId) ? new Types.ObjectId(patientId) : patientId;
     return await AppointmentModel.find({ patientId: pId })
       .populate('doctorId', 'name email phone imageUrl')
-      .populate('doctorApplicationId', 'fullName specialization clinicName clinicAddress profileImage consultationFee')
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability')
       .sort({ appointmentDate: -1, createdAt: -1 });
   }
 
@@ -60,24 +65,32 @@ export class AppointmentRepository implements IAppointmentRepository {
   async completeAppointment(
     appointmentId: string,
     consultationNotes?: string,
-    prescription?: string
+    prescription?: string,
+    consultationVisibility?: RecordVisibility,
+    prescriptionVisibility?: RecordVisibility
   ): Promise<IAppointmentDocument | null> {
     const aId = Types.ObjectId.isValid(appointmentId) ? new Types.ObjectId(appointmentId) : appointmentId;
+    const setFields: Record<string, unknown> = {
+      status: 'completed',
+      consultationNotes: consultationNotes?.trim(),
+      prescription: prescription?.trim(),
+      completedAt: new Date(),
+    };
+    if (consultationVisibility) {
+      setFields.consultationVisibility = consultationVisibility;
+    }
+    if (prescriptionVisibility) {
+      setFields.prescriptionVisibility = prescriptionVisibility;
+    }
+
     return await AppointmentModel.findByIdAndUpdate(
       aId,
-      {
-        $set: {
-          status: 'completed',
-          consultationNotes: consultationNotes?.trim(),
-          prescription: prescription?.trim(),
-          completedAt: new Date(),
-        },
-      },
+      { $set: setFields },
       { new: true }
     )
       .populate('patientId', 'name email phone fullName lmpDate onboardingType')
       .populate('doctorId', 'name email phone imageUrl')
-      .populate('doctorApplicationId', 'fullName specialization clinicName clinicAddress profileImage consultationFee');
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
   }
 
   async cancelAppointment(appointmentId: string, cancelReason?: string): Promise<IAppointmentDocument | null> {

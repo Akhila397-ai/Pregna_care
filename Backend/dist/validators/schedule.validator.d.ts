@@ -14,6 +14,8 @@ export declare const createScheduleItemSchema: z.ZodObject<{
         water: "water";
         exercise: "exercise";
         appointment: "appointment";
+        test_scan: "test_scan";
+        follow_up: "follow_up";
         personal_care: "personal_care";
         other: "other";
     }>;
@@ -41,6 +43,8 @@ export declare const updateScheduleItemSchema: z.ZodObject<{
         water: "water";
         exercise: "exercise";
         appointment: "appointment";
+        test_scan: "test_scan";
+        follow_up: "follow_up";
         personal_care: "personal_care";
         other: "other";
     }>>;

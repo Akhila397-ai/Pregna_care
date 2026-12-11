@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type {
   ScheduleCategory,
@@ -62,6 +62,9 @@ export const ScheduleItemModal: React.FC<ScheduleItemModalProps> = ({
   const [recurrenceEndDate, setRecurrenceEndDate] = useState(
     initial?.recurrence?.endDate ?? ''
   );
+
+  const reminderHeadingId = useId();
+  const reminderDescId = useId();
 
   const [titleError, setTitleError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -251,13 +254,19 @@ export const ScheduleItemModal: React.FC<ScheduleItemModalProps> = ({
 
           {/* Reminder */}
           <section className="space-y-3 rounded-2xl border border-[var(--border-primary)] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <h3
+                  id={reminderHeadingId}
+                  className="text-sm font-bold text-[var(--text-primary)]"
+                >
                   Reminder
                 </h3>
 
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                <p
+                  id={reminderDescId}
+                  className="mt-0.5 text-xs text-[var(--text-secondary)]"
+                >
                   Configure a notification for this task.
                 </p>
               </div>
@@ -266,17 +275,21 @@ export const ScheduleItemModal: React.FC<ScheduleItemModalProps> = ({
                 type="button"
                 role="switch"
                 aria-checked={reminderEnabled}
-                aria-label="Enable reminder"
+                aria-labelledby={reminderHeadingId}
+                aria-describedby={reminderDescId}
                 onClick={() =>
                   setReminderEnabled((previous) => !previous)
                 }
-                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                  reminderEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+                className={`inline-flex h-6 w-11 shrink-0 cursor-pointer items-center overflow-hidden rounded-full p-0.5 transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] ${
+                  reminderEnabled
+                    ? 'bg-emerald-600'
+                    : 'bg-slate-300 dark:bg-slate-600'
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                    reminderEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                  aria-hidden="true"
+                  className={`pointer-events-none block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out ${
+                    reminderEnabled ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
               </button>

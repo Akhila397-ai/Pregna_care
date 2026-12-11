@@ -111,6 +111,40 @@ MEDICAL_RECORDS: {
   ITEM: "/:id",
   VIEW: "/:id/view",
   DOWNLOAD: "/:id/download",
+},
+
+TESTS: {
+  BASE: "/api/tests",
+  LIST: "/",
+  PATIENTS: "/patients",
+  ADMIN_OVERVIEW: "/admin/overview",
+  ITEM: "/:testId",
+  STATUS: "/:testId/status",
+  REPORT: "/:testId/report",
+},
+
+PATIENT_CARE: {
+  BASE: "/api/patient/care-overview",
+  OVERVIEW: "/",
+  CONSULTATION_DETAIL: "/consultations/:consultationId",
+  PRESCRIPTION_DETAIL: "/prescriptions/:prescriptionId",
+  PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document",
+  FOLLOW_UP_COMPLETE: "/follow-ups/:followUpId/complete",
+  FOLLOW_UP_SCHEDULE: "/follow-ups/:followUpId/schedule",
+},
+
+DOCTOR_CARE: {
+  BASE: "/api/doctor/care",
+  CONSULTATIONS: "/consultations",
+  CONSULTATION_ITEM: "/consultations/:consultationId",
+  CONSULTATION_SHARE: "/consultations/:consultationId/share",
+  PRESCRIPTIONS: "/prescriptions",
+  PRESCRIPTION_ITEM: "/prescriptions/:prescriptionId",
+  PRESCRIPTION_SHARE: "/prescriptions/:prescriptionId/share",
+  PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document",
+  FOLLOW_UPS: "/follow-ups",
+  FOLLOW_UP_ITEM: "/follow-ups/:followUpId",
+  FOLLOW_UP_SHARE: "/follow-ups/:followUpId/share",
 }
   
 

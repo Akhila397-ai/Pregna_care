@@ -1,5 +1,5 @@
 import mongoose, { Document } from "mongoose";
-export declare const SCHEDULE_CATEGORIES: readonly ["medication", "nutrition", "water", "exercise", "appointment", "personal_care", "other"];
+export declare const SCHEDULE_CATEGORIES: readonly ["medication", "nutrition", "water", "exercise", "appointment", "test_scan", "follow_up", "personal_care", "other"];
 export type ScheduleCategory = (typeof SCHEDULE_CATEGORIES)[number];
 export type ScheduleSource = "patient" | "template" | "doctor";
 export type RecurrenceFrequency = "none" | "daily" | "weekly";

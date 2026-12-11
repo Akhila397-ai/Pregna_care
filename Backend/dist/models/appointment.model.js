@@ -26,6 +26,16 @@ const AppointmentSchema = new Schema({
         required: true,
         trim: true,
     },
+    appointmentType: {
+        type: String,
+        enum: ['consultation', 'antenatal_checkup', 'follow_up', 'emergency'],
+        default: 'consultation',
+    },
+    consultationMode: {
+        type: String,
+        enum: ['in_person', 'online'],
+        default: 'in_person',
+    },
     status: {
         type: String,
         enum: ['scheduled', 'completed', 'cancelled'],
@@ -40,9 +50,17 @@ const AppointmentSchema = new Schema({
         type: String,
         trim: true,
     },
+    consultationVisibility: {
+        type: String,
+        enum: ['private', 'shared_with_patient'],
+    },
     prescription: {
         type: String,
         trim: true,
+    },
+    prescriptionVisibility: {
+        type: String,
+        enum: ['private', 'shared_with_patient'],
     },
     completedAt: {
         type: Date,

@@ -66,6 +66,12 @@ export const bookAppointmentSchema = z.object({
     .string()
     .trim()
     .min(1, 'Please select a time slot.'),
+  appointmentType: z
+    .enum(['consultation', 'antenatal_checkup', 'follow_up', 'emergency'])
+    .optional(),
+  consultationMode: z
+    .enum(['in_person', 'online'])
+    .optional(),
   reason: z
     .string()
     .trim()
@@ -83,6 +89,12 @@ export const completeAppointmentSchema = z.object({
     .string()
     .trim()
     .max(2000, 'Prescription cannot exceed 2000 characters.')
+    .optional(),
+  consultationVisibility: z
+    .enum(['private', 'shared_with_patient'])
+    .optional(),
+  prescriptionVisibility: z
+    .enum(['private', 'shared_with_patient'])
     .optional(),
 });
 

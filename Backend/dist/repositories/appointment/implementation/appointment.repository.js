@@ -15,6 +15,8 @@ let AppointmentRepository = class AppointmentRepository {
             doctorApplicationId: new Types.ObjectId(data.doctorApplicationId),
             appointmentDate: data.appointmentDate,
             timeSlot: data.timeSlot.trim(),
+            appointmentType: data.appointmentType ?? 'consultation',
+            consultationMode: data.consultationMode ?? 'in_person',
             reason: data.reason?.trim(),
             status: 'scheduled',
         });
@@ -24,7 +26,7 @@ let AppointmentRepository = class AppointmentRepository {
         const pId = Types.ObjectId.isValid(patientId) ? new Types.ObjectId(patientId) : patientId;
         return await AppointmentModel.find({ patientId: pId })
             .populate('doctorId', 'name email phone imageUrl')
-            .populate('doctorApplicationId', 'fullName specialization clinicName clinicAddress profileImage consultationFee')
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability')
             .sort({ appointmentDate: -1, createdAt: -1 });
     }
     async findDoctorAppointments(doctorId) {
@@ -54,19 +56,24 @@ let AppointmentRepository = class AppointmentRepository {
         });
         return count > 0;
     }
-    async completeAppointment(appointmentId, consultationNotes, prescription) {
+    async completeAppointment(appointmentId, consultationNotes, prescription, consultationVisibility, prescriptionVisibility) {
         const aId = Types.ObjectId.isValid(appointmentId) ? new Types.ObjectId(appointmentId) : appointmentId;
-        return await AppointmentModel.findByIdAndUpdate(aId, {
-            $set: {
-                status: 'completed',
-                consultationNotes: consultationNotes?.trim(),
-                prescription: prescription?.trim(),
-                completedAt: new Date(),
-            },
-        }, { new: true })
+        const setFields = {
+            status: 'completed',
+            consultationNotes: consultationNotes?.trim(),
+            prescription: prescription?.trim(),
+            completedAt: new Date(),
+        };
+        if (consultationVisibility) {
+            setFields.consultationVisibility = consultationVisibility;
+        }
+        if (prescriptionVisibility) {
+            setFields.prescriptionVisibility = prescriptionVisibility;
+        }
+        return await AppointmentModel.findByIdAndUpdate(aId, { $set: setFields }, { new: true })
             .populate('patientId', 'name email phone fullName lmpDate onboardingType')
             .populate('doctorId', 'name email phone imageUrl')
-            .populate('doctorApplicationId', 'fullName specialization clinicName clinicAddress profileImage consultationFee');
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
     }
     async cancelAppointment(appointmentId, cancelReason) {
         const aId = Types.ObjectId.isValid(appointmentId) ? new Types.ObjectId(appointmentId) : appointmentId;

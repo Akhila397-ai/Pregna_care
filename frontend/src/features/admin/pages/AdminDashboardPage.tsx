@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAdmin } from '../hooks/useAdmin';
 import { AdminLayout } from '../components/AdminLayout';
 import { StatCard } from '../components/StatCard';
+import { AdminTestsMonitorSection } from '@/features/tests/components/AdminTestsMonitorSection';
 
 const AdminDashboardPage = () => {
   const {
@@ -160,6 +161,8 @@ const AdminDashboardPage = () => {
             </span>
           </Link>
         </div>
+
+        <AdminTestsMonitorSection />
       </div>
     </AdminLayout>
   );

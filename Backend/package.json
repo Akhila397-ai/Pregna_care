@@ -7,7 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "lint": "eslint src",
-    "test": "tsx --test tests/step1-reliable-delivery.test.ts tests/ai-chat.repository.test.ts tests/symptoms.test.ts tests/medicalRecords.test.ts tests/b2-storage.test.ts",
+    "test": "tsx --test tests/step1-reliable-delivery.test.ts tests/ai-chat.repository.test.ts tests/symptoms.test.ts tests/medicalRecords.test.ts tests/b2-storage.test.ts tests/testsScans.test.ts tests/careOverview.test.ts",
     "migrate:b2": "tsx src/scripts/migrate-aws-to-b2.ts",
     "seed:admin": "tsx src/seed/admin.seed.ts"
   },

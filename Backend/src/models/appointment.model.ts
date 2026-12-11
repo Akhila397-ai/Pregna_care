@@ -1,15 +1,29 @@
 import mongoose, { Schema, Document } from "mongoose";
 
+export type AppointmentType =
+  | 'consultation'
+  | 'antenatal_checkup'
+  | 'follow_up'
+  | 'emergency';
+
+export type ConsultationMode = 'in_person' | 'online';
+
+export type RecordVisibility = 'private' | 'shared_with_patient';
+
 export interface IAppointmentDocument extends Document {
   patientId: mongoose.Types.ObjectId;
   doctorId: mongoose.Types.ObjectId;
   doctorApplicationId: mongoose.Types.ObjectId;
   appointmentDate: Date;
   timeSlot: string;
+  appointmentType?: AppointmentType;
+  consultationMode?: ConsultationMode;
   status: 'scheduled' | 'completed' | 'cancelled';
   reason?: string;
   consultationNotes?: string;
+  consultationVisibility?: RecordVisibility;
   prescription?: string;
+  prescriptionVisibility?: RecordVisibility;
   completedAt?: Date;
   cancelledAt?: Date;
   cancelReason?: string;
@@ -45,6 +59,16 @@ const AppointmentSchema = new Schema<IAppointmentDocument>(
       required: true,
       trim: true,
     },
+    appointmentType: {
+      type: String,
+      enum: ['consultation', 'antenatal_checkup', 'follow_up', 'emergency'],
+      default: 'consultation',
+    },
+    consultationMode: {
+      type: String,
+      enum: ['in_person', 'online'],
+      default: 'in_person',
+    },
     status: {
       type: String,
       enum: ['scheduled', 'completed', 'cancelled'],
@@ -59,9 +83,17 @@ const AppointmentSchema = new Schema<IAppointmentDocument>(
       type: String,
       trim: true,
     },
+    consultationVisibility: {
+      type: String,
+      enum: ['private', 'shared_with_patient'],
+    },
     prescription: {
       type: String,
       trim: true,
+    },
+    prescriptionVisibility: {
+      type: String,
+      enum: ['private', 'shared_with_patient'],
     },
     completedAt: {
       type: Date,
