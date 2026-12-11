@@ -94,5 +94,36 @@ export declare const ROUTES: {
         readonly VIEW: "/:id/view";
         readonly DOWNLOAD: "/:id/download";
     };
+    readonly TESTS: {
+        readonly BASE: "/api/tests";
+        readonly LIST: "/";
+        readonly PATIENTS: "/patients";
+        readonly ADMIN_OVERVIEW: "/admin/overview";
+        readonly ITEM: "/:testId";
+        readonly STATUS: "/:testId/status";
+        readonly REPORT: "/:testId/report";
+    };
+    readonly PATIENT_CARE: {
+        readonly BASE: "/api/patient/care-overview";
+        readonly OVERVIEW: "/";
+        readonly CONSULTATION_DETAIL: "/consultations/:consultationId";
+        readonly PRESCRIPTION_DETAIL: "/prescriptions/:prescriptionId";
+        readonly PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document";
+        readonly FOLLOW_UP_COMPLETE: "/follow-ups/:followUpId/complete";
+        readonly FOLLOW_UP_SCHEDULE: "/follow-ups/:followUpId/schedule";
+    };
+    readonly DOCTOR_CARE: {
+        readonly BASE: "/api/doctor/care";
+        readonly CONSULTATIONS: "/consultations";
+        readonly CONSULTATION_ITEM: "/consultations/:consultationId";
+        readonly CONSULTATION_SHARE: "/consultations/:consultationId/share";
+        readonly PRESCRIPTIONS: "/prescriptions";
+        readonly PRESCRIPTION_ITEM: "/prescriptions/:prescriptionId";
+        readonly PRESCRIPTION_SHARE: "/prescriptions/:prescriptionId/share";
+        readonly PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document";
+        readonly FOLLOW_UPS: "/follow-ups";
+        readonly FOLLOW_UP_ITEM: "/follow-ups/:followUpId";
+        readonly FOLLOW_UP_SHARE: "/follow-ups/:followUpId/share";
+    };
 };
 //# sourceMappingURL=routes.d.ts.map

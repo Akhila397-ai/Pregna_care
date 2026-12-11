@@ -32,6 +32,10 @@ import type { ISymptomRepository } from "../repositories/symptom/interface/ISymp
 import { SymptomRepository } from "../repositories/symptom/implementation/symptom.repository.js";
 import type { IMedicalRecordRepository } from "../repositories/medicalRecord/interface/IMedicalRecord.repository.js";
 import { MedicalRecordRepository } from "../repositories/medicalRecord/implementation/medicalRecord.repository.js";
+import type { ITestRecordRepository } from "../repositories/testRecord/interface/ITestRecord.repository.js";
+import { TestRecordRepository } from "../repositories/testRecord/implementation/testRecord.repository.js";
+import type { ICareRepository } from "../repositories/care/interface/ICare.repository.js";
+import { CareRepository } from "../repositories/care/implementation/care.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -58,6 +62,10 @@ import type { ISymptomService } from "../services/symptom/interface/ISymptom.ser
 import { SymptomService } from "../services/symptom/implementation/symptom.service.js";
 import type { IMedicalRecordService } from "../services/medicalRecord/interface/IMedicalRecord.service.js";
 import { MedicalRecordService } from "../services/medicalRecord/implementation/medicalRecord.service.js";
+import type { ITestRecordService } from "../services/testRecord/interface/ITestRecord.service.js";
+import { TestRecordService } from "../services/testRecord/implementation/testRecord.service.js";
+import type { ICareService } from "../services/care/interface/ICare.service.js";
+import { CareService } from "../services/care/implementation/care.service.js";
 import type { IStorageService } from "../services/storage/interface/IStorage.service.js";
 import { B2StorageService } from "../services/storage/implementation/b2Storage.service.js";
 
@@ -83,6 +91,10 @@ import type { ISymptomController } from "../controllers/symptom/interface/ISympt
 import { SymptomController } from "../controllers/symptom/implementation/symptom.controller.js";
 import type { IMedicalRecordController } from "../controllers/medicalRecord/interface/IMedicalRecord.controller.js";
 import { MedicalRecordController } from "../controllers/medicalRecord/implementation/medicalRecord.controller.js";
+import type { ITestRecordController } from "../controllers/testRecord/interface/ITestRecord.controller.js";
+import { TestRecordController } from "../controllers/testRecord/implementation/testRecord.controller.js";
+import type { ICareController } from "../controllers/care/interface/ICare.controller.js";
+import { CareController } from "../controllers/care/implementation/care.controller.js";
 
 const container = new Container();
 
@@ -103,6 +115,8 @@ container.bind<IPushSubscriptionRepository>(TYPES.PushSubscriptionRepository).to
 container.bind<IAiChatRepository>(TYPES.AiChatRepository).to(AiChatRepository);
 container.bind<ISymptomRepository>(TYPES.SymptomRepository).to(SymptomRepository);
 container.bind<IMedicalRecordRepository>(TYPES.MedicalRecordRepository).to(MedicalRecordRepository);
+container.bind<ITestRecordRepository>(TYPES.TestRecordRepository).to(TestRecordRepository);
+container.bind<ICareRepository>(TYPES.CareRepository).to(CareRepository);
 
 
 // Services
@@ -118,6 +132,8 @@ container.bind<IAiGateway>(TYPES.AiGateway).to(GeminiGateway);
 container.bind<IAiService>(TYPES.AiService).to(AiService);
 container.bind<ISymptomService>(TYPES.SymptomService).to(SymptomService);
 container.bind<IMedicalRecordService>(TYPES.MedicalRecordService).to(MedicalRecordService);
+container.bind<ITestRecordService>(TYPES.TestRecordService).to(TestRecordService);
+container.bind<ICareService>(TYPES.CareService).to(CareService);
 container.bind<IStorageService>(TYPES.StorageService).to(B2StorageService);
 
 // Controllers
@@ -130,5 +146,7 @@ container.bind<IPushSubscriptionController>(TYPES.PushSubscriptionController).to
 container.bind<IAiController>(TYPES.AiController).to(AiController);
 container.bind<ISymptomController>(TYPES.SymptomController).to(SymptomController);
 container.bind<IMedicalRecordController>(TYPES.MedicalRecordController).to(MedicalRecordController);
+container.bind<ITestRecordController>(TYPES.TestRecordController).to(TestRecordController);
+container.bind<ICareController>(TYPES.CareController).to(CareController);
 
 export { container };

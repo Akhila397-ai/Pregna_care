@@ -171,18 +171,20 @@ let DoctorService = class DoctorService {
             doctorApplicationId: doctorApp.application._id.toString(),
             appointmentDate: appDate,
             timeSlot: data.timeSlot,
+            appointmentType: data.appointmentType,
+            consultationMode: data.consultationMode,
             reason: data.reason,
         });
         const populated = await this.appointmentRepository.findAppointmentById(appointment._id.toString());
-        return toAppointmentDTO(populated || appointment);
+        return toAppointmentDTO(populated || appointment, { forPatient: true });
     }
     async getPatientAppointments(patientId) {
         const appointments = await this.appointmentRepository.findPatientAppointments(patientId);
-        return appointments.map(toAppointmentDTO);
+        return appointments.map((apt) => toAppointmentDTO(apt, { forPatient: true }));
     }
     async getDoctorAppointments(doctorId) {
         const appointments = await this.appointmentRepository.findDoctorAppointments(doctorId);
-        return appointments.map(toAppointmentDTO);
+        return appointments.map((apt) => toAppointmentDTO(apt));
     }
     async completeAppointment(doctorId, appointmentId, data) {
         const appointment = await this.appointmentRepository.findAppointmentById(appointmentId);
@@ -192,7 +194,7 @@ let DoctorService = class DoctorService {
         if (docId !== doctorId.toString()) {
             throw new ForbiddenError("You don't have permission to complete this appointment.");
         }
-        const updated = await this.appointmentRepository.completeAppointment(appointmentId, data.consultationNotes, data.prescription);
+        const updated = await this.appointmentRepository.completeAppointment(appointmentId, data.consultationNotes, data.prescription, data.consultationVisibility, data.prescriptionVisibility);
         if (!updated)
             throw new NotFoundError('Appointment not found.');
         return toAppointmentDTO(updated);
@@ -234,6 +236,8 @@ let DoctorService = class DoctorService {
             } : undefined;
             return {
                 status: 'active',
+                hasPrimaryDoctor: true,
+                hasPendingRequest: false,
                 primaryDoctor: doctorDto,
                 relationshipId: active._id.toString(),
             };
@@ -259,6 +263,9 @@ let DoctorService = class DoctorService {
             } : {};
             return {
                 status: 'pending',
+                hasPrimaryDoctor: false,
+                hasPendingRequest: true,
+                pendingDoctor: doctorDto,
                 pendingRequest: {
                     id: pending._id.toString(),
                     doctor: doctorDto,
@@ -267,7 +274,11 @@ let DoctorService = class DoctorService {
                 relationshipId: pending._id.toString(),
             };
         }
-        return { status: 'none' };
+        return {
+            status: 'none',
+            hasPrimaryDoctor: false,
+            hasPendingRequest: false,
+        };
     }
     async requestPrimaryDoctor(patientId, doctorId) {
         const patient = await this.userRepository.findById(patientId);

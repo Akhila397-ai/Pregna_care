@@ -17,6 +17,9 @@ import pushSubscriptionRoutes from './routes/pushSubscription.routes.js';
 import aiRoutes from "./routes/ai.routes.js";
 import symptomRoutes from "./routes/symptom.routes.js";
 import medicalRecordRoutes from "./routes/medicalRecord.routes.js";
+import testRecordRoutes from "./routes/testRecord.routes.js";
+import patientCareRoutes from "./routes/patientCare.routes.js";
+import doctorCareRoutes from "./routes/doctorCare.routes.js";
 const app = express();
 app.use(requestIdMiddleware);
 app.use(cors({
@@ -40,6 +43,9 @@ app.use(`${ROUTES.SCHEDULE.BASE}${ROUTES.SCHEDULE.PUSH}`, pushSubscriptionRoutes
 app.use(ROUTES.AI.BASE, aiRoutes);
 app.use(ROUTES.SYMPTOMS.BASE, symptomRoutes);
 app.use(ROUTES.MEDICAL_RECORDS.BASE, medicalRecordRoutes);
+app.use(ROUTES.TESTS.BASE, testRecordRoutes);
+app.use(ROUTES.PATIENT_CARE.BASE, patientCareRoutes);
+app.use(ROUTES.DOCTOR_CARE.BASE, doctorCareRoutes);
 app.use(errorMiddleware);
 export default app;
 //# sourceMappingURL=app.js.map

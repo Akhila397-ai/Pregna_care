@@ -14,6 +14,7 @@ import "reflect-metadata";
 import { injectable, inject } from "inversify";
 import { TYPES } from "../../../container/types.js";
 import { toScheduleItemDTO } from "../../../mapper/schedule.mapper.js";
+import FollowUpRecommendationModel from "../../../models/followUpRecommendation.model.js";
 import { NotFoundError, ValidationError } from "../../../shared/errors/AppError.js";
 const MAX_ITEMS_PER_DAY = 50;
 // Sort tasks by date and time
@@ -127,6 +128,19 @@ let ScheduleSevice = class ScheduleSevice {
         if (!updated) {
             throw new NotFoundError("Task not found.");
         }
+        if (existing.category === "follow_up" && existing.source === "doctor") {
+            const nextCompleted = Boolean(updated.isCompleted);
+            await FollowUpRecommendationModel.updateMany({
+                scheduleItemId: existing._id,
+                deletedAt: null,
+                status: { $ne: "cancelled" },
+            }, {
+                $set: {
+                    status: nextCompleted ? "completed" : "scheduled",
+                    completedAt: nextCompleted ? new Date() : null,
+                },
+            }).catch(() => { });
+        }
         return toScheduleItemDTO(updated);
     }
     // COMPLETE OR UNCOMPLETE TASK
@@ -138,6 +152,19 @@ let ScheduleSevice = class ScheduleSevice {
         const updated = await this.scheduleRepository.setCompleted(itemId, userId, !existing.isCompleted);
         if (!updated) {
             throw new NotFoundError("Task not found.");
+        }
+        if (existing.category === "follow_up" && existing.source === "doctor") {
+            const nextCompleted = Boolean(updated.isCompleted);
+            await FollowUpRecommendationModel.updateMany({
+                scheduleItemId: existing._id,
+                deletedAt: null,
+                status: { $ne: "cancelled" },
+            }, {
+                $set: {
+                    status: nextCompleted ? "completed" : "scheduled",
+                    completedAt: nextCompleted ? new Date() : null,
+                },
+            }).catch(() => { });
         }
         return toScheduleItemDTO(updated);
     }

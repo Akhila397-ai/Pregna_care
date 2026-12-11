@@ -1,10 +1,21 @@
 import React, { useState } from 'react';
-import { Appointment } from '../types/doctor.types';
+import type { Appointment, CareVisibility } from '../types/doctor.types';
+
+export interface ConsultationCompletionOptions {
+  consultationVisibility: CareVisibility;
+  prescriptionVisibility: CareVisibility;
+  saveStructuredCareNote: boolean;
+}
 
 interface DoctorCompleteConsultationModalProps {
   appointment: Appointment;
   onClose: () => void;
-  onSubmit: (appointmentId: string, consultationNotes: string, prescription: string) => Promise<void>;
+  onSubmit: (
+    appointmentId: string,
+    consultationNotes: string,
+    prescription: string,
+    options?: ConsultationCompletionOptions
+  ) => Promise<void>;
 }
 
 export const DoctorCompleteConsultationModal: React.FC<DoctorCompleteConsultationModalProps> = ({
@@ -18,6 +29,16 @@ export const DoctorCompleteConsultationModal: React.FC<DoctorCompleteConsultatio
   const [prescription, setPrescription] = useState<string>(
     appointment.prescription || ''
   );
+  const [consultationVisibility, setConsultationVisibility] =
+    useState<CareVisibility>(
+      appointment.consultationVisibility || 'private'
+    );
+  const [prescriptionVisibility, setPrescriptionVisibility] =
+    useState<CareVisibility>(
+      appointment.prescriptionVisibility || 'private'
+    );
+  const [saveStructuredCareNote, setSaveStructuredCareNote] =
+    useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +48,11 @@ export const DoctorCompleteConsultationModal: React.FC<DoctorCompleteConsultatio
     setLoading(true);
 
     try {
-      await onSubmit(appointment.id, consultationNotes, prescription);
+      await onSubmit(appointment.id, consultationNotes, prescription, {
+        consultationVisibility,
+        prescriptionVisibility,
+        saveStructuredCareNote,
+      });
       onClose();
     } catch (err: unknown) {
       console.error('Failed to complete consultation:', err);
@@ -85,6 +110,35 @@ export const DoctorCompleteConsultationModal: React.FC<DoctorCompleteConsultatio
               placeholder="Enter diagnosis, clinical notes, patient reassurance, or examination findings..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:ring-2 focus:ring-emerald-500 placeholder:text-[var(--text-muted)]"
             />
+            <div className="flex items-center justify-between gap-2 mt-1.5">
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Notes visibility:
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setConsultationVisibility('private')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                    consultationVisibility === 'private'
+                      ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900'
+                      : 'border-[var(--border-primary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  Private Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConsultationVisibility('shared_with_patient')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                    consultationVisibility === 'shared_with_patient'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'border-[var(--border-primary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  Share with Patient
+                </button>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -98,7 +152,47 @@ export const DoctorCompleteConsultationModal: React.FC<DoctorCompleteConsultatio
               placeholder="List prescribed medicines, dosage instructions (e.g. Iron, Folic Acid), scan schedules, or dietary advice..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:ring-2 focus:ring-emerald-500 placeholder:text-[var(--text-muted)]"
             />
+            <div className="flex items-center justify-between gap-2 mt-1.5">
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Prescription summary visibility:
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPrescriptionVisibility('private')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                    prescriptionVisibility === 'private'
+                      ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900'
+                      : 'border-[var(--border-primary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  Private / Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrescriptionVisibility('shared_with_patient')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                    prescriptionVisibility === 'shared_with_patient'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'border-[var(--border-primary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  Share with Patient
+                </button>
+              </div>
+            </div>
           </div>
+
+          {consultationNotes.trim().length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={saveStructuredCareNote}
+                onChange={(e) => setSaveStructuredCareNote(e.target.checked)}
+              />
+              Sync consultation note to Care Overview module (respects visibility above)
+            </label>
+          )}
 
           <div className="flex items-center gap-3 pt-2">
             <button

@@ -1,4 +1,5 @@
 import { DoctorStatus, Availability } from "../types/doctor.js";
+import { AppointmentType, ConsultationMode, RecordVisibility } from "../models/appointment.model.js";
 export interface DoctorApplyDTO {
     fullName: string;
     specialization: string;
@@ -101,11 +102,15 @@ export interface BookAppointmentDTO {
     doctorId: string;
     appointmentDate: string;
     timeSlot: string;
+    appointmentType?: AppointmentType;
+    consultationMode?: ConsultationMode;
     reason?: string;
 }
 export interface CompleteAppointmentDTO {
     consultationNotes?: string;
     prescription?: string;
+    consultationVisibility?: RecordVisibility;
+    prescriptionVisibility?: RecordVisibility;
 }
 export interface CancelAppointmentDTO {
     cancelReason?: string;
@@ -117,10 +122,14 @@ export interface AppointmentDTO {
     doctorApplicationId: string;
     appointmentDate: Date;
     timeSlot: string;
+    appointmentType?: AppointmentType;
+    consultationMode?: ConsultationMode;
     status: 'scheduled' | 'completed' | 'cancelled';
     reason?: string;
     consultationNotes?: string;
+    consultationVisibility?: RecordVisibility;
     prescription?: string;
+    prescriptionVisibility?: RecordVisibility;
     completedAt?: Date;
     cancelledAt?: Date;
     cancelReason?: string;
@@ -133,6 +142,7 @@ export interface AppointmentDTO {
     doctorName?: string;
     doctorSpecialization?: string;
     doctorClinicName?: string;
+    doctorClinicAddress?: string;
     doctorProfileImage?: string;
     doctor?: VerifiedDoctorDTO;
     patient?: {
@@ -190,7 +200,10 @@ export interface PrimaryDoctorRelationshipDTO {
 }
 export interface PatientPrimaryDoctorStatusDTO {
     status: 'none' | 'pending' | 'active';
+    hasPrimaryDoctor: boolean;
+    hasPendingRequest: boolean;
     primaryDoctor?: VerifiedDoctorDTO;
+    pendingDoctor?: VerifiedDoctorDTO;
     pendingRequest?: {
         id: string;
         doctor: VerifiedDoctorDTO;

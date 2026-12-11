@@ -15,6 +15,8 @@ export const TYPES = {
     AiChatRepository: Symbol.for("AiChatRepository"),
     SymptomRepository: Symbol.for("SymptomRepository"),
     MedicalRecordRepository: Symbol.for("MedicalRecordRepository"),
+    TestRecordRepository: Symbol.for("TestRecordRepository"),
+    CareRepository: Symbol.for("CareRepository"),
     // Services
     AuthService: Symbol.for("AuthService"),
     AdminService: Symbol.for("AdminService"),
@@ -29,6 +31,8 @@ export const TYPES = {
     AiService: Symbol.for("AiService"),
     SymptomService: Symbol.for("SymptomService"),
     MedicalRecordService: Symbol.for("MedicalRecordService"),
+    TestRecordService: Symbol.for("TestRecordService"),
+    CareService: Symbol.for("CareService"),
     StorageService: Symbol.for("StorageService"),
     // Controllers
     AuthController: Symbol.for("AuthController"),
@@ -39,6 +43,8 @@ export const TYPES = {
     PushSubscriptionController: Symbol.for("PushSubscriptionController"),
     AiController: Symbol.for("AiController"),
     SymptomController: Symbol.for("SymptomController"),
-    MedicalRecordController: Symbol.for("MedicalRecordController")
+    MedicalRecordController: Symbol.for("MedicalRecordController"),
+    TestRecordController: Symbol.for("TestRecordController"),
+    CareController: Symbol.for("CareController")
 };
 //# sourceMappingURL=types.js.map

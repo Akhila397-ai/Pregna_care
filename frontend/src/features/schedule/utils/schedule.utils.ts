@@ -71,6 +71,16 @@ export const CATEGORY_OPTIONS: {
     badge: 'bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
   },
   {
+    value: 'test_scan',
+    label: 'Tests & Scans',
+    badge: 'bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
+  },
+  {
+    value: 'follow_up',
+    label: 'Follow-Up',
+    badge: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
+  },
+  {
     value: 'personal_care',
     label: 'Personal Care',
     badge: 'bg-pink-50 text-pink-700 dark:bg-pink-950/40 dark:text-pink-300',

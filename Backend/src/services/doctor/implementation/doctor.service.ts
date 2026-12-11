@@ -269,21 +269,23 @@ export class DoctorService implements IDoctorService {
       doctorApplicationId: doctorApp.application._id.toString(),
       appointmentDate: appDate,
       timeSlot: data.timeSlot,
+      appointmentType: data.appointmentType,
+      consultationMode: data.consultationMode,
       reason: data.reason,
     });
 
     const populated = await this.appointmentRepository.findAppointmentById(appointment._id.toString());
-    return toAppointmentDTO(populated || appointment);
+    return toAppointmentDTO(populated || appointment, { forPatient: true });
   }
 
   async getPatientAppointments(patientId: string): Promise<AppointmentDTO[]> {
     const appointments = await this.appointmentRepository.findPatientAppointments(patientId);
-    return appointments.map(toAppointmentDTO);
+    return appointments.map((apt) => toAppointmentDTO(apt, { forPatient: true }));
   }
 
   async getDoctorAppointments(doctorId: string): Promise<AppointmentDTO[]> {
     const appointments = await this.appointmentRepository.findDoctorAppointments(doctorId);
-    return appointments.map(toAppointmentDTO);
+    return appointments.map((apt) => toAppointmentDTO(apt));
   }
 
   async completeAppointment(
@@ -302,7 +304,9 @@ export class DoctorService implements IDoctorService {
     const updated = await this.appointmentRepository.completeAppointment(
       appointmentId,
       data.consultationNotes,
-      data.prescription
+      data.prescription,
+      data.consultationVisibility,
+      data.prescriptionVisibility
     );
 
     if (!updated) throw new NotFoundError('Appointment not found.');
@@ -358,6 +362,8 @@ export class DoctorService implements IDoctorService {
 
       return {
         status: 'active',
+        hasPrimaryDoctor: true,
+        hasPendingRequest: false,
         primaryDoctor: doctorDto,
         relationshipId: active._id.toString(),
       };
@@ -385,6 +391,9 @@ export class DoctorService implements IDoctorService {
 
       return {
         status: 'pending',
+        hasPrimaryDoctor: false,
+        hasPendingRequest: true,
+        pendingDoctor: doctorDto,
         pendingRequest: {
           id: pending._id.toString(),
           doctor: doctorDto,
@@ -394,7 +403,11 @@ export class DoctorService implements IDoctorService {
       };
     }
 
-    return { status: 'none' };
+    return {
+      status: 'none',
+      hasPrimaryDoctor: false,
+      hasPendingRequest: false,
+    };
   }
 
   async requestPrimaryDoctor(patientId: string, doctorId: string): Promise<PrimaryDoctorRelationshipDTO> {

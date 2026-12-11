@@ -11,7 +11,10 @@ import { DoctorSummaryStats } from '../components/DoctorSummaryStats';
 import { DoctorTodaysAppointments } from '../components/DoctorTodaysAppointments';
 import { DoctorUpcomingAppointments } from '../components/DoctorUpcomingAppointments';
 import { DoctorAlertsPanel } from '../components/DoctorAlertsPanel';
-import { DoctorCompleteConsultationModal } from '../components/DoctorCompleteConsultationModal';
+import { DoctorCompleteConsultationModal, ConsultationCompletionOptions } from '../components/DoctorCompleteConsultationModal';
+import { DoctorTestsScansView } from '@/features/tests/components/DoctorTestsScansView';
+import { DoctorCareManagementView } from '@/features/care/components/DoctorCareManagementView';
+import { careApi } from '@/features/care/api/care.api';
 
 const DoctorDashboardPage: React.FC = () => {
   const { dashboard, loading, logout, fetchDashboard } = useDoctor();
@@ -20,6 +23,8 @@ const DoctorDashboardPage: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DoctorNavTab>('dashboard');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedTestsPatientId, setSelectedTestsPatientId] = useState<string>('');
+  const [selectedCarePatientId, setSelectedCarePatientId] = useState<string>('');
 
   // Live Backend Data
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -145,14 +150,32 @@ const DoctorDashboardPage: React.FC = () => {
   const handleSaveConsultation = async (
     appointmentId: string,
     notes: string,
-    prescriptionText: string
+    prescriptionText: string,
+    options?: ConsultationCompletionOptions
   ) => {
     const res = await doctorApi.completeAppointment(appointmentId, {
       consultationNotes: notes.trim() || undefined,
       prescription: prescriptionText.trim() || undefined,
+      consultationVisibility: options?.consultationVisibility,
+      prescriptionVisibility: options?.prescriptionVisibility,
     });
 
     if (res.success) {
+      if (options?.saveStructuredCareNote && notes.trim() && activeCompletingAppointment) {
+        await careApi
+          .createConsultationNote({
+            patientId: activeCompletingAppointment.patientId,
+            appointmentId,
+            consultationDate: activeCompletingAppointment.appointmentDate.slice(0, 10),
+            summary: notes.trim(),
+            recommendations: prescriptionText.trim() || undefined,
+            visibility: options.consultationVisibility,
+          })
+          .catch((careErr) => {
+            console.warn('Structured care consultation sync skipped:', careErr);
+          });
+      }
+
       setFeedbackMessage('Consultation record updated and marked as completed!');
       loadDoctorData();
       setTimeout(() => setFeedbackMessage(null), 5000);
@@ -305,6 +328,26 @@ const DoctorDashboardPage: React.FC = () => {
               className="px-3 py-1.5 rounded-xl border border-[var(--border-primary)] hover:border-emerald-400 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] transition cursor-pointer shrink-0 flex items-center gap-1.5"
             >
               <span>👥</span> Patient Records
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTestsPatientId('');
+                setActiveTab('tests');
+              }}
+              className="px-3 py-1.5 rounded-xl border border-[var(--border-primary)] hover:border-emerald-400 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] transition cursor-pointer shrink-0 flex items-center gap-1.5"
+            >
+              <span>🧪</span> Tests &amp; Scans
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCarePatientId('');
+                setActiveTab('care');
+              }}
+              className="px-3 py-1.5 rounded-xl border border-[var(--border-primary)] hover:border-emerald-400 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] transition cursor-pointer shrink-0 flex items-center gap-1.5"
+            >
+              <span>💊</span> Care &amp; Prescriptions
             </button>
             <button
               type="button"
@@ -489,6 +532,28 @@ const DoctorDashboardPage: React.FC = () => {
                           <span className="font-bold text-[var(--text-primary)]">{pat.appointmentCount}</span>
                         </div>
                       </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTestsPatientId(pat.id);
+                            setActiveTab('tests');
+                          }}
+                          className="w-full py-2 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-xs font-bold text-emerald-700 dark:text-emerald-300 transition cursor-pointer"
+                        >
+                          🧪 Tests &amp; Scans
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCarePatientId(pat.id);
+                            setActiveTab('care');
+                          }}
+                          className="w-full py-2 rounded-xl border border-violet-200 dark:border-violet-800/50 bg-violet-50/70 dark:bg-violet-950/30 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-xs font-bold text-violet-700 dark:text-violet-300 transition cursor-pointer"
+                        >
+                          💊 Care &amp; Rx
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -522,6 +587,16 @@ const DoctorDashboardPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ── Tab: Care, Prescriptions & Follow-Ups ────────── */}
+          {activeTab === 'care' && (
+            <DoctorCareManagementView initialPatientId={selectedCarePatientId} />
+          )}
+
+          {/* ── Tab: Tests & Scans ────────────────────────────── */}
+          {activeTab === 'tests' && (
+            <DoctorTestsScansView initialPatientId={selectedTestsPatientId} />
           )}
 
           {/* ── Tab 5: Profile & Settings ─────────────────────── */}

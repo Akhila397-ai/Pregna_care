@@ -34,6 +34,8 @@ import { useSubscriptionBootstrap } from '@/features/subscription/hooks/useSubsc
 import { ScheduleView } from '@/features/schedule/components/ScheduleView';
 import { SymptomsTrackerView } from '@/features/symptoms/components/SymptomsTrackerView';
 import { MedicalRecordsView } from '@/features/medicalRecords/components/MedicalRecordsView';
+import { PatientTestsScansView } from '@/features/tests/components/PatientTestsScansView';
+import { PatientCareOverviewView } from '@/features/care/components/PatientCareOverviewView';
 import { AiAssistantView } from '@/features/ai/components/AiAssistantView';
 
 
@@ -573,11 +575,16 @@ const PatientDashboardPage: React.FC = () => {
           )}
           {viewMode === 'symptoms' && <SymptomsTrackerView />}
           {viewMode === 'records' && <MedicalRecordsView />}
-          {viewMode === 'tests' && (
-            <PatientPlaceholderView title="Tests & Scans" description="Keep track of your lab tests and ultrasound scans." />
-          )}
+          {viewMode === 'tests' && <PatientTestsScansView />}
           {viewMode === 'care' && (
-            <PatientPlaceholderView title="Care" description="Your care team, prescriptions and consultation notes." />
+            <PatientCareOverviewView
+              onFindDoctor={() => navigate('/dashboard/doctors')}
+              onViewAppointments={() => navigate('/dashboard/appointments')}
+              onViewSchedule={() => navigate('/dashboard/schedule')}
+              onViewTests={() => navigate('/dashboard/tests-scans')}
+              onViewDoctorProfile={(doc) => setActiveProfileDoctor(doc)}
+              onBookAppointment={(doc) => setActiveBookingDoctor(doc)}
+            />
           )}
                    {viewMode === 'subscription' && <SubscriptionView />}
          {viewMode === 'ai' && (
@@ -651,7 +658,10 @@ const PatientDashboardPage: React.FC = () => {
         {activeProfileDoctor && (
           <DoctorProfileModal
             doctor={activeProfileDoctor}
-            isCurrentPrimary={true}
+            isCurrentPrimary={
+              primaryDoctorStatus?.primaryDoctor?.userId === activeProfileDoctor.userId ||
+              primaryDoctorStatus?.primaryDoctor?.id === activeProfileDoctor.id
+            }
             onClose={() => setActiveProfileDoctor(null)}
             onBookAppointment={(doc) => {
               setActiveProfileDoctor(null);

@@ -10,7 +10,9 @@ export declare const toDoctorApplicationDTO: (app: DoctorApplicationDocument, pr
 export declare const toDoctorDashboardDTO: ({ application, user }: DoctorApplicationWithUser, presignedUrls?: PresignedUrls) => DoctorDashboardDTO;
 export declare const toDoctorStatusDTO: ({ application, user }: DoctorApplicationWithUser, presignedUrls?: PresignedUrls) => DoctorStatusResponseDTO;
 export declare const toVerifiedDoctorDTO: ({ application, user }: DoctorApplicationWithUser, profileImageUrl?: string) => VerifiedDoctorDTO;
-export declare const toAppointmentDTO: (doc: any) => any;
+export declare const toAppointmentDTO: (doc: any, options?: {
+    forPatient?: boolean;
+}) => any;
 export declare const toPrimaryDoctorRelationshipDTO: (doc: any) => any;
 export declare const toDoctorReportDTO: (doc: any) => any;
 export {};

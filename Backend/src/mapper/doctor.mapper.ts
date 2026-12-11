@@ -77,7 +77,10 @@ export const toVerifiedDoctorDTO = (
   phone: user.phone,
 });
 
-export const toAppointmentDTO = (doc: any): any => {
+export const toAppointmentDTO = (
+  doc: any,
+  options?: { forPatient?: boolean }
+): any => {
   const patientDoc = doc.patientId && typeof doc.patientId === 'object' && doc.patientId._id ? doc.patientId : null;
   const patient = patientDoc ? {
     id: patientDoc._id.toString(),
@@ -120,6 +123,11 @@ export const toAppointmentDTO = (doc: any): any => {
     phone: docUser?.phone,
   } : undefined;
 
+  const hidePrivateConsultationNotes =
+    options?.forPatient && doc.consultationVisibility === 'private';
+  const hidePrivatePrescription =
+    options?.forPatient && doc.prescriptionVisibility === 'private';
+
   return {
     id: doc._id.toString(),
     patientId: doc.patientId?._id ? doc.patientId._id.toString() : (doc.patientId?.toString() || ''),
@@ -127,10 +135,14 @@ export const toAppointmentDTO = (doc: any): any => {
     doctorApplicationId: doc.doctorApplicationId?._id ? doc.doctorApplicationId._id.toString() : (doc.doctorApplicationId?.toString() || ''),
     appointmentDate: doc.appointmentDate,
     timeSlot: doc.timeSlot,
+    appointmentType: doc.appointmentType ?? 'consultation',
+    consultationMode: doc.consultationMode ?? 'in_person',
     status: doc.status,
     reason: doc.reason,
-    consultationNotes: doc.consultationNotes,
-    prescription: doc.prescription,
+    consultationNotes: hidePrivateConsultationNotes ? undefined : doc.consultationNotes,
+    consultationVisibility: doc.consultationVisibility,
+    prescription: hidePrivatePrescription ? undefined : doc.prescription,
+    prescriptionVisibility: doc.prescriptionVisibility,
     completedAt: doc.completedAt,
     cancelledAt: doc.cancelledAt,
     cancelReason: doc.cancelReason,
