@@ -7,6 +7,7 @@ import { isDoctor } from "../middleware/auth.middleware.js";
 import {
   validateBody,
   validateParams,
+  validateQuery,
 } from "../middleware/validate.middleware.js";
 import {
   handleMedicalRecordMulterError,
@@ -14,12 +15,15 @@ import {
 } from "../middleware/upload.middleware.js";
 import type { ICareController } from "../controllers/care/interface/ICare.controller.js";
 import {
+  careTimelineQuerySchema,
   consultationIdParamSchema,
   createConsultationNoteSchema,
   createFollowUpSchema,
   createPrescriptionSchema,
+  discontinuePrescriptionSchema,
   followUpIdParamSchema,
   prescriptionIdParamSchema,
+  timelinePatientIdParamSchema,
   updateConsultationNoteSchema,
   updateFollowUpSchema,
   updatePrescriptionSchema,
@@ -27,6 +31,15 @@ import {
 
 const router = Router();
 const careController = container.get<ICareController>(TYPES.CareController);
+
+// Unified Patient Care Timeline (Doctor Side)
+router.get(
+  ROUTES.DOCTOR_CARE.PATIENT_TIMELINE,
+  isDoctor,
+  validateParams(timelinePatientIdParamSchema),
+  validateQuery(careTimelineQuerySchema),
+  careController.getDoctorPatientCareTimeline
+);
 
 // Consultation Notes
 router.get(
@@ -84,6 +97,13 @@ router.patch(
   isDoctor,
   validateParams(prescriptionIdParamSchema),
   careController.sharePrescription
+);
+router.patch(
+  ROUTES.DOCTOR_CARE.PRESCRIPTION_DISCONTINUE,
+  isDoctor,
+  validateParams(prescriptionIdParamSchema),
+  validateBody(discontinuePrescriptionSchema),
+  careController.discontinuePrescription
 );
 router.post(
   ROUTES.DOCTOR_CARE.PRESCRIPTION_DOCUMENT,

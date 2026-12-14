@@ -5,8 +5,13 @@ export declare const MEDICAL_RECORD_MIME_TYPES: readonly ["application/pdf", "im
 export type MedicalRecordMimeType = (typeof MEDICAL_RECORD_MIME_TYPES)[number];
 export declare const STORAGE_PROVIDERS: readonly ["b2", "s3", "local"];
 export type MedicalRecordStorageProvider = (typeof STORAGE_PROVIDERS)[number];
+export declare const MEDICAL_RECORD_REVIEW_STATUSES: readonly ["pending_review", "reviewed"];
+export type MedicalRecordReviewStatus = (typeof MEDICAL_RECORD_REVIEW_STATUSES)[number];
 export interface IMedicalRecordDocument extends Document {
     patientId: mongoose.Types.ObjectId;
+    doctorId?: mongoose.Types.ObjectId | null;
+    testRequestId?: mongoose.Types.ObjectId | null;
+    reviewStatus?: MedicalRecordReviewStatus | null;
     title: string;
     category: MedicalRecordCategory;
     description?: string;

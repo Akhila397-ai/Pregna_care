@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 export interface ICareController {
     getPatientCareOverview(req: Request, res: Response, next: NextFunction): Promise<void>;
+    getPatientPregnancyCareTimeline(req: Request, res: Response, next: NextFunction): Promise<void>;
+    getDoctorPatientCareTimeline(req: Request, res: Response, next: NextFunction): Promise<void>;
     getSharedConsultationForPatient(req: Request, res: Response, next: NextFunction): Promise<void>;
     getSharedPrescriptionForPatient(req: Request, res: Response, next: NextFunction): Promise<void>;
     getPrescriptionDocument(req: Request, res: Response, next: NextFunction): Promise<void>;
@@ -15,6 +17,7 @@ export interface ICareController {
     createPrescription(req: Request, res: Response, next: NextFunction): Promise<void>;
     updatePrescription(req: Request, res: Response, next: NextFunction): Promise<void>;
     sharePrescription(req: Request, res: Response, next: NextFunction): Promise<void>;
+    discontinuePrescription(req: Request, res: Response, next: NextFunction): Promise<void>;
     uploadPrescriptionDocument(req: Request, res: Response, next: NextFunction): Promise<void>;
     deletePrescription(req: Request, res: Response, next: NextFunction): Promise<void>;
     getDoctorFollowUps(req: Request, res: Response, next: NextFunction): Promise<void>;

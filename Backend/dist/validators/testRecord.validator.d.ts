@@ -104,8 +104,8 @@ export declare const testListQuerySchema: z.ZodObject<{
     endDate: z.ZodOptional<z.ZodString>;
     bucket: z.ZodDefault<z.ZodEnum<{
         completed: "completed";
-        upcoming: "upcoming";
         all: "all";
+        upcoming: "upcoming";
     }>>;
     sort: z.ZodDefault<z.ZodEnum<{
         newest: "newest";

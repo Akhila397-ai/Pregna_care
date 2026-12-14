@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 
 import MedicalRecordModel, {
   IMedicalRecordDocument,
+  MedicalRecordReviewStatus,
 } from "../../../models/medicalRecord.model.js";
 import { MedicalRecordSummaryDTO } from "../../../dtos/medicalRecord.dto.js";
 import {
@@ -24,6 +25,11 @@ export class MedicalRecordRepository implements IMedicalRecordRepository {
   ): Promise<IMedicalRecordDocument> {
     return await MedicalRecordModel.create({
       patientId: new Types.ObjectId(data.patientId),
+      doctorId: data.doctorId ? new Types.ObjectId(data.doctorId) : null,
+      testRequestId: data.testRequestId
+        ? new Types.ObjectId(data.testRequestId)
+        : null,
+      reviewStatus: data.reviewStatus ?? null,
       title: data.title,
       category: data.category,
       description: data.description,
@@ -153,5 +159,17 @@ export class MedicalRecordRepository implements IMedicalRecordRepository {
       _id: new Types.ObjectId(recordId),
       patientId: new Types.ObjectId(patientId),
     });
+  }
+
+  async updateReviewStatusByTestRequest(
+    testRequestId: string,
+    reviewStatus: MedicalRecordReviewStatus
+  ): Promise<void> {
+    if (!Types.ObjectId.isValid(testRequestId)) return;
+
+    await MedicalRecordModel.updateMany(
+      { testRequestId: new Types.ObjectId(testRequestId) },
+      { $set: { reviewStatus } }
+    );
   }
 }

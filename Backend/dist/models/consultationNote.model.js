@@ -1,5 +1,37 @@
 import mongoose, { Schema } from "mongoose";
 export const CARE_VISIBILITIES = ["private", "shared_with_patient"];
+export const CONSULTATION_TYPES = [
+    "routine_antenatal",
+    "follow_up",
+    "report_review",
+    "urgent",
+    "other",
+];
+export const CONSULTATION_RECORD_STATUSES = ["draft", "finalized"];
+export const CONSULTATION_AUDIT_ACTIONS = [
+    "created",
+    "updated",
+    "amended",
+    "finalized",
+    "shared",
+];
+const ConsultationAuditSchema = new Schema({
+    action: {
+        type: String,
+        enum: [...CONSULTATION_AUDIT_ACTIONS],
+        required: true,
+    },
+    actorId: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+        required: true,
+    },
+    actorName: { type: String, trim: true, maxlength: 160 },
+    timestamp: { type: Date, default: Date.now, required: true },
+    reason: { type: String, trim: true, maxlength: 500 },
+    changedFields: { type: [String], default: [] },
+    summarySnapshot: { type: String, trim: true, maxlength: 2500 },
+}, { _id: false });
 const ConsultationNoteSchema = new Schema({
     patientId: {
         type: Schema.Types.ObjectId,
@@ -28,6 +60,27 @@ const ConsultationNoteSchema = new Schema({
         type: Date,
         required: true,
     },
+    consultationType: {
+        type: String,
+        enum: [...CONSULTATION_TYPES],
+        default: "routine_antenatal",
+        required: true,
+    },
+    pregnancyWeek: {
+        type: Number,
+        min: 1,
+        max: 45,
+    },
+    trimester: {
+        type: Number,
+        min: 1,
+        max: 3,
+    },
+    chiefComplaints: {
+        type: String,
+        trim: true,
+        maxlength: 1500,
+    },
     summary: {
         type: String,
         required: true,
@@ -38,6 +91,26 @@ const ConsultationNoteSchema = new Schema({
         type: String,
         trim: true,
         maxlength: 1500,
+    },
+    relevantMedicalHistory: {
+        type: String,
+        trim: true,
+        maxlength: 2000,
+    },
+    clinicalObservations: {
+        type: String,
+        trim: true,
+        maxlength: 2500,
+    },
+    examinationFindings: {
+        type: String,
+        trim: true,
+        maxlength: 2000,
+    },
+    assessment: {
+        type: String,
+        trim: true,
+        maxlength: 2000,
     },
     diagnosis: {
         type: String,
@@ -59,10 +132,38 @@ const ConsultationNoteSchema = new Schema({
         trim: true,
         maxlength: 2000,
     },
+    additionalInstructions: {
+        type: String,
+        trim: true,
+        maxlength: 2000,
+    },
+    followUpRecommended: {
+        type: Boolean,
+        default: false,
+    },
+    followUpTimeframe: {
+        type: String,
+        trim: true,
+        maxlength: 160,
+    },
+    additionalTestsRequired: {
+        type: Boolean,
+        default: false,
+    },
     privateNotes: {
         type: String,
         trim: true,
         maxlength: 3000,
+    },
+    status: {
+        type: String,
+        enum: [...CONSULTATION_RECORD_STATUSES],
+        default: "draft",
+        required: true,
+    },
+    finalizedAt: {
+        type: Date,
+        default: null,
     },
     visibility: {
         type: String,
@@ -79,6 +180,10 @@ const ConsultationNoteSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: "User",
         default: null,
+    },
+    auditHistory: {
+        type: [ConsultationAuditSchema],
+        default: [],
     },
     deletedAt: {
         type: Date,

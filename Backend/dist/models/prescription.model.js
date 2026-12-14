@@ -7,12 +7,69 @@ export const PRESCRIPTION_STATUSES = [
     "completed",
     "cancelled",
 ];
+export const MEDICATION_ROUTES = [
+    "oral",
+    "topical",
+    "intravenous",
+    "intramuscular",
+    "subcutaneous",
+    "inhalation",
+    "ophthalmic",
+    "otic",
+    "nasal",
+    "other",
+];
+export const MEAL_TIMINGS = [
+    "before_food",
+    "after_food",
+    "with_food",
+    "anytime",
+];
+export const MEDICATION_STATUSES = ["active", "discontinued"];
+export const PRESCRIPTION_AUDIT_ACTIONS = [
+    "created",
+    "updated",
+    "amended",
+    "verified",
+    "shared",
+    "discontinued",
+    "medication_discontinued",
+    "document_uploaded",
+];
 const MedicationSchema = new Schema({
     medicationName: { type: String, required: true, trim: true, maxlength: 160 },
     dosage: { type: String, required: true, trim: true, maxlength: 120 },
     frequency: { type: String, required: true, trim: true, maxlength: 120 },
+    route: { type: String, enum: [...MEDICATION_ROUTES], default: "oral" },
     duration: { type: String, required: true, trim: true, maxlength: 120 },
+    startDate: { type: Date },
+    endDate: { type: Date },
+    mealTiming: { type: String, enum: [...MEAL_TIMINGS], default: "anytime" },
     instructions: { type: String, trim: true, maxlength: 500 },
+    status: {
+        type: String,
+        enum: [...MEDICATION_STATUSES],
+        default: "active",
+    },
+    discontinuedAt: { type: Date, default: null },
+    discontinuedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    discontinueReason: { type: String, trim: true, maxlength: 500 },
+}, { _id: false });
+const PrescriptionAuditSchema = new Schema({
+    action: {
+        type: String,
+        enum: [...PRESCRIPTION_AUDIT_ACTIONS],
+        required: true,
+    },
+    actorId: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+        required: true,
+    },
+    actorName: { type: String, trim: true, maxlength: 160 },
+    timestamp: { type: Date, default: Date.now, required: true },
+    reason: { type: String, trim: true, maxlength: 500 },
+    changedFields: { type: [String], default: [] },
 }, { _id: false });
 const PrescriptionFileSchema = new Schema({
     fileName: { type: String, required: true, trim: true, maxlength: 255 },
@@ -88,6 +145,23 @@ const PrescriptionSchema = new Schema({
         required: true,
         index: true,
     },
+    doctorVerified: {
+        type: Boolean,
+        default: false,
+    },
+    verifiedAt: {
+        type: Date,
+        default: null,
+    },
+    discontinueReason: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+    },
+    discontinuedAt: {
+        type: Date,
+        default: null,
+    },
     visibility: {
         type: String,
         enum: [...CARE_VISIBILITIES],
@@ -107,6 +181,10 @@ const PrescriptionSchema = new Schema({
     document: {
         type: PrescriptionFileSchema,
         default: null,
+    },
+    auditHistory: {
+        type: [PrescriptionAuditSchema],
+        default: [],
     },
     deletedAt: {
         type: Date,

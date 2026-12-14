@@ -25,7 +25,6 @@ export declare class AuthService implements IAUthService {
     refreshToken(refreshTokenValue: string): Promise<AuthResponseDTO>;
     setOnboarding(userId: string, onboardingType: onboardingType): Promise<MessageResponseDTO>;
     getMe(userId: string): Promise<UserAuthDTO>;
-    private _parseDateOnly;
     setPregnancyLMP(userId: string, lmpDateStr: string): Promise<PregnancyDetailsDTO>;
     getPregnancyDetails(userId: string): Promise<PregnancyDetailsDTO | null>;
     setCycleInfo(userId: string, periodStartDateStr: string, cycleLength?: number, periodLength?: number): Promise<CycleDetailsDTO>;

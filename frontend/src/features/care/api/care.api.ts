@@ -1,10 +1,13 @@
 import axiosInstance from '@/shared/api/axiosInstance';
 import type { CareVisibility } from '@/features/doctor/types/doctor.types';
 import type {
+  CareTimelineQuery,
+  CareTimelineResponse,
   ConsultationNote,
   CreateConsultationNotePayload,
   CreateFollowUpPayload,
   CreatePrescriptionPayload,
+  DiscontinuePrescriptionPayload,
   FollowUpRecommendation,
   FollowUpStatus,
   PatientCareOverview,
@@ -36,6 +39,27 @@ export const careApi = {
       success: boolean;
       data: PatientCareOverview;
     }>('/patient/care-overview');
+    return res.data.data;
+  },
+
+  getPatientCareTimeline: async (
+    params?: CareTimelineQuery
+  ): Promise<CareTimelineResponse> => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: CareTimelineResponse;
+    }>('/patient/care-overview/timeline', { params });
+    return res.data.data;
+  },
+
+  getDoctorPatientCareTimeline: async (
+    patientId: string,
+    params?: CareTimelineQuery
+  ): Promise<CareTimelineResponse> => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: CareTimelineResponse;
+    }>(`/doctor/care/patients/${patientId}/timeline`, { params });
     return res.data.data;
   },
 
@@ -185,6 +209,17 @@ export const careApi = {
       success: boolean;
       data: Prescription;
     }>(`/doctor/care/prescriptions/${prescriptionId}/share`);
+    return res.data.data;
+  },
+
+  discontinuePrescription: async (
+    prescriptionId: string,
+    payload: DiscontinuePrescriptionPayload
+  ): Promise<Prescription> => {
+    const res = await axiosInstance.patch<{
+      success: boolean;
+      data: Prescription;
+    }>(`/doctor/care/prescriptions/${prescriptionId}/discontinue`, payload);
     return res.data.data;
   },
 

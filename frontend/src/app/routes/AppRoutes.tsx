@@ -16,6 +16,7 @@ import ApplyAsDoctorPage from '@/features/doctor/pages/ApplyAsDoctorPage';
 import DoctorPendingPage from '@/features/doctor/pages/DoctorPendingPage';
 import DoctorRejectedPage from '@/features/doctor/pages/DoctorRejectedPage';
 import DoctorDashboardPage from '@/features/doctor/pages/DoctorDashboard';
+import DoctorPatientDashboardPage from '@/features/doctor/pages/DoctorPatientDashboardPage';
 import DoctorManagementPage from '@/features/admin/pages/DoctorManagementPage';
 import PatientDashboardPage from '@/features/patient/pages/PatientDashboardPage';
 
@@ -82,6 +83,7 @@ const extraPatientPaths = [
   '/dashboard/records',
   '/dashboard/tests-scans',
   '/dashboard/care',
+  '/dashboard/care-journey',
   '/dashboard/ai-assistant',
   '/dashboard/schedule',
   '/dashboard/notifications',
@@ -254,6 +256,14 @@ const AppRoutes = () => (
       element={
         <RequireRole roles={['doctor']}>
           <DoctorDashboardPage />
+        </RequireRole>
+      }
+    />
+    <Route
+      path="/doctor/patients/:patientId"
+      element={
+        <RequireRole roles={['doctor']}>
+          <DoctorPatientDashboardPage />
         </RequireRole>
       }
     />

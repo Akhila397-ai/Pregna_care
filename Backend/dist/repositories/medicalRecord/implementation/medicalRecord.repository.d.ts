@@ -1,4 +1,4 @@
-import { IMedicalRecordDocument } from "../../../models/medicalRecord.model.js";
+import { IMedicalRecordDocument, MedicalRecordReviewStatus } from "../../../models/medicalRecord.model.js";
 import { MedicalRecordSummaryDTO } from "../../../dtos/medicalRecord.dto.js";
 import { CreateMedicalRecordRepoData, IMedicalRecordRepository, MedicalRecordPaginatedFilter } from "../interface/IMedicalRecord.repository.js";
 export declare class MedicalRecordRepository implements IMedicalRecordRepository {
@@ -11,5 +11,6 @@ export declare class MedicalRecordRepository implements IMedicalRecordRepository
         summary: MedicalRecordSummaryDTO;
     }>;
     deleteByIdForPatient(recordId: string, patientId: string): Promise<IMedicalRecordDocument | null>;
+    updateReviewStatusByTestRequest(testRequestId: string, reviewStatus: MedicalRecordReviewStatus): Promise<void>;
 }
 //# sourceMappingURL=medicalRecord.repository.d.ts.map

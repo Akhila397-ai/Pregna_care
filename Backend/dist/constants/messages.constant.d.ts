@@ -75,6 +75,13 @@ export declare const HttpResponse: {
     readonly TEST_REPORT_UPLOADED: "Medical test report uploaded successfully.";
     readonly TEST_REPORT_NOT_FOUND: "No report attachment found for this test.";
     readonly TEST_ACCESS_DENIED: "You don't have permission to access this patient's test records.";
+    readonly TEST_REQUEST_NOT_FOUND: "Test request could not be found.";
+    readonly TEST_REQUEST_CREATED: "Investigation request(s) ordered and patient notified.";
+    readonly TEST_REQUEST_CANCELLED: "Investigation request cancelled successfully.";
+    readonly TEST_REQUEST_REPORT_SUBMITTED: "Medical report uploaded and submitted to your requesting doctor.";
+    readonly TEST_REQUEST_REVIEWED: "Report review saved successfully.";
+    readonly TEST_REQUEST_ADDITIONAL_INFO: "Additional information requested from patient.";
+    readonly TEST_REQUEST_ACCESS_DENIED: "Only the patient's active primary doctor can order or manage investigation requests.";
     readonly CARE_CONSULTATION_NOT_FOUND: "Consultation note could not be found.";
     readonly CARE_CONSULTATION_CREATED: "Consultation note saved successfully.";
     readonly CARE_CONSULTATION_UPDATED: "Consultation note updated successfully.";
@@ -84,6 +91,7 @@ export declare const HttpResponse: {
     readonly CARE_PRESCRIPTION_CREATED: "Prescription saved successfully.";
     readonly CARE_PRESCRIPTION_UPDATED: "Prescription updated successfully.";
     readonly CARE_PRESCRIPTION_SHARED: "Prescription published and shared with the patient.";
+    readonly CARE_PRESCRIPTION_DISCONTINUED: "Prescription update and discontinuation recorded.";
     readonly CARE_PRESCRIPTION_DELETED: "Prescription deleted successfully.";
     readonly CARE_PRESCRIPTION_DOC_UPLOADED: "Prescription document uploaded successfully.";
     readonly CARE_PRESCRIPTION_DOC_NOT_FOUND: "No document attached to this prescription.";

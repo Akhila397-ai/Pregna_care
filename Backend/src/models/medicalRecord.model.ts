@@ -25,8 +25,19 @@ export type MedicalRecordMimeType =
 export const STORAGE_PROVIDERS = ["b2", "s3", "local"] as const;
 export type MedicalRecordStorageProvider = (typeof STORAGE_PROVIDERS)[number];
 
+export const MEDICAL_RECORD_REVIEW_STATUSES = [
+  "pending_review",
+  "reviewed",
+] as const;
+
+export type MedicalRecordReviewStatus =
+  (typeof MEDICAL_RECORD_REVIEW_STATUSES)[number];
+
 export interface IMedicalRecordDocument extends Document {
   patientId: mongoose.Types.ObjectId;
+  doctorId?: mongoose.Types.ObjectId | null;
+  testRequestId?: mongoose.Types.ObjectId | null;
+  reviewStatus?: MedicalRecordReviewStatus | null;
   title: string;
   category: MedicalRecordCategory;
   description?: string;
@@ -48,6 +59,22 @@ const MedicalRecordSchema = new Schema<IMedicalRecordDocument>(
       ref: "User",
       required: true,
       index: true,
+    },
+    doctorId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
+    testRequestId: {
+      type: Schema.Types.ObjectId,
+      ref: "TestRequest",
+      default: null,
+    },
+    reviewStatus: {
+      type: String,
+      enum: [...MEDICAL_RECORD_REVIEW_STATUSES],
+      default: null,
     },
     title: {
       type: String,
@@ -125,6 +152,11 @@ MedicalRecordSchema.index(
 MedicalRecordSchema.index(
   { patientId: 1, createdAt: -1 },
   { name: "idx_medical_record_patient_created" }
+);
+
+MedicalRecordSchema.index(
+  { testRequestId: 1 },
+  { sparse: true, name: "idx_medical_record_test_request" }
 );
 
 export default (mongoose.models

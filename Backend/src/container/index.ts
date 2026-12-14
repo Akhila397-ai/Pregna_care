@@ -34,8 +34,12 @@ import type { IMedicalRecordRepository } from "../repositories/medicalRecord/int
 import { MedicalRecordRepository } from "../repositories/medicalRecord/implementation/medicalRecord.repository.js";
 import type { ITestRecordRepository } from "../repositories/testRecord/interface/ITestRecord.repository.js";
 import { TestRecordRepository } from "../repositories/testRecord/implementation/testRecord.repository.js";
+import type { ITestRequestRepository } from "../repositories/testRequest/interface/ITestRequest.repository.js";
+import { TestRequestRepository } from "../repositories/testRequest/implementation/testRequest.repository.js";
 import type { ICareRepository } from "../repositories/care/interface/ICare.repository.js";
 import { CareRepository } from "../repositories/care/implementation/care.repository.js";
+import type { INotificationRepository } from "../repositories/notification/interface/INotification.repository.js";
+import { NotificationRepository } from "../repositories/notification/implementation/notification.repository.js";
 
 // Services
 import { IEmailService } from "../services/email/interface/IEmail.service.js";
@@ -64,10 +68,16 @@ import type { IMedicalRecordService } from "../services/medicalRecord/interface/
 import { MedicalRecordService } from "../services/medicalRecord/implementation/medicalRecord.service.js";
 import type { ITestRecordService } from "../services/testRecord/interface/ITestRecord.service.js";
 import { TestRecordService } from "../services/testRecord/implementation/testRecord.service.js";
+import type { ITestRequestService } from "../services/testRequest/interface/ITestRequest.service.js";
+import { TestRequestService } from "../services/testRequest/implementation/testRequest.service.js";
 import type { ICareService } from "../services/care/interface/ICare.service.js";
 import { CareService } from "../services/care/implementation/care.service.js";
 import type { IStorageService } from "../services/storage/interface/IStorage.service.js";
 import { B2StorageService } from "../services/storage/implementation/b2Storage.service.js";
+import type { INotificationService } from "../services/notification/interface/INotification.service.js";
+import { NotificationService } from "../services/notification/implementation/notification.service.js";
+import type { INotificationController } from "../controllers/notification/interface/INotification.controller.js";
+import { NotificationController } from "../controllers/notification/implementation/notification.controller.js";
 
 // Controllers
 import { IAuthController } from "../controllers/auth/interface/IAuth.controller.js";
@@ -93,6 +103,8 @@ import type { IMedicalRecordController } from "../controllers/medicalRecord/inte
 import { MedicalRecordController } from "../controllers/medicalRecord/implementation/medicalRecord.controller.js";
 import type { ITestRecordController } from "../controllers/testRecord/interface/ITestRecord.controller.js";
 import { TestRecordController } from "../controllers/testRecord/implementation/testRecord.controller.js";
+import type { ITestRequestController } from "../controllers/testRequest/interface/ITestRequest.controller.js";
+import { TestRequestController } from "../controllers/testRequest/implementation/testRequest.controller.js";
 import type { ICareController } from "../controllers/care/interface/ICare.controller.js";
 import { CareController } from "../controllers/care/implementation/care.controller.js";
 
@@ -116,7 +128,9 @@ container.bind<IAiChatRepository>(TYPES.AiChatRepository).to(AiChatRepository);
 container.bind<ISymptomRepository>(TYPES.SymptomRepository).to(SymptomRepository);
 container.bind<IMedicalRecordRepository>(TYPES.MedicalRecordRepository).to(MedicalRecordRepository);
 container.bind<ITestRecordRepository>(TYPES.TestRecordRepository).to(TestRecordRepository);
+container.bind<ITestRequestRepository>(TYPES.TestRequestRepository).to(TestRequestRepository);
 container.bind<ICareRepository>(TYPES.CareRepository).to(CareRepository);
+container.bind<INotificationRepository>(TYPES.NotificationRepository).to(NotificationRepository);
 
 
 // Services
@@ -133,8 +147,10 @@ container.bind<IAiService>(TYPES.AiService).to(AiService);
 container.bind<ISymptomService>(TYPES.SymptomService).to(SymptomService);
 container.bind<IMedicalRecordService>(TYPES.MedicalRecordService).to(MedicalRecordService);
 container.bind<ITestRecordService>(TYPES.TestRecordService).to(TestRecordService);
+container.bind<ITestRequestService>(TYPES.TestRequestService).to(TestRequestService);
 container.bind<ICareService>(TYPES.CareService).to(CareService);
 container.bind<IStorageService>(TYPES.StorageService).to(B2StorageService);
+container.bind<INotificationService>(TYPES.NotificationService).to(NotificationService);
 
 // Controllers
 container.bind<IAuthController>(TYPES.AuthController).to(AuthController);
@@ -147,6 +163,8 @@ container.bind<IAiController>(TYPES.AiController).to(AiController);
 container.bind<ISymptomController>(TYPES.SymptomController).to(SymptomController);
 container.bind<IMedicalRecordController>(TYPES.MedicalRecordController).to(MedicalRecordController);
 container.bind<ITestRecordController>(TYPES.TestRecordController).to(TestRecordController);
+container.bind<ITestRequestController>(TYPES.TestRequestController).to(TestRequestController);
 container.bind<ICareController>(TYPES.CareController).to(CareController);
+container.bind<INotificationController>(TYPES.NotificationController).to(NotificationController);
 
 export { container };

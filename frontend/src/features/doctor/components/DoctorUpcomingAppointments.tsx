@@ -112,8 +112,16 @@ export const DoctorUpcomingAppointments: React.FC<DoctorUpcomingAppointmentsProp
                     <h4 className="text-sm font-black text-[var(--text-primary)] truncate">
                       {apt.patientName || 'Patient'}
                     </h4>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold border border-emerald-300">
-                      Confirmed
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border capitalize ${
+                        apt.status === 'pending'
+                          ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border-amber-300'
+                          : apt.status === 'rescheduled'
+                            ? 'bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border-violet-300'
+                            : 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border-emerald-300'
+                      }`}
+                    >
+                      {apt.status === 'scheduled' ? 'Confirmed' : apt.status}
                     </span>
                   </div>
 

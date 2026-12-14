@@ -30,7 +30,8 @@ const buildUnsetAndSet = (data: Record<string, unknown>) => {
   const setFields: Record<string, unknown> = {};
   const unsetFields: Record<string, 1> = {};
 
-  for (const [key, value] of Object.entries(data)) {
+  const { auditEntry, ...restData } = data as Record<string, unknown>;
+  for (const [key, value] of Object.entries(restData)) {
     if (value === undefined) continue;
     if (value === null) {
       unsetFields[key] = 1;
@@ -42,8 +43,14 @@ const buildUnsetAndSet = (data: Record<string, unknown>) => {
   const update: Record<string, unknown> = {};
   if (Object.keys(setFields).length > 0) update.$set = setFields;
   if (Object.keys(unsetFields).length > 0) update.$unset = unsetFields;
+  if (auditEntry !== undefined) {
+    update.$push = { auditHistory: auditEntry };
+  }
   return update;
 };
+
+const DOCTOR_APP_CARE_POPULATE =
+  "fullName specialization qualification registrationNumber clinicName clinicAddress";
 
 @injectable()
 export class CareRepository implements ICareRepository {
@@ -59,16 +66,31 @@ export class CareRepository implements ICareRepository {
         : null,
       appointmentId: data.appointmentId ? toObjectId(data.appointmentId) : null,
       consultationDate: data.consultationDate,
+      consultationType: data.consultationType,
+      pregnancyWeek: data.pregnancyWeek,
+      trimester: data.trimester,
+      chiefComplaints: data.chiefComplaints,
       summary: data.summary,
       symptomsOrConcerns: data.symptomsOrConcerns,
+      relevantMedicalHistory: data.relevantMedicalHistory,
+      clinicalObservations: data.clinicalObservations,
+      examinationFindings: data.examinationFindings,
+      assessment: data.assessment,
       diagnosis: data.diagnosis,
       treatmentPlan: data.treatmentPlan,
       recommendations: data.recommendations,
       patientInstructions: data.patientInstructions,
+      additionalInstructions: data.additionalInstructions,
+      followUpRecommended: data.followUpRecommended,
+      followUpTimeframe: data.followUpTimeframe,
+      additionalTestsRequired: data.additionalTestsRequired,
       privateNotes: data.privateNotes,
+      status: data.status,
+      finalizedAt: data.finalizedAt ?? null,
       visibility: data.visibility,
       sharedAt: data.sharedAt ?? null,
       sharedBy: data.sharedBy ? toObjectId(data.sharedBy) : null,
+      auditHistory: data.auditHistory ?? [],
     });
 
     const populated = await this.findConsultationById(created._id.toString());
@@ -94,10 +116,10 @@ export class CareRepository implements ICareRepository {
     const q = ConsultationNoteModel.findOne(query)
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName email")
-      .populate("doctorApplicationId", "fullName specialization clinicName");
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
 
     if (options?.sharedOnly) {
-      q.select("-privateNotes");
+      q.select("-privateNotes -auditHistory");
     }
 
     return await q;
@@ -111,9 +133,9 @@ export class CareRepository implements ICareRepository {
       visibility: "shared_with_patient",
       deletedAt: null,
     })
-      .select("-privateNotes")
+      .select("-privateNotes -auditHistory")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName")
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
       .sort({ consultationDate: -1, createdAt: -1 });
   }
 
@@ -135,7 +157,7 @@ export class CareRepository implements ICareRepository {
     return await ConsultationNoteModel.find(query)
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName")
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
       .sort({ consultationDate: -1, createdAt: -1 });
   }
 
@@ -160,7 +182,7 @@ export class CareRepository implements ICareRepository {
     )
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName");
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
   }
 
   async softDeleteConsultationById(consultationId: string): Promise<boolean> {
@@ -190,9 +212,12 @@ export class CareRepository implements ICareRepository {
       medications: data.medications,
       generalInstructions: data.generalInstructions,
       status: data.status,
+      doctorVerified: data.doctorVerified,
+      verifiedAt: data.verifiedAt ?? null,
       visibility: data.visibility,
       sharedAt: data.sharedAt ?? null,
       sharedBy: data.sharedBy ? toObjectId(data.sharedBy) : null,
+      auditHistory: data.auditHistory ?? [],
     });
 
     const populated = await this.findPrescriptionById(created._id.toString());
@@ -216,10 +241,16 @@ export class CareRepository implements ICareRepository {
       query.status = { $in: ["active", "completed", "cancelled"] };
     }
 
-    return await PrescriptionModel.findOne(query)
+    const q = PrescriptionModel.findOne(query)
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName");
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
+
+    if (options?.sharedPublishedOnly) {
+      q.select("-auditHistory");
+    }
+
+    return await q;
   }
 
   async findPrescriptionsForPatientShared(
@@ -231,8 +262,10 @@ export class CareRepository implements ICareRepository {
       status: { $in: ["active", "completed", "cancelled"] },
       deletedAt: null,
     })
+      .select("-auditHistory")
+      .populate("patientId", "name fullName")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName")
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
       .sort({ prescriptionDate: -1, createdAt: -1 });
   }
 
@@ -261,7 +294,7 @@ export class CareRepository implements ICareRepository {
     return await PrescriptionModel.find(query)
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName")
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
       .sort({ prescriptionDate: -1, createdAt: -1 });
   }
 
@@ -289,7 +322,7 @@ export class CareRepository implements ICareRepository {
     )
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName");
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
   }
 
   async setPrescriptionDocument(
@@ -304,7 +337,7 @@ export class CareRepository implements ICareRepository {
     )
       .populate("patientId", "name fullName email")
       .populate("doctorId", "name fullName")
-      .populate("doctorApplicationId", "fullName specialization clinicName");
+      .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
   }
 
   async softDeletePrescriptionById(prescriptionId: string): Promise<boolean> {

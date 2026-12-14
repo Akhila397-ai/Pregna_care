@@ -1,5 +1,7 @@
 import { DoctorStatus, Availability } from "../types/doctor.js";
-import { AppointmentType, ConsultationMode, RecordVisibility } from "../models/appointment.model.js";
+import { AppointmentInitiator, AppointmentStatus, AppointmentType, ConsultationMode, IAppointmentRescheduleEntry, RecordVisibility } from "../models/appointment.model.js";
+import type { PaginatedMedicalRecordsDTO } from "./medicalRecord.dto.js";
+import type { ConsultationNoteDTO, FollowUpRecommendationDTO, PrescriptionDTO } from "./care.dto.js";
 export interface DoctorApplyDTO {
     fullName: string;
     specialization: string;
@@ -99,12 +101,37 @@ export interface GetVerifiedDoctorsResponseDTO {
     total: number;
 }
 export interface BookAppointmentDTO {
-    doctorId: string;
+    doctorId?: string;
     appointmentDate: string;
     timeSlot: string;
     appointmentType?: AppointmentType;
     consultationMode?: ConsultationMode;
     reason?: string;
+}
+export interface DoctorScheduleAppointmentDTO {
+    patientId: string;
+    appointmentDate: string;
+    timeSlot: string;
+    appointmentType: AppointmentType;
+    consultationMode?: ConsultationMode;
+    reason?: string;
+    followUpInstructions?: string;
+    recommendedTestsOrReports?: string;
+    additionalNotes?: string;
+    recommendedNextVisitDate?: string | null;
+}
+export interface RespondAppointmentRequestDTO {
+    action: 'accept' | 'reject';
+    rejectionReason?: string;
+}
+export interface RescheduleAppointmentDTO {
+    appointmentDate: string;
+    timeSlot: string;
+    consultationMode?: ConsultationMode;
+    reason?: string;
+    followUpInstructions?: string;
+    recommendedTestsOrReports?: string;
+    additionalNotes?: string;
 }
 export interface CompleteAppointmentDTO {
     consultationNotes?: string;
@@ -120,18 +147,29 @@ export interface AppointmentDTO {
     patientId: string;
     doctorId: string;
     doctorApplicationId: string;
+    primaryDoctorRelationshipId?: string;
     appointmentDate: Date;
     timeSlot: string;
     appointmentType?: AppointmentType;
     consultationMode?: ConsultationMode;
-    status: 'scheduled' | 'completed' | 'cancelled';
+    status: AppointmentStatus;
+    initiatedBy?: AppointmentInitiator;
     reason?: string;
+    followUpInstructions?: string;
+    recommendedTestsOrReports?: string;
+    additionalNotes?: string;
+    recommendedNextVisitDate?: Date | null;
     consultationNotes?: string;
     consultationVisibility?: RecordVisibility;
     prescription?: string;
     prescriptionVisibility?: RecordVisibility;
+    respondedAt?: Date | null;
+    rejectionReason?: string;
+    rescheduledAt?: Date | null;
+    rescheduleHistory?: IAppointmentRescheduleEntry[];
     completedAt?: Date;
     cancelledAt?: Date;
+    cancelledBy?: 'patient' | 'doctor' | 'admin';
     cancelReason?: string;
     patientName?: string;
     patientEmail?: string;
@@ -158,6 +196,12 @@ export interface AppointmentDTO {
 }
 export interface RequestPrimaryDoctorDTO {
     doctorId: string;
+    sharePregnancyDetails?: boolean;
+    shareMedicalRecordsConsent?: boolean;
+}
+export interface UpdatePrimaryDoctorConsentDTO {
+    sharePregnancyDetails?: boolean;
+    shareMedicalRecordsConsent?: boolean;
 }
 export interface RespondPrimaryDoctorRequestDTO {
     action: 'accept' | 'decline';
@@ -172,21 +216,27 @@ export interface PrimaryDoctorRelationshipDTO {
     respondedAt?: Date;
     endedAt?: Date;
     rejectionReason?: string;
+    sharePregnancyDetails: boolean;
+    shareMedicalRecordsConsent: boolean;
     patientName?: string;
     patientEmail?: string;
     patientPhone?: string;
     patientOnboardingType?: string;
     patientPregnancyWeek?: number;
+    patientPregnancyDay?: number;
     patientTrimester?: number;
+    patientEdd?: Date;
     doctorName?: string;
     doctorSpecialization?: string;
+    doctorQualification?: string;
     doctorClinicName?: string;
+    doctorClinicAddress?: string;
     doctorProfileImage?: string;
     doctor?: VerifiedDoctorDTO;
     patient?: {
         id: string;
         name: string;
-        email: string;
+        email?: string;
         phone?: string;
         fullName?: string;
         onboardingType?: string;
@@ -209,6 +259,10 @@ export interface PatientPrimaryDoctorStatusDTO {
         doctor: VerifiedDoctorDTO;
         requestedAt: Date;
     };
+    relationship?: PrimaryDoctorRelationshipDTO;
+    latestRelationshipStatus?: 'pending' | 'active' | 'declined' | 'cancelled' | 'ended';
+    latestRelationship?: PrimaryDoctorRelationshipDTO;
+    relationshipHistory?: PrimaryDoctorRelationshipDTO[];
     relationshipId?: string;
 }
 export interface SubmitDoctorReportDTO {
@@ -229,5 +283,100 @@ export interface DoctorReportDTO {
     patientName?: string;
     doctorName?: string;
     createdAt: Date;
+}
+export type DoctorPatientLatestReportStatus = 'none' | 'consent_required' | 'pending_review' | 'results_available' | 'uploaded';
+export interface DoctorPatientSummaryDTO {
+    patientId: string;
+    relationshipId: string;
+    name: string;
+    fullName?: string;
+    email?: string;
+    phone?: string;
+    profileImage?: string;
+    onboardingType?: string;
+    relationshipStatus: 'active';
+    connectedAt?: Date;
+    sharePregnancyDetails: boolean;
+    shareMedicalRecordsConsent: boolean;
+    pregnancyWeek?: number;
+    pregnancyDay?: number;
+    trimester?: number;
+    lmpDate?: Date;
+    edd?: Date;
+    lastConsultationDate?: Date | null;
+    nextAppointment?: {
+        id: string;
+        appointmentDate: Date;
+        timeSlot: string;
+        appointmentType?: AppointmentType;
+        consultationMode?: ConsultationMode;
+        status?: AppointmentStatus;
+    } | null;
+    pendingInvestigationsCount: number;
+    latestReportStatus: DoctorPatientLatestReportStatus;
+    latestReportLabel?: string;
+    latestReportDate?: Date | null;
+}
+export interface DoctorPatientsQueryDTO {
+    page: number;
+    limit: number;
+    search?: string;
+    trimester: 'all' | '1' | '2' | '3' | 'unknown';
+}
+export interface PaginatedDoctorPatientsDTO {
+    items: DoctorPatientSummaryDTO[];
+    pagination: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+        hasNextPage: boolean;
+        hasPrevPage: boolean;
+    };
+    trimesterCounts: {
+        all: number;
+        trimester1: number;
+        trimester2: number;
+        trimester3: number;
+    };
+}
+export interface DoctorPatientProfileOverviewDTO {
+    patient: DoctorPatientSummaryDTO & {
+        cycleLength?: number;
+        periodLength?: number;
+        emergencyContactsCount: number;
+        joinedAt?: Date;
+    };
+    stats: {
+        totalAppointments: number;
+        upcomingAppointments: number;
+        completedConsultations: number;
+        pendingTests: number;
+        completedTests: number;
+        sharedMedicalRecords: number;
+        activePrescriptions: number;
+        openFollowUps: number;
+    };
+}
+export interface DoctorPatientMedicalRecordsResponseDTO {
+    consentGranted: boolean;
+    records: PaginatedMedicalRecordsDTO | null;
+}
+export interface DoctorPatientConsultationsResponseDTO {
+    appointmentConsultations: AppointmentDTO[];
+    consultationNotes: ConsultationNoteDTO[];
+    prescriptions: PrescriptionDTO[];
+    followUpRecommendations: FollowUpRecommendationDTO[];
+}
+export type DoctorPatientTimelineEventType = 'relationship' | 'appointment' | 'consultation' | 'test_ordered' | 'test_report' | 'test_results' | 'medical_record' | 'prescription' | 'follow_up';
+export interface DoctorPatientCareTimelineItemDTO {
+    id: string;
+    eventType: DoctorPatientTimelineEventType;
+    title: string;
+    description: string;
+    date: string;
+    status: string;
+    actorName?: string;
+    sourceId: string;
 }
 //# sourceMappingURL=doctor.dto.d.ts.map

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useDoctor } from '../hooks/useDoctor';
 import { doctorApi } from '../api/doctor.api';
 import {
@@ -14,9 +15,12 @@ import { DoctorAlertsPanel } from '../components/DoctorAlertsPanel';
 import { DoctorCompleteConsultationModal, ConsultationCompletionOptions } from '../components/DoctorCompleteConsultationModal';
 import { DoctorTestsScansView } from '@/features/tests/components/DoctorTestsScansView';
 import { DoctorCareManagementView } from '@/features/care/components/DoctorCareManagementView';
+import { DoctorPrimaryRequestsView } from '../components/DoctorPrimaryRequestsView';
+import { DoctorMyPatientsView } from '../components/DoctorMyPatientsView';
 import { careApi } from '@/features/care/api/care.api';
 
 const DoctorDashboardPage: React.FC = () => {
+  const location = useLocation();
   const { dashboard, loading, logout, fetchDashboard } = useDoctor();
 
   // Navigation and layout state
@@ -29,8 +33,10 @@ const DoctorDashboardPage: React.FC = () => {
   // Live Backend Data
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [primaryRequests, setPrimaryRequests] = useState<PrimaryDoctorRelationship[]>([]);
+  const [activePrimaryPatientsCount, setActivePrimaryPatientsCount] = useState<number>(0);
   const [loadingData, setLoadingData] = useState<boolean>(true);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Modals state
   const [activeCompletingAppointment, setActiveCompletingAppointment] = useState<Appointment | null>(null);
@@ -42,18 +48,39 @@ const DoctorDashboardPage: React.FC = () => {
   const [decliningRequestId, setDecliningRequestId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState<string>('');
 
+  useEffect(() => {
+    const state = location.state as {
+      activeTab?: DoctorNavTab;
+      selectedCarePatientId?: string;
+      selectedTestsPatientId?: string;
+    } | null;
+    if (state?.activeTab) {
+      setActiveTab(state.activeTab);
+    }
+    if (state?.selectedCarePatientId) {
+      setSelectedCarePatientId(state.selectedCarePatientId);
+    }
+    if (state?.selectedTestsPatientId) {
+      setSelectedTestsPatientId(state.selectedTestsPatientId);
+    }
+  }, [location.state]);
+
   const loadDoctorData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [aptsRes, reqsRes] = await Promise.allSettled([
+      const [aptsRes, reqsRes, patientsRes] = await Promise.allSettled([
         doctorApi.getDoctorAppointments(),
         doctorApi.getDoctorPrimaryRequests(),
+        doctorApi.getMyPrimaryPatients({ page: 1, limit: 1 }),
       ]);
       if (aptsRes.status === 'fulfilled') {
         setAppointments(aptsRes.value.data || []);
       }
       if (reqsRes.status === 'fulfilled') {
         setPrimaryRequests(reqsRes.value.data || []);
+      }
+      if (patientsRes.status === 'fulfilled') {
+        setActivePrimaryPatientsCount(patientsRes.value.data?.trimesterCounts?.all ?? 0);
       }
     } catch (err) {
       console.error('Failed to load doctor dashboard data:', err);
@@ -86,7 +113,7 @@ const DoctorDashboardPage: React.FC = () => {
   }, []);
 
   // Filter appointments for Today vs Upcoming
-  const { todayAppointments, upcomingAppointments, uniquePatients } = useMemo(() => {
+  const { todayAppointments, upcomingAppointments } = useMemo(() => {
     const todayMidnight = new Date();
     todayMidnight.setHours(0, 0, 0, 0);
     const tomorrowMidnight = new Date(todayMidnight);
@@ -106,44 +133,36 @@ const DoctorDashboardPage: React.FC = () => {
 
     const todayList: Appointment[] = [];
     const upcomingList: Appointment[] = [];
-    const patientMap = new Map<string, { id: string; name: string; email?: string; phone?: string; pregnancyWeek?: number; lastAppointmentDate?: string; appointmentCount: number }>();
 
     filtered.forEach((apt) => {
       const aptDate = new Date(apt.appointmentDate);
       if (aptDate >= todayMidnight && aptDate < tomorrowMidnight) {
         todayList.push(apt);
-      } else if (aptDate >= tomorrowMidnight && apt.status === 'scheduled') {
+      } else if (
+        aptDate >= tomorrowMidnight &&
+        (apt.status === 'scheduled' ||
+          apt.status === 'confirmed' ||
+          apt.status === 'rescheduled' ||
+          apt.status === 'pending')
+      ) {
         upcomingList.push(apt);
-      }
-
-      // Track distinct patients
-      if (apt.patientId) {
-        const existing = patientMap.get(apt.patientId);
-        if (existing) {
-          existing.appointmentCount += 1;
-        } else {
-          patientMap.set(apt.patientId, {
-            id: apt.patientId,
-            name: apt.patientName || 'Patient',
-            email: apt.patientEmail,
-            phone: apt.patientPhone,
-            pregnancyWeek: apt.patientPregnancyWeek,
-            lastAppointmentDate: apt.appointmentDate,
-            appointmentCount: 1,
-          });
-        }
       }
     });
 
     return {
       todayAppointments: todayList,
       upcomingAppointments: upcomingList,
-      uniquePatients: Array.from(patientMap.values()),
     };
   }, [appointments, searchQuery]);
 
   const scheduledAppointmentsCount = useMemo(() => {
-    return appointments.filter((a) => a.status === 'scheduled').length;
+    return appointments.filter(
+      (a) =>
+        a.status === 'scheduled' ||
+        a.status === 'confirmed' ||
+        a.status === 'rescheduled' ||
+        a.status === 'pending'
+    ).length;
   }, [appointments]);
 
   // Complete consultation handler
@@ -208,6 +227,7 @@ const DoctorDashboardPage: React.FC = () => {
     action: 'accept' | 'decline',
     reason?: string
   ) => {
+    setErrorBanner(null);
     try {
       const res = await doctorApi.respondToPrimaryRequest(requestId, {
         action,
@@ -224,8 +244,18 @@ const DoctorDashboardPage: React.FC = () => {
         loadDoctorData();
         setTimeout(() => setFeedbackMessage(null), 5000);
       }
-    } catch (err) {
-      console.error('Primary doctor response error:', err);
+    } catch (err: unknown) {
+      const axiosErr = err as {
+        userFriendlyMessage?: string;
+        response?: { data?: { error?: string; message?: string } };
+      };
+      setErrorBanner(
+        axiosErr?.response?.data?.error ||
+          axiosErr?.response?.data?.message ||
+          axiosErr?.userFriendlyMessage ||
+          'Unable to process primary doctor request.'
+      );
+      setDecliningRequestId(null);
     }
   };
 
@@ -249,6 +279,7 @@ const DoctorDashboardPage: React.FC = () => {
         onSelectTab={(tab) => setActiveTab(tab)}
         onClose={() => setIsSidebarOpen(false)}
         dashboard={dashboard}
+        pendingPrimaryCount={primaryRequests.length}
         onLogout={logout}
       />
 
@@ -260,13 +291,25 @@ const DoctorDashboardPage: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           notificationCount={primaryRequests.length}
-          onOpenNotifications={() => setActiveTab('dashboard')}
+          onOpenNotifications={() => setActiveTab('primary_requests')}
           dashboard={dashboard}
           onLogout={logout}
         />
 
         {/* Main Workspace Area */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 w-full flex-1 space-y-7">
+          {errorBanner && (
+            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 font-bold flex items-center justify-between">
+              <span>⚠️ {errorBanner}</span>
+              <button
+                type="button"
+                onClick={() => setErrorBanner(null)}
+                className="cursor-pointer font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           {/* Feedback Banner */}
           {feedbackMessage && (
             <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-bold flex items-center justify-between shadow-2xs animate-in fade-in duration-150">
@@ -304,7 +347,7 @@ const DoctorDashboardPage: React.FC = () => {
           {/* ── 2. Summary Stats Row ──────────────────────────── */}
           <DoctorSummaryStats
             todayAppointmentsCount={todayAppointments.length}
-            totalPatientsCount={uniquePatients.length}
+            totalPatientsCount={activePrimaryPatientsCount}
             pendingConsultationsCount={scheduledAppointmentsCount}
             primaryRequestsCount={primaryRequests.length}
             loading={loadingData}
@@ -321,6 +364,13 @@ const DoctorDashboardPage: React.FC = () => {
               className="px-3 py-1.5 rounded-xl border border-[var(--border-primary)] hover:border-emerald-400 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] transition cursor-pointer shrink-0 flex items-center gap-1.5"
             >
               <span>📅</span> All Appointments
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('primary_requests')}
+              className="px-3 py-1.5 rounded-xl border border-[var(--border-primary)] hover:border-emerald-400 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] transition cursor-pointer shrink-0 flex items-center gap-1.5"
+            >
+              <span>👩‍⚕️</span> Primary Requests{primaryRequests.length > 0 ? ` (${primaryRequests.length})` : ''}
             </button>
             <button
               type="button"
@@ -398,6 +448,7 @@ const DoctorDashboardPage: React.FC = () => {
                   onAcceptPrimaryRequest={(reqId) => handlePrimaryResponse(reqId, 'accept')}
                   onDeclinePrimaryRequest={(reqId) => setDecliningRequestId(reqId)}
                   onRefreshRequests={loadDoctorData}
+                  onManageAllRequests={() => setActiveTab('primary_requests')}
                 />
               </div>
             </div>
@@ -437,11 +488,15 @@ const DoctorDashboardPage: React.FC = () => {
                           </h4>
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                              apt.status === 'scheduled'
+                              apt.status === 'scheduled' || apt.status === 'confirmed'
                                 ? 'bg-emerald-100 text-emerald-700'
-                                : apt.status === 'completed'
-                                ? 'bg-blue-100 text-blue-700'
-                                : 'bg-rose-100 text-rose-700'
+                                : apt.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-700'
+                                  : apt.status === 'rescheduled'
+                                    ? 'bg-violet-100 text-violet-700'
+                                    : apt.status === 'completed'
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : 'bg-rose-100 text-rose-700'
                             }`}
                           >
                             {apt.status.toUpperCase()}
@@ -479,85 +534,13 @@ const DoctorDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* ── Tab 3: Patients Directory ─────────────────────── */}
+          {/* ── Tab 3: My Patients Directory (Primary Care) ─── */}
           {activeTab === 'patients' && (
-            <div className="space-y-6 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-black text-[var(--text-primary)] flex items-center gap-2">
-                  <span>👥</span> Patient Directory ({uniquePatients.length})
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                >
-                  ← Back to Dashboard
-                </button>
-              </div>
-
-              {uniquePatients.length === 0 ? (
-                <div className="p-10 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-primary)] text-center text-xs text-[var(--text-secondary)]">
-                  No patients under your care yet.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {uniquePatients.map((pat) => (
-                    <div
-                      key={pat.id}
-                      className="p-5 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-2xs space-y-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-black text-base flex items-center justify-center">
-                          {pat.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h4 className="text-sm font-black text-[var(--text-primary)] truncate">
-                            {pat.name}
-                          </h4>
-                          <p className="text-xs text-[var(--text-muted)] truncate">
-                            {pat.email || 'No email'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] space-y-1 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-[var(--text-muted)]">Pregnancy Stage:</span>
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                            {pat.pregnancyWeek !== undefined ? `Week ${pat.pregnancyWeek}` : 'Cycle Planning'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[var(--text-muted)]">Total Consultations:</span>
-                          <span className="font-bold text-[var(--text-primary)]">{pat.appointmentCount}</span>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedTestsPatientId(pat.id);
-                            setActiveTab('tests');
-                          }}
-                          className="w-full py-2 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-xs font-bold text-emerald-700 dark:text-emerald-300 transition cursor-pointer"
-                        >
-                          🧪 Tests &amp; Scans
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCarePatientId(pat.id);
-                            setActiveTab('care');
-                          }}
-                          className="w-full py-2 rounded-xl border border-violet-200 dark:border-violet-800/50 bg-violet-50/70 dark:bg-violet-950/30 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-xs font-bold text-violet-700 dark:text-violet-300 transition cursor-pointer"
-                        >
-                          💊 Care &amp; Rx
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="animate-in fade-in duration-150">
+              <DoctorMyPatientsView
+                externalSearchQuery={searchQuery}
+                onNavigateTab={(tab) => setActiveTab(tab)}
+              />
             </div>
           )}
 
@@ -587,6 +570,21 @@ const DoctorDashboardPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ── Tab: Primary Doctor Requests ──────────────────── */}
+          {activeTab === 'primary_requests' && (
+            <DoctorPrimaryRequestsView
+              onRequestsChanged={loadDoctorData}
+              onManagePatientCare={(patientId) => {
+                setSelectedCarePatientId(patientId);
+                setActiveTab('care');
+              }}
+              onManagePatientTests={(patientId) => {
+                setSelectedTestsPatientId(patientId);
+                setActiveTab('tests');
+              }}
+            />
           )}
 
           {/* ── Tab: Care, Prescriptions & Follow-Ups ────────── */}

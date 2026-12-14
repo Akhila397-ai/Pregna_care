@@ -8,6 +8,7 @@ interface DoctorAlertsPanelProps {
   onAcceptPrimaryRequest: (requestId: string) => void;
   onDeclinePrimaryRequest: (requestId: string) => void;
   onRefreshRequests: () => void;
+  onManageAllRequests?: () => void;
 }
 
 export const DoctorAlertsPanel: React.FC<DoctorAlertsPanelProps> = ({
@@ -17,7 +18,9 @@ export const DoctorAlertsPanel: React.FC<DoctorAlertsPanelProps> = ({
   onAcceptPrimaryRequest,
   onDeclinePrimaryRequest,
   onRefreshRequests,
+  onManageAllRequests,
 }) => {
+  const [supportNotice, setSupportNotice] = React.useState(false);
   return (
     <div className="space-y-6">
       {/* ── 1. Incoming Primary Doctor Requests ───────────── */}
@@ -34,14 +37,25 @@ export const DoctorAlertsPanel: React.FC<DoctorAlertsPanelProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onRefreshRequests}
-            className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-          >
-            Refresh
-          </button>
-        </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onManageAllRequests && (
+                      <button
+                        type="button"
+                        onClick={onManageAllRequests}
+                        className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Manage All
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onRefreshRequests}
+                      className="text-[11px] font-bold text-[var(--text-secondary)] hover:underline cursor-pointer"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                </div>
 
         {loading ? (
           <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] animate-pulse space-y-2">
@@ -83,7 +97,15 @@ export const DoctorAlertsPanel: React.FC<DoctorAlertsPanelProps> = ({
                 </div>
 
                 <p className="text-[11px] text-[var(--text-secondary)] leading-tight">
-                  Requested you as their continuous primary doctor on PregnaCare.
+                  {req.sharePregnancyDetails === false
+                    ? 'Requested you as their primary doctor (pregnancy details private).'
+                    : req.patientPregnancyWeek !== undefined
+                      ? `Pregnancy Week ${req.patientPregnancyWeek} (Trimester ${req.patientTrimester ?? '-'})${
+                          req.patientEdd
+                            ? ` • EDD ${new Date(req.patientEdd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                            : ''
+                        }`
+                      : 'Requested you as their continuous primary doctor on PregnaCare.'}
                 </p>
 
                 <div className="flex items-center gap-2 pt-1 border-t border-[var(--border-primary)]">
@@ -165,11 +187,16 @@ export const DoctorAlertsPanel: React.FC<DoctorAlertsPanelProps> = ({
         </p>
         <button
           type="button"
-          onClick={() => alert('For clinical credential updates, please contact administration via support@pregnacare.com')}
+          onClick={() => setSupportNotice((v) => !v)}
           className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-block pt-1 cursor-pointer"
         >
           Contact Support →
         </button>
+        {supportNotice && (
+          <p className="text-[11px] text-[var(--text-secondary)] pt-1">
+            For credential updates, contact <strong>support@pregnacare.com</strong>.
+          </p>
+        )}
       </div>
     </div>
   );

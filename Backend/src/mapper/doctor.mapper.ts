@@ -133,18 +133,33 @@ export const toAppointmentDTO = (
     patientId: doc.patientId?._id ? doc.patientId._id.toString() : (doc.patientId?.toString() || ''),
     doctorId: doc.doctorId?._id ? doc.doctorId._id.toString() : (doc.doctorId?.toString() || ''),
     doctorApplicationId: doc.doctorApplicationId?._id ? doc.doctorApplicationId._id.toString() : (doc.doctorApplicationId?.toString() || ''),
+    primaryDoctorRelationshipId: doc.primaryDoctorRelationshipId
+      ? (doc.primaryDoctorRelationshipId._id
+          ? doc.primaryDoctorRelationshipId._id.toString()
+          : doc.primaryDoctorRelationshipId.toString())
+      : undefined,
     appointmentDate: doc.appointmentDate,
     timeSlot: doc.timeSlot,
     appointmentType: doc.appointmentType ?? 'consultation',
     consultationMode: doc.consultationMode ?? 'in_person',
     status: doc.status,
+    initiatedBy: doc.initiatedBy ?? 'patient',
     reason: doc.reason,
+    followUpInstructions: doc.followUpInstructions,
+    recommendedTestsOrReports: doc.recommendedTestsOrReports,
+    additionalNotes: options?.forPatient ? undefined : doc.additionalNotes,
+    recommendedNextVisitDate: doc.recommendedNextVisitDate ?? null,
     consultationNotes: hidePrivateConsultationNotes ? undefined : doc.consultationNotes,
     consultationVisibility: doc.consultationVisibility,
     prescription: hidePrivatePrescription ? undefined : doc.prescription,
     prescriptionVisibility: doc.prescriptionVisibility,
+    respondedAt: doc.respondedAt ?? null,
+    rejectionReason: doc.rejectionReason,
+    rescheduledAt: doc.rescheduledAt ?? null,
+    rescheduleHistory: Array.isArray(doc.rescheduleHistory) ? doc.rescheduleHistory : [],
     completedAt: doc.completedAt,
     cancelledAt: doc.cancelledAt,
+    cancelledBy: doc.cancelledBy,
     cancelReason: doc.cancelReason,
     createdAt: doc.createdAt,
     patientName: patient?.name || patient?.fullName || 'Patient',
@@ -165,24 +180,45 @@ export const toAppointmentDTO = (
 
 export const toPrimaryDoctorRelationshipDTO = (doc: any): any => {
   const patientDoc = doc.patientId && typeof doc.patientId === 'object' && doc.patientId._id ? doc.patientId : null;
+  const sharePregnancyDetails = doc.sharePregnancyDetails !== false;
+  const shareMedicalRecordsConsent = doc.shareMedicalRecordsConsent === true;
+  const isActiveRelationship = doc.status === 'active';
+
   const patient = patientDoc ? {
     id: patientDoc._id.toString(),
     name: patientDoc.name || patientDoc.fullName,
     email: patientDoc.email,
-    phone: patientDoc.phone,
+    phone: isActiveRelationship ? patientDoc.phone : undefined,
     fullName: patientDoc.fullName,
     onboardingType: patientDoc.onboardingType,
-    lmpDate: patientDoc.lmpDate,
+    lmpDate: sharePregnancyDetails ? patientDoc.lmpDate : undefined,
   } : undefined;
 
   let patientPregnancyWeek: number | undefined;
+  let patientPregnancyDay: number | undefined;
   let patientTrimester: number | undefined;
-  if (patientDoc?.lmpDate) {
-    const lmpTime = new Date(patientDoc.lmpDate).getTime();
-    const now = new Date().getTime();
-    const diffDays = Math.max(0, Math.floor((now - lmpTime) / (1000 * 60 * 60 * 24)));
-    patientPregnancyWeek = Math.floor(diffDays / 7);
-    patientTrimester = patientPregnancyWeek < 13 ? 1 : patientPregnancyWeek < 28 ? 2 : 3;
+  let patientEdd: Date | undefined;
+
+  if (sharePregnancyDetails && patientDoc?.lmpDate) {
+    const lmpDateObj = new Date(patientDoc.lmpDate);
+    if (!Number.isNaN(lmpDateObj.getTime())) {
+      const lmpUtc = Date.UTC(
+        lmpDateObj.getUTCFullYear(),
+        lmpDateObj.getUTCMonth(),
+        lmpDateObj.getUTCDate()
+      );
+      const now = new Date();
+      const todayUtc = Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate()
+      );
+      const totalDays = Math.max(0, Math.floor((todayUtc - lmpUtc) / (1000 * 60 * 60 * 24)));
+      patientPregnancyWeek = Math.floor(totalDays / 7);
+      patientPregnancyDay = totalDays % 7;
+      patientTrimester = patientPregnancyWeek < 13 ? 1 : patientPregnancyWeek < 28 ? 2 : 3;
+      patientEdd = new Date(lmpUtc + 280 * 24 * 60 * 60 * 1000);
+    }
   }
 
   const docApp = doc.doctorApplicationId && typeof doc.doctorApplicationId === 'object' ? doc.doctorApplicationId : null;
@@ -203,7 +239,7 @@ export const toPrimaryDoctorRelationshipDTO = (doc: any): any => {
     profileImage: docApp.profileImage,
     availability: docApp.availability,
     isVerified: true,
-    phone: docUser?.phone,
+    phone: isActiveRelationship ? docUser?.phone : undefined,
   } : undefined;
 
   return {
@@ -215,16 +251,22 @@ export const toPrimaryDoctorRelationshipDTO = (doc: any): any => {
     respondedAt: doc.respondedAt,
     endedAt: doc.endedAt,
     rejectionReason: doc.rejectionReason,
+    sharePregnancyDetails,
+    shareMedicalRecordsConsent,
     history: doc.history,
     patientName: patient?.name || patient?.fullName || 'Patient',
     patientEmail: patient?.email,
-    patientPhone: patient?.phone,
+    patientPhone: isActiveRelationship ? patient?.phone : undefined,
     patientOnboardingType: patient?.onboardingType,
     patientPregnancyWeek,
+    patientPregnancyDay,
     patientTrimester,
+    patientEdd,
     doctorName: doctor?.fullName || doctor?.name,
     doctorSpecialization: doctor?.specialization,
+    doctorQualification: doctor?.qualification,
     doctorClinicName: doctor?.clinicName,
+    doctorClinicAddress: doctor?.clinicAddress,
     doctorProfileImage: doctor?.profileImage,
     patient,
     doctor,

@@ -26,6 +26,12 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "../src/shared/errors/AppError.js";
+import {
+  ConsultationNoteDTO,
+  FollowUpRecommendationDTO,
+} from "../src/dtos/care.dto.js";
+import type { INotificationService } from "../src/services/notification/interface/INotification.service.js";
+import type { CreateNotificationInput } from "../src/dtos/notification.dto.js";
 import type { ICareRepository } from "../src/repositories/care/interface/ICare.repository.js";
 import type { IPrimaryDoctorRepository } from "../src/repositories/primaryDoctor/interface/IPrimaryDoctor.repository.js";
 import type { IAppointmentRepository } from "../src/repositories/appointment/interface/IAppointment.repository.js";
@@ -72,20 +78,38 @@ const makeCareHarness = (opts?: {
           _id: primaryDoctorAppId,
           fullName: "Dr. Elena Carter",
           specialization: "OB-GYN",
+          qualification: "MBBS, MD (OB-GYN)",
+          registrationNumber: "MCI-992104",
           clinicName: "Bloom Maternal Clinic",
+          clinicAddress: "12 Residency Road",
         },
         appointmentId: data.appointmentId ? new Types.ObjectId(data.appointmentId) : null,
         consultationDate: data.consultationDate,
+        consultationType: data.consultationType,
+        pregnancyWeek: data.pregnancyWeek,
+        trimester: data.trimester,
+        chiefComplaints: data.chiefComplaints,
         summary: data.summary,
         symptomsOrConcerns: data.symptomsOrConcerns,
+        relevantMedicalHistory: data.relevantMedicalHistory,
+        clinicalObservations: data.clinicalObservations,
+        examinationFindings: data.examinationFindings,
+        assessment: data.assessment,
         diagnosis: data.diagnosis,
         treatmentPlan: data.treatmentPlan,
         recommendations: data.recommendations,
         patientInstructions: data.patientInstructions,
+        additionalInstructions: data.additionalInstructions,
+        followUpRecommended: data.followUpRecommended,
+        followUpTimeframe: data.followUpTimeframe,
+        additionalTestsRequired: data.additionalTestsRequired,
         privateNotes: data.privateNotes,
+        status: data.status,
+        finalizedAt: data.finalizedAt ?? null,
         visibility: data.visibility,
         sharedAt: data.sharedAt ?? null,
         sharedBy: data.sharedBy ? new Types.ObjectId(data.sharedBy) : null,
+        auditHistory: data.auditHistory ?? [],
         deletedAt: null,
         createdAt: new Date("2026-12-08T05:00:00.000Z"),
         updatedAt: new Date("2026-12-08T05:00:00.000Z"),
@@ -123,6 +147,10 @@ const makeCareHarness = (opts?: {
       if (!doc || doc.deletedAt) return null;
       const mut = doc as unknown as Record<string, unknown>;
       Object.entries(data).forEach(([k, v]) => {
+        if (k === "auditEntry" && v) {
+          doc.auditHistory = [...(doc.auditHistory ?? []), v as never];
+          return;
+        }
         if (v !== undefined) mut[k] = v === null ? undefined : v;
       });
       return doc;
@@ -142,7 +170,10 @@ const makeCareHarness = (opts?: {
           _id: primaryDoctorAppId,
           fullName: "Dr. Elena Carter",
           specialization: "OB-GYN",
+          qualification: "MBBS, MD (OB-GYN)",
+          registrationNumber: "MCI-992104",
           clinicName: "Bloom Maternal Clinic",
+          clinicAddress: "12 Residency Road",
         },
         appointmentId: data.appointmentId ? new Types.ObjectId(data.appointmentId) : null,
         consultationNoteId: data.consultationNoteId
@@ -152,10 +183,15 @@ const makeCareHarness = (opts?: {
         medications: data.medications,
         generalInstructions: data.generalInstructions,
         status: data.status,
+        doctorVerified: data.doctorVerified,
+        verifiedAt: data.verifiedAt ?? null,
+        discontinueReason: undefined,
+        discontinuedAt: null,
         visibility: data.visibility,
         sharedAt: data.sharedAt ?? null,
         sharedBy: data.sharedBy ? new Types.ObjectId(data.sharedBy) : null,
         document: null,
+        auditHistory: data.auditHistory ?? [],
         deletedAt: null,
         createdAt: new Date("2026-12-08T05:10:00.000Z"),
         updatedAt: new Date("2026-12-08T05:10:00.000Z"),
@@ -203,6 +239,10 @@ const makeCareHarness = (opts?: {
       if (!doc || doc.deletedAt) return null;
       const mut = doc as unknown as Record<string, unknown>;
       Object.entries(data).forEach(([k, v]) => {
+        if (k === "auditEntry" && v) {
+          doc.auditHistory = [...(doc.auditHistory ?? []), v as never];
+          return;
+        }
         if (v !== undefined) mut[k] = v === null ? undefined : v;
       });
       return doc;
@@ -341,7 +381,12 @@ const makeCareHarness = (opts?: {
   const doctorRepository = {
     async findApplicationByUserId(uid: string) {
       if (uid === primaryDoctorId.toString()) {
-        return { application: { _id: primaryDoctorAppId } };
+        return {
+          application: {
+            _id: primaryDoctorAppId,
+            fullName: "Dr. Elena Carter",
+          },
+        };
       }
       return null;
     },
@@ -408,6 +453,14 @@ const makeCareHarness = (opts?: {
     },
   };
 
+  const sentNotifications: CreateNotificationInput[] = [];
+  const notificationService = {
+    async notifyUser(input: CreateNotificationInput) {
+      sentNotifications.push(input);
+      return { notification: {} as never, pushDelivered: false };
+    },
+  } as unknown as INotificationService;
+
   const service = new CareService(
     careRepository,
     primaryDoctorRepository,
@@ -416,7 +469,8 @@ const makeCareHarness = (opts?: {
     testRecordRepository,
     scheduleRepository,
     userRepository,
-    storageService
+    storageService,
+    notificationService
   );
 
   return {
@@ -431,6 +485,7 @@ const makeCareHarness = (opts?: {
     scheduleUpdates,
     scheduleCompletions,
     scheduleDeletes,
+    sentNotifications,
   };
 };
 
@@ -780,9 +835,243 @@ test("Patient and Doctor Care routes enforce authentication, strict RBAC, and va
       ).status,
       400
     );
+
+    // Discontinue endpoint validates clinical reason and RBAC
+    assert.equal(
+      (
+        await fetch(`${doctorBase}/prescriptions/${validId}/discontinue`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${patientToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ reason: "Stopped due to side effects" }),
+        })
+      ).status,
+      403
+    );
+    assert.equal(
+      (
+        await fetch(`${doctorBase}/prescriptions/${validId}/discontinue`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${doctorToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ reason: "x" }),
+        })
+      ).status,
+      400
+    );
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve()))
     );
   }
+});
+
+test("Step 6: Structured consultation audit history, unshared privacy, multi-medication Rx, discontinuation, and PDF generation", async () => {
+  const patientId = new Types.ObjectId();
+  const primaryDoctorId = new Types.ObjectId();
+  const appointmentId = new Types.ObjectId();
+
+  const harness = makeCareHarness({
+    patientId,
+    primaryDoctorId,
+    appointments: [
+      {
+        _id: appointmentId,
+        patientId,
+        doctorId: primaryDoctorId,
+        appointmentDate: new Date("2026-12-10T00:00:00.000Z"),
+        timeSlot: "10:30 AM",
+        status: "scheduled",
+        appointmentType: "antenatal_checkup",
+        consultationMode: "offline",
+        createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      } as unknown as IAppointmentDocument,
+    ],
+  });
+
+  // 1-3, 8, 9. Create finalized consultation linked to appointment with private clinical notes
+  const createdConsult: ConsultationNoteDTO =
+    await harness.service.createConsultationNote(harness.primaryDoctorId, {
+      patientId: harness.patientId,
+      appointmentId: appointmentId.toString(),
+      consultationDate: "2026-12-10",
+      consultationType: "routine_antenatal",
+      pregnancyWeek: 26,
+      trimester: 2,
+      chiefComplaints: "Mild evening pedal edema",
+      summary: "26-week routine antenatal checkup; fetal heart rate 146 bpm.",
+      clinicalObservations: "BP 116/74 mmHg, fundal height 26 cm.",
+      examinationFindings: "Minimal pitting edema bilaterally.",
+      assessment: "Physiological second-trimester fluid retention.",
+      treatmentPlan: "Compression rest and daily leg elevation.",
+      recommendations: "Monitor blood pressure and maintain hydration.",
+      additionalInstructions: "Seek urgent care if sudden facial swelling occurs.",
+      followUpRecommended: true,
+      followUpTimeframe: "After 2 weeks",
+      additionalTestsRequired: false,
+      privateNotes: "Doctor-only monitoring note: recheck urine dipstick next visit.",
+      status: "finalized",
+      visibility: "shared_with_patient",
+    });
+
+  assert.equal(createdConsult.status, "finalized");
+  assert.equal(createdConsult.auditHistory?.length, 1);
+  assert.equal(createdConsult.auditHistory?.[0].action, "shared");
+  assert.equal(harness.sentNotifications.some((n) => n.type === "CONSULTATION_SHARED"), true);
+
+  // Amending a finalized consultation without reason must fail; with reason records amendment audit entry
+  await assert.rejects(
+    () =>
+      harness.service.updateConsultationNote(
+        harness.primaryDoctorId,
+        createdConsult.id,
+        { recommendations: "Updated rest schedule." }
+      ),
+    /amendment reason/i
+  );
+
+  const amendedConsult = await harness.service.updateConsultationNote(
+    harness.primaryDoctorId,
+    createdConsult.id,
+    {
+      recommendations: "Elevate legs twice daily and reduce excessive sodium.",
+      amendmentReason: "Clarified sodium guidance after patient phone follow-up.",
+    }
+  );
+  assert.equal(amendedConsult.auditHistory?.length, 2);
+  assert.equal(amendedConsult.auditHistory?.[1].action, "amended");
+
+  // Patient overview exposes shared consultation fields but NEVER exposes privateNotes or doctor auditHistory
+  const patientOverview = await harness.service.getPatientCareOverview(
+    harness.patientId
+  );
+  const patientConsult = patientOverview.consultationNotes.find(
+    (c) => c.id === createdConsult.id
+  );
+  assert.ok(patientConsult);
+  assert.equal(patientConsult.privateNotes, undefined);
+  assert.equal(patientConsult.auditHistory, undefined);
+  assert.equal(patientConsult.clinicalObservations, "BP 116/74 mmHg, fundal height 26 cm.");
+
+  // 4-7, 10. Prescription requires doctorVerified: true when publishing; multi-med + PDF generation + discontinuation audit
+  await assert.rejects(
+    () =>
+      harness.service.createPrescription(harness.primaryDoctorId, {
+        patientId: harness.patientId,
+        consultationNoteId: createdConsult.id,
+        prescriptionDate: "2026-12-10",
+        medications: [
+          {
+            medicationName: "Ferrous Ascorbate",
+            dosage: "100 mg",
+            frequency: "Once daily",
+            route: "oral",
+            duration: "30 days",
+            mealTiming: "after_food",
+          },
+        ],
+        status: "active",
+        visibility: "shared_with_patient",
+        doctorVerified: false,
+      }),
+    /verify all medication details/i
+  );
+
+  const rx = await harness.service.createPrescription(harness.primaryDoctorId, {
+    patientId: harness.patientId,
+    appointmentId: appointmentId.toString(),
+    consultationNoteId: createdConsult.id,
+    prescriptionDate: "2026-12-10",
+    medications: [
+      {
+        medicationName: "Ferrous Ascorbate",
+        dosage: "100 mg",
+        frequency: "Once daily",
+        route: "oral",
+        duration: "30 days",
+        startDate: "2026-12-10",
+        endDate: "2027-01-09",
+        mealTiming: "after_food",
+        instructions: "Take after lunch with vitamin C.",
+      },
+      {
+        medicationName: "Calcium Carbonate + Vitamin D3",
+        dosage: "500 mg / 250 IU",
+        frequency: "Once daily",
+        route: "oral",
+        duration: "30 days",
+        startDate: "2026-12-10",
+        mealTiming: "after_food",
+        instructions: "Separate from iron tablet by 2 hours.",
+      },
+    ],
+    generalInstructions: "Continue prenatal hydration and weekly BP log.",
+    status: "active",
+    visibility: "shared_with_patient",
+    doctorVerified: true,
+  });
+
+  assert.equal(rx.doctorVerified, true);
+  assert.equal(rx.doctorRegistrationNumber, "MCI-992104");
+  assert.equal(harness.sentNotifications.some((n) => n.type === "PRESCRIPTION_SHARED"), true);
+
+  // Generated digital PDF works for patient on shared prescription without uploaded scan file
+  const patientPdfStream = await harness.service.getPrescriptionDocumentFile(
+    { userId: harness.patientId, role: "user" },
+    rx.id
+  );
+  assert.equal(patientPdfStream.mimeType, "application/pdf");
+  const chunks: Buffer[] = [];
+  for await (const ch of patientPdfStream.stream) {
+    chunks.push(Buffer.isBuffer(ch) ? ch : Buffer.from(ch));
+  }
+  const pdfText = Buffer.concat(chunks).toString("utf8");
+  assert.match(pdfText, /^%PDF-1\.4/);
+  assert.match(pdfText, /MCI-992104/);
+  assert.match(pdfText, /Ferrous Ascorbate/);
+
+  // 10. Discontinue one medication & record reason in audit history
+  const discontinuedMedRx = await harness.service.discontinuePrescription(
+    harness.primaryDoctorId,
+    rx.id,
+    {
+      medicationIndex: 0,
+      reason: "Switched iron salt due to mild gastric discomfort.",
+    }
+  );
+  assert.equal(discontinuedMedRx.medications[0].status, "discontinued");
+  assert.equal(discontinuedMedRx.medications[1].status, "active");
+  assert.equal(discontinuedMedRx.status, "active");
+  assert.equal(
+    discontinuedMedRx.auditHistory?.some((a) => a.action === "medication_discontinued"),
+    true
+  );
+
+  // 11. Unauthorized doctor cannot amend or discontinue unrelated patient's records
+  await assert.rejects(
+    () =>
+      harness.service.discontinuePrescription(harness.unauthorizedDoctorId, rx.id, {
+        reason: "Unauthorized change",
+      }),
+    (err: unknown) => err instanceof ForbiddenError
+  );
+
+  // 12-13. Follow-up schedule integration available to patient without subscription gating
+  const fu: FollowUpRecommendationDTO = await harness.service.createFollowUp(
+    harness.primaryDoctorId,
+    {
+      patientId: harness.patientId,
+      consultationNoteId: createdConsult.id,
+      title: "Antenatal BP & Edema Checkup",
+      recommendedDate: "2026-12-24",
+      visibility: "shared_with_patient",
+      status: "scheduled",
+      reminder: { enabled: true, reminderTime: "09:00" },
+    }
+  );
+  assert.ok(fu.scheduleItemId);
 });

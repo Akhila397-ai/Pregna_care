@@ -1,4 +1,4 @@
-import { injectable, inject } from "inversify";
+import { injectable, inject, optional } from "inversify";
 
 import { TYPES } from "../../../container/types.js";
 import { env } from "../../../config/env.js";
@@ -7,6 +7,10 @@ import { logger } from "../../../shared/logger/logger.js";
 import type {
     IScheduleRepository
 } from "../../../repositories/schedule/interface/ISchedule.repository.js";
+
+import type {
+    ISubscriptionRepository
+} from "../../../repositories/subscription/interface/ISubscription.repository.js";
 
 import type {
     IPushSubscriptionService
@@ -55,7 +59,11 @@ export class ScheduleReminderService
         private scheduleRepository: IScheduleRepository,
 
         @inject(TYPES.PushSubscriptionService)
-        private pushSubscriptionService: IPushSubscriptionService
+        private pushSubscriptionService: IPushSubscriptionService,
+
+        @inject(TYPES.SubscriptionRepository)
+        @optional()
+        private subscriptionRepository?: ISubscriptionRepository
     ) {}
 
     async processDueReminders(now: Date = new Date()): Promise<void> {
@@ -88,8 +96,33 @@ export class ScheduleReminderService
                 batchSize
             );
 
+        const subscriptionCache = new Map<string, boolean>();
+
         for (const candidate of candidates) {
             const reminderId = candidate._id.toString();
+
+            // Pregnancy Planner personal reminders are premium-only.
+            // Never deliver planner push notifications to non-premium users.
+            if (candidate.source !== "doctor" && this.subscriptionRepository) {
+                const candidateUserId = candidate.userId.toString();
+                let isPremium = subscriptionCache.get(candidateUserId);
+                if (isPremium === undefined) {
+                    const activeSub =
+                        await this.subscriptionRepository.findActiveByUser(
+                            candidateUserId
+                        );
+                    isPremium = Boolean(activeSub);
+                    subscriptionCache.set(candidateUserId, isPremium);
+                }
+                if (!isPremium) {
+                    logger.debug(
+                        "[ScheduleReminderService] Skipping Pregnancy Planner push notification for non-premium user",
+                        { reminderId, userId: candidateUserId }
+                    );
+                    continue;
+                }
+            }
+
             const leaseExpiresAt = new Date(now.getTime() + leaseDurationMs);
 
             const claimed =

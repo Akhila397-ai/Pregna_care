@@ -5,6 +5,11 @@ export const toMedicalRecordDTO = (
   doc: IMedicalRecordDocument
 ): MedicalRecordDTO => ({
   id: doc._id.toString(),
+  patientId: doc.patientId ? doc.patientId.toString() : undefined,
+  doctorId: doc.doctorId ? doc.doctorId.toString() : undefined,
+  testRequestId: doc.testRequestId ? doc.testRequestId.toString() : undefined,
+  reviewStatus: doc.reviewStatus ?? null,
+  source: doc.testRequestId ? "test_request" : "patient_independent",
   title: doc.title,
   category: doc.category,
   description: doc.description,

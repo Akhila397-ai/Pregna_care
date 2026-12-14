@@ -18,8 +18,11 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
 }) => {
   const [filter, setFilter] = useState<'all' | 'scheduled' | 'completed'>('all');
 
+  const isActiveBooked = (status: Appointment['status']) =>
+    status === 'scheduled' || status === 'confirmed' || status === 'rescheduled' || status === 'pending';
+
   const filteredList = appointments.filter((apt) => {
-    if (filter === 'scheduled') return apt.status === 'scheduled';
+    if (filter === 'scheduled') return isActiveBooked(apt.status);
     if (filter === 'completed') return apt.status === 'completed';
     return true;
   });
@@ -65,7 +68,7 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Scheduled ({appointments.filter((a) => a.status === 'scheduled').length})
+              Scheduled ({appointments.filter((a) => isActiveBooked(a.status)).length})
             </button>
             <button
               type="button"
@@ -154,9 +157,19 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
                       </h4>
 
                       {/* Status Badge */}
-                      {apt.status === 'scheduled' && (
+                      {(apt.status === 'scheduled' || apt.status === 'confirmed') && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold border border-emerald-300">
-                          ● Scheduled
+                          ● {apt.status === 'confirmed' ? 'Confirmed' : 'Scheduled'}
+                        </span>
+                      )}
+                      {apt.status === 'pending' && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold border border-amber-300">
+                          ● Pending Request
+                        </span>
+                      )}
+                      {apt.status === 'rescheduled' && (
+                        <span className="px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 text-[10px] font-extrabold border border-violet-300">
+                          ↻ Rescheduled
                         </span>
                       )}
                       {apt.status === 'completed' && (
@@ -164,9 +177,9 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
                           ✓ Completed
                         </span>
                       )}
-                      {apt.status === 'cancelled' && (
+                      {(apt.status === 'cancelled' || apt.status === 'rejected') && (
                         <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 text-[10px] font-extrabold border border-rose-300">
-                          ✕ Cancelled
+                          ✕ {apt.status === 'rejected' ? 'Rejected' : 'Cancelled'}
                         </span>
                       )}
                     </div>
@@ -206,7 +219,7 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
 
                 {/* Right: Actions */}
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                  {apt.status === 'scheduled' && (
+                  {(apt.status === 'scheduled' || apt.status === 'confirmed' || apt.status === 'rescheduled') && (
                     <>
                       <button
                         type="button"

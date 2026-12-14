@@ -25,6 +25,9 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedSpecialization, setSelectedSpecialization] = useState<string>('all');
+  const [availabilityDayFilter, setAvailabilityDayFilter] = useState<string>('all');
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
   // Modals state
   const [selectedProfileDoctor, setSelectedProfileDoctor] = useState<VerifiedDoctor | null>(null);
@@ -52,19 +55,53 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
   }, []);
 
   useEffect(() => {
-    fetchVerifiedDoctors();
+    void fetchVerifiedDoctors();
   }, [fetchVerifiedDoctors]);
 
+  const specializations = useMemo(() => {
+    const set = new Set<string>();
+    doctors.forEach((d) => {
+      if (d.specialization?.trim()) {
+        set.add(d.specialization.trim());
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [doctors]);
+
+  const availableDays = useMemo(() => {
+    const set = new Set<string>();
+    doctors.forEach((d) => {
+      d.availability?.days?.forEach((day) => {
+        if (day.trim()) set.add(day.trim());
+      });
+    });
+    return Array.from(set);
+  }, [doctors]);
+
   const filteredDoctors = useMemo(() => {
-    if (!searchQuery.trim()) return doctors;
-    const query = searchQuery.toLowerCase();
-    return doctors.filter(
-      (d) =>
+    return doctors.filter((d) => {
+      if (selectedSpecialization !== 'all' && d.specialization !== selectedSpecialization) {
+        return false;
+      }
+      if (
+        availabilityDayFilter !== 'all' &&
+        !d.availability?.days?.some(
+          (day) => day.toLowerCase() === availabilityDayFilter.toLowerCase()
+        )
+      ) {
+        return false;
+      }
+      if (!searchQuery.trim()) return true;
+      const query = searchQuery.toLowerCase();
+      return (
         (d.fullName || d.name || '').toLowerCase().includes(query) ||
         (d.specialization || '').toLowerCase().includes(query) ||
-        (d.clinicName || '').toLowerCase().includes(query)
-    );
-  }, [doctors, searchQuery]);
+        (d.qualification || '').toLowerCase().includes(query) ||
+        (d.clinicName || '').toLowerCase().includes(query) ||
+        (d.clinicAddress || '').toLowerCase().includes(query)
+      );
+    });
+  }, [doctors, searchQuery, selectedSpecialization, availabilityDayFilter]);
 
   const formatAvailability = (availability?: VerifiedDoctor['availability']) => {
     if (!availability || !availability.days || availability.days.length === 0) {
@@ -83,12 +120,20 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
     setJustBookedAppointment(apt);
   };
 
+  const activePrimaryDoc = primaryDoctorStatus?.hasPrimaryDoctor
+    ? primaryDoctorStatus.primaryDoctor
+    : undefined;
+  const pendingPrimaryDoc = primaryDoctorStatus?.hasPendingRequest
+    ? primaryDoctorStatus.pendingDoctor || primaryDoctorStatus.pendingRequest?.doctor
+    : undefined;
+
   return (
     <div className="space-y-6">
-      {/* ── Header ──────────────────────────────────────── */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <button
+            type="button"
             onClick={() => navigate('/dashboard')}
             className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
           >
@@ -98,15 +143,14 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
             👩‍⚕️ Find a Doctor
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-            Connect with verified healthcare professionals, explore clinic profiles, and book consultations.
+            Browse verified healthcare specialists, inspect credentials, request a Primary Doctor, or book consultations.
           </p>
         </div>
 
-        {/* Refresh Action */}
         {!loading && (
           <button
             type="button"
-            onClick={fetchVerifiedDoctors}
+            onClick={() => void fetchVerifiedDoctors()}
             className="px-3.5 py-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] hover:border-emerald-400 text-xs font-bold text-[var(--text-secondary)] transition cursor-pointer self-start sm:self-auto shadow-xs flex items-center gap-1.5"
           >
             <span>🔄</span>
@@ -115,19 +159,67 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
         )}
       </div>
 
-      {/* ── Search & Filter Bar ──────────────────────────── */}
-      <div className="relative">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search doctor by name, specialization, or clinic..."
-          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500 shadow-xs transition placeholder:text-[var(--text-muted)]"
-        />
-        <span className="absolute left-3.5 top-3 text-sm text-[var(--text-muted)]">🔍</span>
+      {/* Feedback Banner */}
+      {statusFeedback && (
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-bold flex items-center justify-between gap-2 animate-in fade-in">
+          <span>✅ {statusFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setStatusFeedback(null)}
+            className="cursor-pointer font-black"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Search & Filters Bar */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="relative md:col-span-6">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by doctor name, qualification, specialization, or clinic..."
+            className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500 shadow-xs transition placeholder:text-[var(--text-muted)]"
+          />
+          <span className="absolute left-3.5 top-3 text-sm text-[var(--text-muted)]">🔍</span>
+        </div>
+
+        <div className="md:col-span-3">
+          <select
+            value={selectedSpecialization}
+            onChange={(e) => setSelectedSpecialization(e.target.value)}
+            aria-label="Filter by specialization"
+            className="w-full px-3.5 py-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-medium"
+          >
+            <option value="all">All Specializations</option>
+            {specializations.map((spec) => (
+              <option key={spec} value={spec}>
+                {spec}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-3">
+          <select
+            value={availabilityDayFilter}
+            onChange={(e) => setAvailabilityDayFilter(e.target.value)}
+            aria-label="Filter by available day"
+            className="w-full px-3.5 py-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-medium"
+          >
+            <option value="all">Any Availability Day</option>
+            {availableDays.map((day) => (
+              <option key={day} value={day}>
+                Available: {day}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {/* ── Loading State ───────────────────────────────── */}
+      {/* Loading State */}
       {loading && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-pulse">
           {[1, 2, 3, 4].map((i) => (
@@ -150,7 +242,7 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
         </div>
       )}
 
-      {/* ── Error State ─────────────────────────────────── */}
+      {/* Error State */}
       {!loading && error && (
         <div className="p-6 rounded-3xl bg-rose-50/80 dark:bg-rose-950/40 border-2 border-rose-200 dark:border-rose-900/60 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-900/70 text-rose-600 dark:text-rose-400 flex items-center justify-center text-2xl mx-auto">
@@ -164,7 +256,7 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
           </p>
           <button
             type="button"
-            onClick={fetchVerifiedDoctors}
+            onClick={() => void fetchVerifiedDoctors()}
             className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
           >
             Try Again
@@ -172,7 +264,7 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
         </div>
       )}
 
-      {/* ── Empty State ─────────────────────────────────── */}
+      {/* Empty State */}
       {!loading && !error && filteredDoctors.length === 0 && (
         <div className="p-10 rounded-3xl bg-[var(--bg-card)] border-2 border-dashed border-[var(--border-primary)] text-center space-y-4 max-w-lg mx-auto my-6">
           <div className="w-16 h-16 rounded-3xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-300 flex items-center justify-center text-3xl mx-auto shadow-inner">
@@ -180,27 +272,42 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
           </div>
           <div className="space-y-1">
             <h3 className="text-xl font-black text-[var(--text-primary)]">
-              {searchQuery ? 'No matching doctors found' : 'No doctors available yet'}
+              {searchQuery || selectedSpecialization !== 'all' || availabilityDayFilter !== 'all'
+                ? 'No matching doctors found'
+                : 'No verified doctors available yet'}
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              {searchQuery
-                ? 'Try searching with different keywords.'
-                : 'Verified doctors will appear here once they are available.'}
+              {searchQuery || selectedSpecialization !== 'all' || availabilityDayFilter !== 'all'
+                ? 'Try clearing your filters or searching with different keywords.'
+                : 'Verified and approved doctors will appear here once onboarding is complete.'}
             </p>
           </div>
+          {(searchQuery || selectedSpecialization !== 'all' || availabilityDayFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedSpecialization('all');
+                setAvailabilityDayFilter('all');
+              }}
+              className="px-4 py-2 rounded-xl border border-[var(--border-primary)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       )}
 
-      {/* ── Doctors Grid ─────────────────────────────────── */}
+      {/* Doctors Grid */}
       {!loading && !error && filteredDoctors.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filteredDoctors.map((doc) => {
             const isCurrentPrimary =
-              primaryDoctorStatus?.primaryDoctor?.userId === doc.userId ||
-              primaryDoctorStatus?.primaryDoctor?.id === doc.id;
+              activePrimaryDoc?.userId === doc.userId ||
+              activePrimaryDoc?.id === doc.id;
             const isPendingPrimary =
-              primaryDoctorStatus?.pendingDoctor?.userId === doc.userId ||
-              primaryDoctorStatus?.pendingDoctor?.id === doc.id;
+              pendingPrimaryDoc?.userId === doc.userId ||
+              pendingPrimaryDoc?.id === doc.id;
 
             return (
               <div
@@ -208,7 +315,6 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
                 className="p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-xs hover:shadow-md transition-all flex flex-col justify-between hover:-translate-y-0.5"
               >
                 <div>
-                  {/* Top Info Row */}
                   <div className="flex items-start gap-4 mb-4">
                     {doc.profileImage ? (
                       <img
@@ -253,20 +359,24 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
                       )}
 
                       <p className="text-xs text-[var(--text-secondary)] mt-1">
-                        {doc.clinicName && <span>{doc.clinicName} • </span>}
-                        {doc.experience} yrs exp •{' '}
-                        <span className="font-bold text-[var(--text-primary)]">
-                          ${doc.consultationFee}
-                        </span>
+                        {doc.clinicName ? `${doc.clinicName} • ` : ''}
+                        {doc.experience} yrs exp
+                        {typeof doc.consultationFee === 'number' && doc.consultationFee > 0 && (
+                          <>
+                            {' • '}
+                            <span className="font-bold text-[var(--text-primary)]">
+                              ${doc.consultationFee}
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
 
-                  {/* Primary doctor status tags */}
                   {isCurrentPrimary && (
                     <div className="mb-3 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 font-bold flex items-center gap-1.5">
                       <span>★</span>
-                      <span>Your Primary Doctor</span>
+                      <span>Your Active Primary Doctor</span>
                     </div>
                   )}
 
@@ -277,7 +387,6 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
                     </div>
                   )}
 
-                  {/* Clinic Address & Availability */}
                   {doc.clinicAddress && (
                     <p className="text-[11px] text-[var(--text-muted)] mb-2.5 truncate flex items-center gap-1">
                       <span>📍</span>
@@ -292,13 +401,15 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSelectedProfileDoctor(doc)}
-                    className="flex-1 py-2.5 px-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-secondary)] transition cursor-pointer"
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] transition cursor-pointer"
                   >
-                    View Profile
+                    {isCurrentPrimary || isPendingPrimary
+                      ? 'View Profile'
+                      : 'Review & Request'}
                   </button>
                   <button
                     type="button"
@@ -315,31 +426,47 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
         </div>
       )}
 
-      {/* ── Doctor Profile Modal ──────────────────────────── */}
+      {/* Doctor Profile Modal */}
       {selectedProfileDoctor && (
         <DoctorProfileModal
           doctor={selectedProfileDoctor}
           isCurrentPrimary={
-            primaryDoctorStatus?.primaryDoctor?.userId === selectedProfileDoctor.userId ||
-            primaryDoctorStatus?.primaryDoctor?.id === selectedProfileDoctor.id
+            activePrimaryDoc?.userId === selectedProfileDoctor.userId ||
+            activePrimaryDoc?.id === selectedProfileDoctor.id
           }
           isPendingPrimary={
-            primaryDoctorStatus?.pendingDoctor?.userId === selectedProfileDoctor.userId ||
-            primaryDoctorStatus?.pendingDoctor?.id === selectedProfileDoctor.id
+            pendingPrimaryDoc?.userId === selectedProfileDoctor.userId ||
+            pendingPrimaryDoc?.id === selectedProfileDoctor.id
           }
+          hasOtherActivePrimary={Boolean(
+            activePrimaryDoc &&
+              activePrimaryDoc.userId !== selectedProfileDoctor.userId &&
+              activePrimaryDoc.id !== selectedProfileDoctor.id
+          )}
+          otherActiveDoctorName={activePrimaryDoc?.fullName || activePrimaryDoc?.name}
+          hasOtherPendingPrimary={Boolean(
+            pendingPrimaryDoc &&
+              pendingPrimaryDoc.userId !== selectedProfileDoctor.userId &&
+              pendingPrimaryDoc.id !== selectedProfileDoctor.id
+          )}
+          otherPendingDoctorName={pendingPrimaryDoc?.fullName || pendingPrimaryDoc?.name}
           onClose={() => setSelectedProfileDoctor(null)}
           onBookAppointment={(doc) => {
             setSelectedProfileDoctor(null);
             setSelectedBookingDoctor(doc);
           }}
-          onPrimaryDoctorRequested={() => {
+          onPrimaryDoctorRequested={(msg) => {
             setSelectedProfileDoctor(null);
+            if (msg) {
+              setStatusFeedback(msg);
+              setTimeout(() => setStatusFeedback(null), 5000);
+            }
             onRefreshPrimaryDoctor?.();
           }}
         />
       )}
 
-      {/* ── Book Appointment Modal ───────────────────────── */}
+      {/* Book Appointment Modal */}
       {selectedBookingDoctor && (
         <BookAppointmentModal
           doctor={selectedBookingDoctor}
@@ -348,7 +475,7 @@ export const DoctorDiscoveryCard: React.FC<DoctorDiscoveryCardProps> = ({
         />
       )}
 
-      {/* ── Booking Success Confirmation Dialog ──────────── */}
+      {/* Booking Confirmation Dialog */}
       {justBookedAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center space-y-4">

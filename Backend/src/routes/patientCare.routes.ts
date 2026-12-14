@@ -4,9 +4,13 @@ import { container } from "../container/index.js";
 import { TYPES } from "../container/types.js";
 import { ROUTES } from "../constants/routes.js";
 import { isUser } from "../middleware/auth.middleware.js";
-import { validateParams } from "../middleware/validate.middleware.js";
+import {
+  validateParams,
+  validateQuery,
+} from "../middleware/validate.middleware.js";
 import type { ICareController } from "../controllers/care/interface/ICare.controller.js";
 import {
+  careTimelineQuerySchema,
   consultationIdParamSchema,
   followUpIdParamSchema,
   prescriptionIdParamSchema,
@@ -19,6 +23,13 @@ router.get(
   ROUTES.PATIENT_CARE.OVERVIEW,
   isUser,
   careController.getPatientCareOverview
+);
+
+router.get(
+  ROUTES.PATIENT_CARE.TIMELINE,
+  isUser,
+  validateQuery(careTimelineQuerySchema),
+  careController.getPatientPregnancyCareTimeline
 );
 
 router.get(

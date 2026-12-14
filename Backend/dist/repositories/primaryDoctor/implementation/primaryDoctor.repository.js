@@ -8,26 +8,41 @@ import { injectable } from "inversify";
 import { Types } from "mongoose";
 import PrimaryDoctorRelationshipModel from "../../../models/primaryDoctorRelationship.model.js";
 import UserModel from "../../../models/User.model.js";
+import { ConflictError } from "../../../shared/errors/AppError.js";
+const isDuplicateKeyError = (error) => typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000;
 let PrimaryDoctorRepository = class PrimaryDoctorRepository {
-    async createRequest(patientId, doctorId, doctorApplicationId) {
+    async createRequest(patientId, doctorId, doctorApplicationId, consent) {
         const pId = new Types.ObjectId(patientId);
         const dId = new Types.ObjectId(doctorId);
         const docAppId = new Types.ObjectId(doctorApplicationId);
-        const doc = await PrimaryDoctorRelationshipModel.create({
-            patientId: pId,
-            doctorId: dId,
-            doctorApplicationId: docAppId,
-            status: 'pending',
-            requestedAt: new Date(),
-            history: [
-                {
-                    event: 'PRIMARY_REQUESTED',
-                    timestamp: new Date(),
-                    note: 'Primary doctor relationship requested by patient.',
-                },
-            ],
-        });
-        return doc;
+        try {
+            const doc = await PrimaryDoctorRelationshipModel.create({
+                patientId: pId,
+                doctorId: dId,
+                doctorApplicationId: docAppId,
+                status: 'pending',
+                requestedAt: new Date(),
+                sharePregnancyDetails: consent?.sharePregnancyDetails ?? true,
+                shareMedicalRecordsConsent: consent?.shareMedicalRecordsConsent ?? false,
+                history: [
+                    {
+                        event: 'PRIMARY_REQUESTED',
+                        timestamp: new Date(),
+                        note: 'Primary doctor relationship requested by patient.',
+                    },
+                ],
+            });
+            return doc;
+        }
+        catch (error) {
+            if (isDuplicateKeyError(error)) {
+                throw new ConflictError('You already have a pending primary doctor request. Cancel it before sending another.');
+            }
+            throw error;
+        }
     }
     async findActiveRelationship(patientId) {
         const pId = Types.ObjectId.isValid(patientId) ? new Types.ObjectId(patientId) : patientId;
@@ -35,6 +50,20 @@ let PrimaryDoctorRepository = class PrimaryDoctorRepository {
             patientId: pId,
             status: 'active',
         })
+            .populate('patientId', 'name email phone fullName imageUrl lmpDate onboardingType cycleLength periodLength emergencyContacts createdAt')
+            .populate('doctorId', 'name email phone imageUrl')
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+    }
+    async findActiveRelationshipForDoctorAndPatient(doctorId, patientId) {
+        if (!Types.ObjectId.isValid(doctorId) || !Types.ObjectId.isValid(patientId)) {
+            return null;
+        }
+        return await PrimaryDoctorRelationshipModel.findOne({
+            doctorId: new Types.ObjectId(doctorId),
+            patientId: new Types.ObjectId(patientId),
+            status: 'active',
+        })
+            .populate('patientId', 'name email phone fullName imageUrl lmpDate onboardingType cycleLength periodLength emergencyContacts createdAt')
             .populate('doctorId', 'name email phone imageUrl')
             .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
     }
@@ -57,19 +86,123 @@ let PrimaryDoctorRepository = class PrimaryDoctorRepository {
     async findRequestsForDoctor(doctorId, status = 'pending') {
         const dId = Types.ObjectId.isValid(doctorId) ? new Types.ObjectId(doctorId) : doctorId;
         const filter = { doctorId: dId };
-        if (status) {
+        if (status && status !== 'all') {
             filter.status = status;
         }
         return await PrimaryDoctorRelationshipModel.find(filter)
-            .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+            .populate('patientId', 'name email phone fullName imageUrl lmpDate onboardingType cycleLength periodLength emergencyContacts createdAt')
+            .populate('doctorId', 'name email phone imageUrl')
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability')
             .sort({ requestedAt: -1, createdAt: -1 });
     }
     async findPatientRelationshipHistory(patientId) {
         const pId = Types.ObjectId.isValid(patientId) ? new Types.ObjectId(patientId) : patientId;
         return await PrimaryDoctorRelationshipModel.find({ patientId: pId })
             .populate('doctorId', 'name email phone imageUrl')
-            .populate('doctorApplicationId', 'fullName specialization clinicName')
-            .sort({ createdAt: -1 });
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability')
+            .sort({ updatedAt: -1, createdAt: -1 });
+    }
+    async acceptPendingRequestAtomically(relationshipId, doctorId) {
+        if (!Types.ObjectId.isValid(relationshipId) || !Types.ObjectId.isValid(doctorId)) {
+            return null;
+        }
+        const now = new Date();
+        try {
+            const updated = await PrimaryDoctorRelationshipModel.findOneAndUpdate({
+                _id: new Types.ObjectId(relationshipId),
+                doctorId: new Types.ObjectId(doctorId),
+                status: 'pending',
+            }, {
+                $set: {
+                    status: 'active',
+                    respondedAt: now,
+                },
+                $push: {
+                    history: {
+                        event: 'PRIMARY_ACCEPTED',
+                        timestamp: now,
+                        note: 'Primary doctor request accepted by doctor.',
+                    },
+                },
+            }, { new: true })
+                .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+                .populate('doctorId', 'name email phone imageUrl')
+                .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+            if (updated) {
+                const patientRef = updated.patientId?._id ?? updated.patientId;
+                const doctorRef = updated.doctorId?._id ?? updated.doctorId;
+                await UserModel.findByIdAndUpdate(patientRef, {
+                    $set: { primaryDoctorId: doctorRef },
+                });
+            }
+            return updated;
+        }
+        catch (error) {
+            if (isDuplicateKeyError(error)) {
+                throw new ConflictError('This patient already has an active primary doctor.');
+            }
+            throw error;
+        }
+    }
+    async declinePendingRequestAtomically(relationshipId, doctorId, reason) {
+        if (!Types.ObjectId.isValid(relationshipId) || !Types.ObjectId.isValid(doctorId)) {
+            return null;
+        }
+        const now = new Date();
+        const trimmedReason = reason?.trim() || undefined;
+        const setFields = {
+            status: 'declined',
+            respondedAt: now,
+        };
+        if (trimmedReason) {
+            setFields.rejectionReason = trimmedReason;
+        }
+        return await PrimaryDoctorRelationshipModel.findOneAndUpdate({
+            _id: new Types.ObjectId(relationshipId),
+            doctorId: new Types.ObjectId(doctorId),
+            status: 'pending',
+        }, {
+            $set: setFields,
+            $push: {
+                history: {
+                    event: 'PRIMARY_DECLINED',
+                    timestamp: now,
+                    note: trimmedReason || 'Primary doctor request declined by doctor.',
+                },
+            },
+        }, { new: true })
+            .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+            .populate('doctorId', 'name email phone imageUrl')
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+    }
+    async updateConsent(relationshipId, patientId, consent) {
+        if (!Types.ObjectId.isValid(relationshipId) || !Types.ObjectId.isValid(patientId)) {
+            return null;
+        }
+        const setFields = {};
+        if (consent.sharePregnancyDetails !== undefined) {
+            setFields.sharePregnancyDetails = consent.sharePregnancyDetails;
+        }
+        if (consent.shareMedicalRecordsConsent !== undefined) {
+            setFields.shareMedicalRecordsConsent = consent.shareMedicalRecordsConsent;
+        }
+        return await PrimaryDoctorRelationshipModel.findOneAndUpdate({
+            _id: new Types.ObjectId(relationshipId),
+            patientId: new Types.ObjectId(patientId),
+            status: { $in: ['pending', 'active'] },
+        }, {
+            $set: setFields,
+            $push: {
+                history: {
+                    event: 'CONSENT_UPDATED',
+                    timestamp: new Date(),
+                    note: 'Patient updated care sharing preferences.',
+                },
+            },
+        }, { new: true })
+            .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+            .populate('doctorId', 'name email phone imageUrl')
+            .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
     }
     async updateStatus(relationshipId, status, event, note, rejectionReason) {
         const rId = Types.ObjectId.isValid(relationshipId) ? new Types.ObjectId(relationshipId) : relationshipId;
@@ -98,13 +231,15 @@ let PrimaryDoctorRepository = class PrimaryDoctorRepository {
             .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
         // Update patient user's primaryDoctorId accordingly
         if (updated) {
+            const patientRef = updated.patientId?._id ?? updated.patientId;
+            const doctorRef = updated.doctorId?._id ?? updated.doctorId;
             if (status === 'active') {
-                await UserModel.findByIdAndUpdate(updated.patientId, {
-                    $set: { primaryDoctorId: updated.doctorId },
+                await UserModel.findByIdAndUpdate(patientRef, {
+                    $set: { primaryDoctorId: doctorRef },
                 });
             }
             else if (status === 'ended' || status === 'cancelled') {
-                await UserModel.findByIdAndUpdate(updated.patientId, {
+                await UserModel.findByIdAndUpdate(patientRef, {
                     $set: { primaryDoctorId: null },
                 });
             }

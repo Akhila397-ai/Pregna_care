@@ -15,7 +15,9 @@ export declare const TYPES: {
     SymptomRepository: symbol;
     MedicalRecordRepository: symbol;
     TestRecordRepository: symbol;
+    TestRequestRepository: symbol;
     CareRepository: symbol;
+    NotificationRepository: symbol;
     AuthService: symbol;
     AdminService: symbol;
     DoctorService: symbol;
@@ -30,8 +32,10 @@ export declare const TYPES: {
     SymptomService: symbol;
     MedicalRecordService: symbol;
     TestRecordService: symbol;
+    TestRequestService: symbol;
     CareService: symbol;
     StorageService: symbol;
+    NotificationService: symbol;
     AuthController: symbol;
     AdminController: symbol;
     DoctorController: symbol;
@@ -42,6 +46,8 @@ export declare const TYPES: {
     SymptomController: symbol;
     MedicalRecordController: symbol;
     TestRecordController: symbol;
+    TestRequestController: symbol;
     CareController: symbol;
+    NotificationController: symbol;
 };
 //# sourceMappingURL=types.d.ts.map

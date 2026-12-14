@@ -3,7 +3,7 @@ import { FollowUpStatus } from "../../../models/followUpRecommendation.model.js"
 import { MedicalRecordMimeType } from "../../../models/medicalRecord.model.js";
 import { PrescriptionStatus } from "../../../models/prescription.model.js";
 import type { UploadedMedicalFile } from "../../medicalRecord/interface/IMedicalRecord.service.js";
-import { ConsultationNoteDTO, CreateConsultationNoteDTO, CreateFollowUpDTO, CreatePrescriptionDTO, FollowUpRecommendationDTO, PatientCareOverviewDTO, PrescriptionDTO, UpdateConsultationNoteDTO, UpdateFollowUpDTO, UpdatePrescriptionDTO } from "../../../dtos/care.dto.js";
+import { CareTimelineQueryDTO, CareTimelineResponseDTO, ConsultationNoteDTO, CreateConsultationNoteDTO, CreateFollowUpDTO, CreatePrescriptionDTO, DiscontinuePrescriptionDTO, FollowUpRecommendationDTO, PatientCareOverviewDTO, PrescriptionDTO, UpdateConsultationNoteDTO, UpdateFollowUpDTO, UpdatePrescriptionDTO } from "../../../dtos/care.dto.js";
 import { UserRole } from "../../../types/roles.js";
 export interface CareRequester {
     userId: string;
@@ -17,6 +17,8 @@ export interface PrescriptionDocumentStreamDTO {
 }
 export interface ICareService {
     getPatientCareOverview(patientId: string): Promise<PatientCareOverviewDTO>;
+    getPatientPregnancyCareTimeline(patientId: string, query: CareTimelineQueryDTO): Promise<CareTimelineResponseDTO>;
+    getDoctorPatientCareTimeline(doctorId: string, patientId: string, query: CareTimelineQueryDTO): Promise<CareTimelineResponseDTO>;
     getSharedConsultationForPatient(patientId: string, consultationId: string): Promise<ConsultationNoteDTO>;
     getSharedPrescriptionForPatient(patientId: string, prescriptionId: string): Promise<PrescriptionDTO>;
     completeFollowUpAsPatient(patientId: string, followUpId: string): Promise<FollowUpRecommendationDTO>;
@@ -42,6 +44,7 @@ export interface ICareService {
     createPrescription(doctorId: string, dto: CreatePrescriptionDTO): Promise<PrescriptionDTO>;
     updatePrescription(doctorId: string, prescriptionId: string, dto: UpdatePrescriptionDTO): Promise<PrescriptionDTO>;
     sharePrescription(doctorId: string, prescriptionId: string): Promise<PrescriptionDTO>;
+    discontinuePrescription(doctorId: string, prescriptionId: string, dto: DiscontinuePrescriptionDTO): Promise<PrescriptionDTO>;
     uploadPrescriptionDocument(doctorId: string, prescriptionId: string, file?: UploadedMedicalFile): Promise<PrescriptionDTO>;
     deletePrescription(doctorId: string, prescriptionId: string): Promise<void>;
     getDoctorFollowUps(doctorId: string, filters?: {

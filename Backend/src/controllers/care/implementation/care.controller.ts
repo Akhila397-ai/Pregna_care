@@ -12,6 +12,7 @@ import { FollowUpStatus } from "../../../models/followUpRecommendation.model.js"
 import { PrescriptionStatus } from "../../../models/prescription.model.js";
 import type { ICareService } from "../../../services/care/interface/ICare.service.js";
 import type { ICareController } from "../interface/ICare.controller.js";
+import { careTimelineQuerySchema } from "../../../validators/care.validator.js";
 
 const formatContentDisposition = (
   disposition: "inline" | "attachment",
@@ -386,6 +387,27 @@ export class CareController implements ICareController {
     }
   };
 
+  discontinuePrescription = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const data = await this.careService.discontinuePrescription(
+        req.user!.userId,
+        req.params.prescriptionId as string,
+        req.body
+      );
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: HttpResponse.CARE_PRESCRIPTION_DISCONTINUED,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   uploadPrescriptionDocument = async (
     req: Request,
     res: Response,
@@ -535,6 +557,47 @@ export class CareController implements ICareController {
       res.status(HttpStatus.OK).json({
         success: true,
         message: HttpResponse.CARE_FOLLOWUP_DELETED,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getPatientPregnancyCareTimeline = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const parsedQuery = careTimelineQuerySchema.parse(req.query);
+      const data = await this.careService.getPatientPregnancyCareTimeline(
+        req.user!.userId,
+        parsedQuery
+      );
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getDoctorPatientCareTimeline = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const parsedQuery = careTimelineQuerySchema.parse(req.query);
+      const data = await this.careService.getDoctorPatientCareTimeline(
+        req.user!.userId,
+        req.params.patientId as string,
+        parsedQuery
+      );
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data,
       });
     } catch (error) {
       next(error);

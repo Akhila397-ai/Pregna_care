@@ -1,5 +1,5 @@
 import mongoose, { Document } from "mongoose";
-export type RelationshipEvent = 'PRIMARY_REQUESTED' | 'PRIMARY_ACCEPTED' | 'PRIMARY_DECLINED' | 'PRIMARY_CANCELLED' | 'PRIMARY_CHANGED' | 'PRIMARY_ENDED';
+export type RelationshipEvent = 'PRIMARY_REQUESTED' | 'PRIMARY_ACCEPTED' | 'PRIMARY_DECLINED' | 'PRIMARY_CANCELLED' | 'PRIMARY_CHANGED' | 'PRIMARY_ENDED' | 'CONSENT_UPDATED';
 export interface IRelationshipHistoryItem {
     event: RelationshipEvent;
     timestamp: Date;
@@ -14,6 +14,8 @@ export interface IPrimaryDoctorRelationshipDocument extends Document {
     respondedAt?: Date;
     endedAt?: Date;
     rejectionReason?: string;
+    sharePregnancyDetails: boolean;
+    shareMedicalRecordsConsent: boolean;
     history: IRelationshipHistoryItem[];
     createdAt: Date;
     updatedAt: Date;

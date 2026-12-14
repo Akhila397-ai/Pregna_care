@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Appointment, PatientPrimaryDoctorStatus } from '@/features/doctor/types/doctor.types';
+import {
+  Appointment,
+  PatientPrimaryDoctorStatus,
+  VerifiedDoctor,
+} from '@/features/doctor/types/doctor.types';
 import { doctorApi } from '@/features/doctor/api/doctor.api';
 import { ReportIssueModal } from './ReportIssueModal';
+import { BookAppointmentModal } from './BookAppointmentModal';
+import { NextDoctorVisitCard } from './NextDoctorVisitCard';
 
 interface PatientAppointmentsViewProps {
   primaryDoctorStatus?: PatientPrimaryDoctorStatus | null;
@@ -31,6 +37,10 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
   // Requesting Primary Doctor state
   const [requestingDoctorId, setRequestingDoctorId] = useState<string | null>(null);
   const [primarySuccessMessage, setPrimarySuccessMessage] = useState<string | null>(null);
+
+  // Patient-initiated appointment request modal
+  const [requestDoctorModal, setRequestDoctorModal] = useState<VerifiedDoctor | null>(null);
+  const [appointmentSuccessMessage, setAppointmentSuccessMessage] = useState<string | null>(null);
 
   const fetchAppointments = useCallback(async () => {
     setLoading(true);
@@ -83,10 +93,30 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
     }
   };
 
-  const upcomingList = appointments.filter((a) => a.status === 'scheduled');
-  const pastList = appointments.filter((a) => a.status !== 'scheduled');
+  const upcomingList = appointments.filter(
+    (a) =>
+      a.status === 'pending' ||
+      a.status === 'confirmed' ||
+      a.status === 'rescheduled' ||
+      a.status === 'scheduled'
+  );
+  const pastList = appointments.filter(
+    (a) =>
+      a.status === 'completed' ||
+      a.status === 'cancelled' ||
+      a.status === 'rejected' ||
+      a.status === 'no_show'
+  );
 
   const displayedList = tab === 'upcoming' ? upcomingList : pastList;
+
+  const handleOpenRequestAppointment = () => {
+    if (primaryDoctorStatus?.hasPrimaryDoctor && primaryDoctorStatus.primaryDoctor) {
+      setRequestDoctorModal(primaryDoctorStatus.primaryDoctor);
+    } else {
+      onFindDoctor();
+    }
+  };
 
   const formatDate = (dateStr: string) => {
     try {
@@ -124,14 +154,39 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
           </button>
           <button
             type="button"
-            onClick={onFindDoctor}
+            onClick={handleOpenRequestAppointment}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1"
           >
             <span>+</span>
-            <span>Book New</span>
+            <span>
+              {primaryDoctorStatus?.hasPrimaryDoctor
+                ? 'Request Appointment'
+                : 'Find Doctor & Request'}
+            </span>
           </button>
         </div>
       </div>
+
+      {/* Prominent "Your Next Doctor Visit" Banner */}
+      {!loading && !error && (
+        <NextDoctorVisitCard
+          appointments={appointments}
+          onRequestAppointment={handleOpenRequestAppointment}
+        />
+      )}
+
+      {appointmentSuccessMessage && (
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-bold flex items-center justify-between">
+          <span>✅ {appointmentSuccessMessage}</span>
+          <button
+            type="button"
+            onClick={() => setAppointmentSuccessMessage(null)}
+            className="text-xs text-emerald-600 dark:text-emerald-400 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Primary Success Banner */}
       {primarySuccessMessage && (
@@ -284,9 +339,19 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
 
                   {/* Status Badge */}
                   <div>
-                    {apt.status === 'scheduled' && (
+                    {apt.status === 'pending' && (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-xs font-black border border-amber-300 dark:border-amber-800">
+                        ● Pending Confirmation
+                      </span>
+                    )}
+                    {(apt.status === 'scheduled' || apt.status === 'confirmed') && (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-xs font-black border border-emerald-300 dark:border-emerald-800">
-                        ● Scheduled
+                        ● {apt.status === 'confirmed' ? 'Confirmed' : 'Scheduled'}
+                      </span>
+                    )}
+                    {apt.status === 'rescheduled' && (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 text-xs font-black border border-violet-300 dark:border-violet-800">
+                        ↻ Rescheduled
                       </span>
                     )}
                     {apt.status === 'completed' && (
@@ -294,16 +359,16 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
                         ✓ Completed
                       </span>
                     )}
-                    {apt.status === 'cancelled' && (
+                    {(apt.status === 'cancelled' || apt.status === 'rejected') && (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 text-xs font-black border border-rose-300 dark:border-rose-800">
-                        ✕ Cancelled
+                        ✕ {apt.status === 'rejected' ? 'Declined' : 'Cancelled'}
                       </span>
                     )}
                   </div>
                 </div>
 
                 {/* Timing Row */}
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-primary)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-base">📅</span>
                     <div>
@@ -322,6 +387,15 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
                       </span>
                     </div>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">🩺</span>
+                    <div>
+                      <span className="text-[var(--text-muted)]">Type: </span>
+                      <span className="font-bold text-[var(--text-primary)] capitalize">
+                        {(apt.appointmentType || 'consultation').replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Reason */}
@@ -329,6 +403,57 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
                   <div className="text-xs">
                     <span className="font-bold text-[var(--text-primary)]">Visit Reason: </span>
                     <span className="text-[var(--text-secondary)]">{apt.reason}</span>
+                  </div>
+                )}
+
+                {/* Doctor Follow-up Instructions & Tests to Bring */}
+                {(apt.followUpInstructions ||
+                  apt.recommendedTestsOrReports ||
+                  apt.recommendedNextVisitDate) && (
+                  <div className="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 space-y-1.5 text-xs">
+                    {apt.followUpInstructions && (
+                      <p className="text-[var(--text-primary)]">
+                        <strong className="text-sky-700 dark:text-sky-300">
+                          Doctor Instructions:{' '}
+                        </strong>
+                        {apt.followUpInstructions}
+                      </p>
+                    )}
+                    {apt.recommendedTestsOrReports && (
+                      <p className="text-[var(--text-secondary)]">
+                        <strong className="text-[var(--text-primary)]">
+                          Tests / Reports to Bring:{' '}
+                        </strong>
+                        {apt.recommendedTestsOrReports}
+                      </p>
+                    )}
+                    {apt.recommendedNextVisitDate && (
+                      <p className="text-sky-700 dark:text-sky-300 font-semibold">
+                        Recommended Next Follow-up Date:{' '}
+                        {formatDate(apt.recommendedNextVisitDate)}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {apt.rescheduleHistory && apt.rescheduleHistory.length > 0 && (
+                  <div className="p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/40 text-xs text-violet-800 dark:text-violet-300">
+                    <strong>Rescheduled:</strong> Previous visit was{' '}
+                    {formatDate(
+                      apt.rescheduleHistory[apt.rescheduleHistory.length - 1]
+                        .previousAppointmentDate
+                    )}{' '}
+                    at{' '}
+                    {
+                      apt.rescheduleHistory[apt.rescheduleHistory.length - 1]
+                        .previousTimeSlot
+                    }.
+                  </div>
+                )}
+
+                {apt.status === 'rejected' && apt.rejectionReason && (
+                  <div className="p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-xs text-rose-700 dark:text-rose-300">
+                    <strong>Doctor Response:</strong> {apt.rejectionReason}
                   </div>
                 )}
 
@@ -407,14 +532,17 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
                     <span>Report an Issue</span>
                   </button>
 
-                  {/* Cancel action for scheduled appointments */}
-                  {apt.status === 'scheduled' && (
+                  {/* Cancel action for active / pending appointments */}
+                  {(apt.status === 'scheduled' ||
+                    apt.status === 'pending' ||
+                    apt.status === 'confirmed' ||
+                    apt.status === 'rescheduled') && (
                     <button
                       type="button"
                       onClick={() => setCancelingAppointment(apt)}
                       className="text-xs text-[var(--text-muted)] hover:text-rose-500 font-bold transition cursor-pointer"
                     >
-                      Cancel Appointment
+                      Cancel {apt.status === 'pending' ? 'Request' : 'Appointment'}
                     </button>
                   )}
                 </div>
@@ -461,6 +589,23 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
             </div>
           </div>
         </div>
+      )}
+
+      {/* Request Appointment Modal */}
+      {requestDoctorModal && (
+        <BookAppointmentModal
+          doctor={requestDoctorModal}
+          onClose={() => setRequestDoctorModal(null)}
+          onSuccess={() => {
+            setRequestDoctorModal(null);
+            setTab('upcoming');
+            setAppointmentSuccessMessage(
+              'Appointment request sent! Your doctor will review and confirm the consultation time.'
+            );
+            void fetchAppointments();
+            setTimeout(() => setAppointmentSuccessMessage(null), 6000);
+          }}
+        />
       )}
 
       {/* Report Issue Modal */}

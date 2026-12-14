@@ -38,7 +38,23 @@ export const IMAGE_ONLY: AllowedMimeType[] = [
 ];
 
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-export const MEDICAL_RECORD_MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+export const MEDICAL_RECORD_MAX_FILE_SIZE =
+  Math.max(1, Number(process.env.MEDICAL_RECORD_MAX_FILE_SIZE_MB) || 10) *
+  1024 *
+  1024; // Default 10MB
+export const MAX_REPORT_FILES = Math.max(
+  1,
+  Number(process.env.MAX_REPORT_FILES) || 5
+);
+
+const ALLOWED_EXTENSIONS_BY_MIME: Record<
+  "application/pdf" | "image/jpeg" | "image/png",
+  string[]
+> = {
+  "application/pdf": [".pdf"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+};
 
 export type StorageProvider = "b2" | "s3" | "local";
 
@@ -125,6 +141,17 @@ export const validateMedicalRecordFile = (file?: {
 
   const normalizedDeclared =
     declaredMime === "image/jpg" ? "image/jpeg" : (declaredMime as "application/pdf" | "image/jpeg" | "image/png");
+
+  if (file.originalname) {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const expectedExts = ALLOWED_EXTENSIONS_BY_MIME[normalizedDeclared];
+    if (!ext || !expectedExts.includes(ext)) {
+      return {
+        valid: false,
+        error: "File extension does not match an allowed format (.pdf, .jpg, .jpeg, .png).",
+      };
+    }
+  }
 
   const detectedSignature = detectFileSignature(file.buffer);
   if (!detectedSignature || detectedSignature !== normalizedDeclared) {
