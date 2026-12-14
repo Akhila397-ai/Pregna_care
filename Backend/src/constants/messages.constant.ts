@@ -93,6 +93,13 @@ export const HttpResponse = {
   TEST_REPORT_UPLOADED: 'Medical test report uploaded successfully.',
   TEST_REPORT_NOT_FOUND: 'No report attachment found for this test.',
   TEST_ACCESS_DENIED: "You don't have permission to access this patient's test records.",
+  TEST_REQUEST_NOT_FOUND: 'Test request could not be found.',
+  TEST_REQUEST_CREATED: 'Investigation request(s) ordered and patient notified.',
+  TEST_REQUEST_CANCELLED: 'Investigation request cancelled successfully.',
+  TEST_REQUEST_REPORT_SUBMITTED: 'Medical report uploaded and submitted to your requesting doctor.',
+  TEST_REQUEST_REVIEWED: 'Report review saved successfully.',
+  TEST_REQUEST_ADDITIONAL_INFO: 'Additional information requested from patient.',
+  TEST_REQUEST_ACCESS_DENIED: "Only the patient's active primary doctor can order or manage investigation requests.",
 
   // Care Overview (Consultations, Prescriptions, Follow-ups)
   CARE_CONSULTATION_NOT_FOUND: 'Consultation note could not be found.',
@@ -104,6 +111,7 @@ export const HttpResponse = {
   CARE_PRESCRIPTION_CREATED: 'Prescription saved successfully.',
   CARE_PRESCRIPTION_UPDATED: 'Prescription updated successfully.',
   CARE_PRESCRIPTION_SHARED: 'Prescription published and shared with the patient.',
+  CARE_PRESCRIPTION_DISCONTINUED: 'Prescription update and discontinuation recorded.',
   CARE_PRESCRIPTION_DELETED: 'Prescription deleted successfully.',
   CARE_PRESCRIPTION_DOC_UPLOADED: 'Prescription document uploaded successfully.',
   CARE_PRESCRIPTION_DOC_NOT_FOUND: 'No document attached to this prescription.',

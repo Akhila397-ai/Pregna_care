@@ -23,6 +23,58 @@ export interface CareDoctorSummary {
   upcomingAppointment?: Appointment | null;
 }
 
+export type ConsultationType =
+  | 'routine_antenatal'
+  | 'follow_up'
+  | 'report_review'
+  | 'urgent'
+  | 'other';
+
+export type ConsultationRecordStatus = 'draft' | 'finalized';
+
+export interface ConsultationAuditEntry {
+  action: 'created' | 'updated' | 'amended' | 'finalized' | 'shared';
+  actorId: string;
+  actorName?: string;
+  timestamp: string;
+  reason?: string;
+  changedFields?: string[];
+  summarySnapshot?: string;
+}
+
+export type MedicationRoute =
+  | 'oral'
+  | 'topical'
+  | 'intravenous'
+  | 'intramuscular'
+  | 'subcutaneous'
+  | 'inhalation'
+  | 'ophthalmic'
+  | 'otic'
+  | 'nasal'
+  | 'other';
+
+export type MealTiming = 'before_food' | 'after_food' | 'with_food' | 'anytime';
+
+export type MedicationStatus = 'active' | 'discontinued';
+
+export interface PrescriptionAuditEntry {
+  action:
+    | 'created'
+    | 'updated'
+    | 'amended'
+    | 'verified'
+    | 'shared'
+    | 'discontinued'
+    | 'medication_discontinued'
+    | 'document_uploaded';
+  actorId: string;
+  actorName?: string;
+  timestamp: string;
+  reason?: string;
+  changedFields?: string[];
+}
+
 export interface ConsultationNote {
   id: string;
   patientId: string;
@@ -30,19 +82,37 @@ export interface ConsultationNote {
   doctorId: string;
   doctorName?: string;
   doctorSpecialization?: string;
+  doctorQualification?: string;
+  doctorRegistrationNumber?: string;
   doctorClinicName?: string;
+  doctorClinicAddress?: string;
   appointmentId?: string;
   consultationDate: string;
+  consultationType: ConsultationType;
+  pregnancyWeek?: number;
+  trimester?: number;
+  chiefComplaints?: string;
   summary: string;
   symptomsOrConcerns?: string;
+  relevantMedicalHistory?: string;
+  clinicalObservations?: string;
+  examinationFindings?: string;
+  assessment?: string;
   diagnosis?: string;
   treatmentPlan?: string;
   recommendations?: string;
   patientInstructions?: string;
+  additionalInstructions?: string;
+  followUpRecommended: boolean;
+  followUpTimeframe?: string;
+  additionalTestsRequired: boolean;
   privateNotes?: string;
+  status: ConsultationRecordStatus;
+  finalizedAt?: string;
   visibility: CareVisibility;
   sharedAt?: string;
   sharedBy?: string;
+  auditHistory?: ConsultationAuditEntry[];
   createdAt: string;
   updatedAt: string;
 }
@@ -51,8 +121,16 @@ export interface PrescriptionMedication {
   medicationName: string;
   dosage: string;
   frequency: string;
+  route?: MedicationRoute;
   duration: string;
+  startDate?: string;
+  endDate?: string;
+  mealTiming?: MealTiming;
   instructions?: string;
+  status?: MedicationStatus;
+  discontinuedAt?: string;
+  discontinuedBy?: string;
+  discontinueReason?: string;
 }
 
 export interface PrescriptionDocumentMeta {
@@ -69,17 +147,26 @@ export interface Prescription {
   doctorId: string;
   doctorName?: string;
   doctorSpecialization?: string;
+  doctorQualification?: string;
+  doctorRegistrationNumber?: string;
   doctorClinicName?: string;
+  doctorClinicAddress?: string;
   appointmentId?: string;
   consultationNoteId?: string;
   prescriptionDate: string;
   medications: PrescriptionMedication[];
   generalInstructions?: string;
   status: PrescriptionStatus;
+  doctorVerified: boolean;
+  verifiedAt?: string;
+  discontinueReason?: string;
+  discontinuedAt?: string;
   visibility: CareVisibility;
   sharedAt?: string;
   sharedBy?: string;
   document?: PrescriptionDocumentMeta | null;
+  hasGeneratedPdf: boolean;
+  auditHistory?: PrescriptionAuditEntry[];
   createdAt: string;
   updatedAt: string;
 }
@@ -159,31 +246,168 @@ export interface PatientCareOverview {
   careHistory: CareHistoryItem[];
 }
 
+export type CareTimelineCategoryFilter =
+  | 'all'
+  | 'appointments'
+  | 'consultations'
+  | 'tests'
+  | 'medical_reports'
+  | 'prescriptions'
+  | 'relationships'
+  | 'pregnancy_milestones';
+
+export type CareTimelineEventCategory = Exclude<
+  CareTimelineCategoryFilter,
+  'all'
+>;
+
+export type CareTimelineEventType =
+  | 'relationship_established'
+  | 'relationship_ended'
+  | 'relationship_changed'
+  | 'appointment_booked'
+  | 'appointment_confirmed'
+  | 'appointment_completed'
+  | 'appointment_cancelled'
+  | 'appointment_rescheduled'
+  | 'consultation_completed'
+  | 'test_requested'
+  | 'report_uploaded'
+  | 'report_reviewed'
+  | 'feedback_shared'
+  | 'prescription_created'
+  | 'prescription_updated'
+  | 'prescription_discontinued'
+  | 'follow_up_recommended'
+  | 'follow_up_scheduled'
+  | 'pregnancy_milestone';
+
+export type CareTimelineLinkTarget =
+  | 'appointments'
+  | 'consultations'
+  | 'tests'
+  | 'records'
+  | 'prescriptions'
+  | 'doctors'
+  | 'pregnancy';
+
+export interface CareTimelineEvent {
+  id: string;
+  patientId: string;
+  eventType: CareTimelineEventType;
+  category: CareTimelineEventCategory;
+  title: string;
+  description: string;
+  timestamp: string;
+  sourceId: string;
+  sourceModule: string;
+  doctorId?: string;
+  doctorName?: string;
+  doctorSpecialization?: string;
+  status: string;
+  isUpcoming: boolean;
+  visibility: 'shared_with_patient' | 'private' | 'patient_owned';
+  linkTarget?: CareTimelineLinkTarget;
+  relatedIds?: {
+    appointmentId?: string;
+    consultationNoteId?: string;
+    testRequestId?: string;
+    testRecordId?: string;
+    medicalRecordId?: string;
+    prescriptionId?: string;
+    followUpId?: string;
+  };
+  details?: Array<{ label: string; value: string }>;
+}
+
+export interface CareTimelineQuery {
+  category?: CareTimelineCategoryFilter;
+  sort?: 'newest' | 'oldest';
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface CareTimelinePregnancySummary {
+  shared: boolean;
+  lmpDate?: string;
+  estimatedDueDate?: string;
+  weeks?: number;
+  days?: number;
+  formattedAge?: string;
+  trimester?: number;
+  daysRemaining?: number;
+  progressPercent?: number;
+  babySize?: string;
+}
+
+export interface CareTimelineResponse {
+  items: CareTimelineEvent[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  countsByCategory: Record<CareTimelineCategoryFilter, number>;
+  pregnancySummary: CareTimelinePregnancySummary;
+}
+
 export interface CreateConsultationNotePayload {
   patientId: string;
   appointmentId?: string;
   consultationDate: string;
+  consultationType?: ConsultationType;
+  pregnancyWeek?: number;
+  trimester?: number;
+  chiefComplaints?: string;
   summary: string;
   symptomsOrConcerns?: string;
+  relevantMedicalHistory?: string;
+  clinicalObservations?: string;
+  examinationFindings?: string;
+  assessment?: string;
   diagnosis?: string;
   treatmentPlan?: string;
   recommendations?: string;
   patientInstructions?: string;
+  additionalInstructions?: string;
+  followUpRecommended?: boolean;
+  followUpTimeframe?: string;
+  additionalTestsRequired?: boolean;
   privateNotes?: string;
+  status?: ConsultationRecordStatus;
   visibility?: CareVisibility;
 }
 
 export interface UpdateConsultationNotePayload {
   appointmentId?: string | null;
   consultationDate?: string;
+  consultationType?: ConsultationType;
+  pregnancyWeek?: number | null;
+  trimester?: number | null;
+  chiefComplaints?: string | null;
   summary?: string;
   symptomsOrConcerns?: string | null;
+  relevantMedicalHistory?: string | null;
+  clinicalObservations?: string | null;
+  examinationFindings?: string | null;
+  assessment?: string | null;
   diagnosis?: string | null;
   treatmentPlan?: string | null;
   recommendations?: string | null;
   patientInstructions?: string | null;
+  additionalInstructions?: string | null;
+  followUpRecommended?: boolean;
+  followUpTimeframe?: string | null;
+  additionalTestsRequired?: boolean;
   privateNotes?: string | null;
+  status?: ConsultationRecordStatus;
   visibility?: CareVisibility;
+  amendmentReason?: string;
 }
 
 export interface CreatePrescriptionPayload {
@@ -195,6 +419,7 @@ export interface CreatePrescriptionPayload {
   generalInstructions?: string;
   status?: PrescriptionStatus;
   visibility?: CareVisibility;
+  doctorVerified?: boolean;
 }
 
 export interface UpdatePrescriptionPayload {
@@ -205,6 +430,13 @@ export interface UpdatePrescriptionPayload {
   generalInstructions?: string | null;
   status?: PrescriptionStatus;
   visibility?: CareVisibility;
+  doctorVerified?: boolean;
+  amendmentReason?: string;
+}
+
+export interface DiscontinuePrescriptionPayload {
+  medicationIndex?: number;
+  reason: string;
 }
 
 export interface CreateFollowUpPayload {

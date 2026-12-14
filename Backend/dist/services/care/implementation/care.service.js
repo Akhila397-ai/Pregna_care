@@ -11,8 +11,10 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 import "reflect-metadata";
-import { injectable, inject } from "inversify";
+import { injectable, inject, optional } from "inversify";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { Types } from "mongoose";
 import { TYPES } from "../../../container/types.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { HttpStatus } from "../../../constants/status.constant.js";
@@ -21,6 +23,9 @@ import { logger } from "../../../shared/logger/logger.js";
 import { generateS3Key, validateMedicalRecordFile, } from "../../../utils/s3Upload.js";
 import { toAppointmentDTO } from "../../../mapper/doctor.mapper.js";
 import { toConsultationNoteDTO, toFollowUpRecommendationDTO, toPrescriptionDTO, } from "../../../mapper/care.mapper.js";
+import { ACTIVE_BOOKED_APPOINTMENT_STATUSES, } from "../../../models/appointment.model.js";
+import { buildPrescriptionPdfBuffer } from "../../../utils/prescriptionPdf.js";
+import { buildUnifiedCareTimeline } from "./careTimeline.helper.js";
 const extractId = (ref) => {
     if (typeof ref === "object" && ref !== null && "_id" in ref) {
         return String(ref._id);
@@ -47,7 +52,10 @@ let CareService = class CareService {
     scheduleRepository;
     userRepository;
     storageService;
-    constructor(careRepository, primaryDoctorRepository, appointmentRepository, doctorRepository, testRecordRepository, scheduleRepository, userRepository, storageService) {
+    notificationService;
+    testRequestRepository;
+    medicalRecordRepository;
+    constructor(careRepository, primaryDoctorRepository, appointmentRepository, doctorRepository, testRecordRepository, scheduleRepository, userRepository, storageService, notificationService, testRequestRepository, medicalRecordRepository) {
         this.careRepository = careRepository;
         this.primaryDoctorRepository = primaryDoctorRepository;
         this.appointmentRepository = appointmentRepository;
@@ -56,6 +64,9 @@ let CareService = class CareService {
         this.scheduleRepository = scheduleRepository;
         this.userRepository = userRepository;
         this.storageService = storageService;
+        this.notificationService = notificationService;
+        this.testRequestRepository = testRequestRepository;
+        this.medicalRecordRepository = medicalRecordRepository;
     }
     // ── Shared Authorization & Schedule Sync Helpers ─────────
     async verifyDoctorPatientAccess(doctorId, patientId) {
@@ -76,11 +87,52 @@ let CareService = class CareService {
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
         }
     }
-    async getDoctorApplicationId(doctorId) {
+    async getDoctorActorInfo(doctorId) {
         const doctorApp = await this.doctorRepository
             .findApplicationByUserId(doctorId)
             .catch(() => null);
-        return doctorApp?.application?._id?.toString() ?? null;
+        const appObj = doctorApp?.application;
+        return {
+            doctorApplicationId: appObj?._id ? String(appObj._id) : null,
+            doctorName: appObj?.fullName || "Your doctor",
+        };
+    }
+    async sendCareNotification(params) {
+        if (!this.notificationService)
+            return;
+        try {
+            await this.notificationService.notifyUser({
+                userId: params.userId,
+                type: params.type,
+                title: params.title,
+                message: params.message,
+                url: "/dashboard/care",
+                metadata: params.metadata,
+                sendPush: true,
+                pushTitle: params.pushTitle,
+                pushBody: params.pushBody,
+            });
+        }
+        catch (error) {
+            logger.warn("[CareService] Care notification failed (non-blocking)", {
+                type: params.type,
+                error,
+            });
+        }
+    }
+    mapMedicationInput(m) {
+        return {
+            medicationName: m.medicationName.trim(),
+            dosage: m.dosage.trim(),
+            frequency: m.frequency.trim(),
+            route: m.route ?? "oral",
+            duration: m.duration.trim(),
+            startDate: m.startDate ? parseDateOnlyUTC(m.startDate) : undefined,
+            endDate: m.endDate ? parseDateOnlyUTC(m.endDate) : undefined,
+            mealTiming: m.mealTiming ?? "anytime",
+            instructions: m.instructions?.trim() || undefined,
+            status: m.status ?? "active",
+        };
     }
     async verifyLinkedIds(patientId, refs) {
         if (refs.appointmentId) {
@@ -193,7 +245,7 @@ let CareService = class CareService {
         const startOfToday = new Date();
         startOfToday.setUTCHours(0, 0, 0, 0);
         const upcomingAppointments = patientAppointments
-            .filter((apt) => apt.status === "scheduled" &&
+            .filter((apt) => ACTIVE_BOOKED_APPOINTMENT_STATUSES.includes(apt.status) &&
             new Date(apt.appointmentDate).getTime() >= startOfToday.getTime())
             .sort((a, b) => new Date(a.appointmentDate).getTime() -
             new Date(b.appointmentDate).getTime() ||
@@ -287,8 +339,11 @@ let CareService = class CareService {
                     null,
             });
         }
-        const consultationNotes = sharedConsultations.map((note) => toConsultationNoteDTO(note, { includePrivateNotes: false }));
-        const prescriptionDTOs = sharedPrescriptions.map(toPrescriptionDTO);
+        const consultationNotes = sharedConsultations.map((note) => toConsultationNoteDTO(note, {
+            includePrivateNotes: false,
+            includeAuditHistory: false,
+        }));
+        const prescriptionDTOs = sharedPrescriptions.map((rx) => toPrescriptionDTO(rx, { includeAuditHistory: false }));
         const activePrescriptions = prescriptionDTOs.filter((p) => p.status === "active");
         const historicalPrescriptions = prescriptionDTOs.filter((p) => p.status === "completed" || p.status === "cancelled");
         const followUpRecommendations = sharedFollowUps.map(toFollowUpRecommendationDTO);
@@ -409,7 +464,10 @@ let CareService = class CareService {
         if (!doc) {
             throw new NotFoundError(HttpResponse.CARE_CONSULTATION_NOT_FOUND);
         }
-        return toConsultationNoteDTO(doc, { includePrivateNotes: false });
+        return toConsultationNoteDTO(doc, {
+            includePrivateNotes: false,
+            includeAuditHistory: false,
+        });
     }
     async getSharedPrescriptionForPatient(patientId, prescriptionId) {
         const doc = await this.careRepository.findPrescriptionById(prescriptionId, {
@@ -419,7 +477,7 @@ let CareService = class CareService {
         if (!doc) {
             throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_NOT_FOUND);
         }
-        return toPrescriptionDTO(doc);
+        return toPrescriptionDTO(doc, { includeAuditHistory: false });
     }
     async completeFollowUpAsPatient(patientId, followUpId) {
         const existing = await this.careRepository.findFollowUpById(followUpId, {
@@ -509,8 +567,17 @@ let CareService = class CareService {
     }
     async getPrescriptionDocumentFile(requester, prescriptionId) {
         const rx = await this.findAuthorizedPrescriptionForFile(requester, prescriptionId);
+        // If an uploaded file exists, stream the private document from configured storage;
+        // otherwise generate a digital clinical prescription PDF on demand.
         if (!rx.document?.fileKey) {
-            throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_DOC_NOT_FOUND);
+            const dto = toPrescriptionDTO(rx, { includeAuditHistory: false });
+            const pdfBuffer = buildPrescriptionPdfBuffer(dto);
+            return {
+                stream: Readable.from(pdfBuffer),
+                mimeType: "application/pdf",
+                fileName: `prescription-${rx._id.toString().slice(-6)}.pdf`,
+                fileSize: pdfBuffer.length,
+            };
         }
         try {
             const stored = await this.storageService.getPrivateObjectStream(rx.document.fileKey, rx.document.storageProvider);
@@ -563,24 +630,71 @@ let CareService = class CareService {
         });
         const visibility = dto.visibility ?? "private";
         const isShared = visibility === "shared_with_patient";
-        const doctorApplicationId = await this.getDoctorApplicationId(doctorId);
+        const status = dto.status ?? (isShared ? "finalized" : "draft");
+        const { doctorApplicationId, doctorName } = await this.getDoctorActorInfo(doctorId);
+        const now = new Date();
+        const initialAction = isShared
+            ? "shared"
+            : status === "finalized"
+                ? "finalized"
+                : "created";
+        const auditHistory = [
+            {
+                action: initialAction,
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: now,
+                summarySnapshot: dto.summary.trim(),
+            },
+        ];
         const created = await this.careRepository.createConsultationNote({
             patientId: dto.patientId,
             doctorId,
             doctorApplicationId,
             appointmentId: dto.appointmentId,
             consultationDate: parseDateOnlyUTC(dto.consultationDate),
+            consultationType: (dto.consultationType ?? "routine_antenatal"),
+            pregnancyWeek: dto.pregnancyWeek,
+            trimester: dto.trimester,
+            chiefComplaints: dto.chiefComplaints?.trim() || undefined,
             summary: dto.summary.trim(),
             symptomsOrConcerns: dto.symptomsOrConcerns?.trim() || undefined,
+            relevantMedicalHistory: dto.relevantMedicalHistory?.trim() || undefined,
+            clinicalObservations: dto.clinicalObservations?.trim() || undefined,
+            examinationFindings: dto.examinationFindings?.trim() || undefined,
+            assessment: dto.assessment?.trim() || undefined,
             diagnosis: dto.diagnosis?.trim() || undefined,
             treatmentPlan: dto.treatmentPlan?.trim() || undefined,
             recommendations: dto.recommendations?.trim() || undefined,
             patientInstructions: dto.patientInstructions?.trim() || undefined,
+            additionalInstructions: dto.additionalInstructions?.trim() || undefined,
+            followUpRecommended: Boolean(dto.followUpRecommended),
+            followUpTimeframe: dto.followUpTimeframe?.trim() || undefined,
+            additionalTestsRequired: Boolean(dto.additionalTestsRequired),
             privateNotes: dto.privateNotes?.trim() || undefined,
+            status,
+            finalizedAt: status === "finalized" ? now : null,
             visibility,
-            sharedAt: isShared ? new Date() : null,
+            sharedAt: isShared ? now : null,
             sharedBy: isShared ? doctorId : null,
+            auditHistory,
         });
+        if (isShared) {
+            await this.sendCareNotification({
+                userId: dto.patientId,
+                type: "CONSULTATION_SHARED",
+                title: `Consultation Summary Shared by ${doctorName}`,
+                message: `${doctorName} shared your consultation notes and recommendations dated ${dto.consultationDate}.`,
+                pushTitle: "Consultation Summary Available",
+                pushBody: `${doctorName} shared a consultation summary in your Care Overview.`,
+                metadata: {
+                    consultationNoteId: created._id.toString(),
+                    appointmentId: dto.appointmentId,
+                    patientId: dto.patientId,
+                    doctorId,
+                },
+            });
+        }
         return toConsultationNoteDTO(created, { includePrivateNotes: true });
     }
     async updateConsultationNote(doctorId, consultationId, dto) {
@@ -597,9 +711,42 @@ let CareService = class CareService {
                 appointmentId: dto.appointmentId,
             });
         }
+        const clinicalFieldKeys = [
+            "consultationDate",
+            "consultationType",
+            "pregnancyWeek",
+            "trimester",
+            "chiefComplaints",
+            "summary",
+            "symptomsOrConcerns",
+            "relevantMedicalHistory",
+            "clinicalObservations",
+            "examinationFindings",
+            "assessment",
+            "diagnosis",
+            "treatmentPlan",
+            "recommendations",
+            "patientInstructions",
+            "additionalInstructions",
+            "followUpRecommended",
+            "followUpTimeframe",
+            "additionalTestsRequired",
+            "privateNotes",
+        ];
+        const changedFields = clinicalFieldKeys.filter((k) => dto[k] !== undefined);
+        const isFinalizedRecord = existing.status === "finalized";
+        if (isFinalizedRecord && changedFields.length > 0 && !dto.amendmentReason?.trim()) {
+            throw new ValidationError("Please provide an amendment reason when updating a finalized consultation record.");
+        }
         const nextVisibility = dto.visibility ?? existing.visibility;
+        const nextStatus = dto.status ??
+            (nextVisibility === "shared_with_patient"
+                ? "finalized"
+                : (existing.status ?? "draft"));
         let sharedAtUpdate;
         let sharedByUpdate;
+        const becameShared = nextVisibility === "shared_with_patient" &&
+            existing.visibility !== "shared_with_patient";
         if (dto.visibility !== undefined) {
             if (dto.visibility === "shared_with_patient") {
                 sharedAtUpdate = existing.sharedAt ?? new Date();
@@ -611,24 +758,72 @@ let CareService = class CareService {
             }
         }
         const normalizeNullable = (val) => val === null ? null : val !== undefined ? val.trim() || null : undefined;
+        const { doctorName } = await this.getDoctorActorInfo(doctorId);
+        const auditAction = isFinalizedRecord
+            ? "amended"
+            : becameShared
+                ? "shared"
+                : nextStatus === "finalized" && existing.status !== "finalized"
+                    ? "finalized"
+                    : "updated";
         const updated = await this.careRepository.updateConsultationById(consultationId, {
             appointmentId: dto.appointmentId,
             consultationDate: dto.consultationDate
                 ? parseDateOnlyUTC(dto.consultationDate)
                 : undefined,
+            consultationType: dto.consultationType,
+            pregnancyWeek: dto.pregnancyWeek,
+            trimester: dto.trimester,
+            chiefComplaints: normalizeNullable(dto.chiefComplaints),
             summary: dto.summary?.trim(),
             symptomsOrConcerns: normalizeNullable(dto.symptomsOrConcerns),
+            relevantMedicalHistory: normalizeNullable(dto.relevantMedicalHistory),
+            clinicalObservations: normalizeNullable(dto.clinicalObservations),
+            examinationFindings: normalizeNullable(dto.examinationFindings),
+            assessment: normalizeNullable(dto.assessment),
             diagnosis: normalizeNullable(dto.diagnosis),
             treatmentPlan: normalizeNullable(dto.treatmentPlan),
             recommendations: normalizeNullable(dto.recommendations),
             patientInstructions: normalizeNullable(dto.patientInstructions),
+            additionalInstructions: normalizeNullable(dto.additionalInstructions),
+            followUpRecommended: dto.followUpRecommended,
+            followUpTimeframe: normalizeNullable(dto.followUpTimeframe),
+            additionalTestsRequired: dto.additionalTestsRequired,
             privateNotes: normalizeNullable(dto.privateNotes),
+            status: nextStatus,
+            finalizedAt: nextStatus === "finalized"
+                ? (existing.finalizedAt ?? new Date())
+                : existing.finalizedAt,
             visibility: nextVisibility,
             sharedAt: sharedAtUpdate,
             sharedBy: sharedByUpdate,
+            auditEntry: {
+                action: auditAction,
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: new Date(),
+                reason: dto.amendmentReason?.trim() || undefined,
+                changedFields: [...changedFields],
+                summarySnapshot: auditAction === "amended" ? existing.summary : undefined,
+            },
         });
         if (!updated) {
             throw new NotFoundError(HttpResponse.CARE_CONSULTATION_NOT_FOUND);
+        }
+        if (becameShared) {
+            await this.sendCareNotification({
+                userId: patientId,
+                type: "CONSULTATION_SHARED",
+                title: `Consultation Summary Shared by ${doctorName}`,
+                message: `${doctorName} shared your consultation notes and recommendations.`,
+                pushTitle: "Consultation Summary Available",
+                pushBody: `${doctorName} shared a consultation summary in your Care Overview.`,
+                metadata: {
+                    consultationNoteId: updated._id.toString(),
+                    patientId,
+                    doctorId,
+                },
+            });
         }
         return toConsultationNoteDTO(updated, { includePrivateNotes: true });
     }
@@ -641,14 +836,37 @@ let CareService = class CareService {
         if (extractId(existing.doctorId) !== doctorId) {
             await this.verifyDoctorPatientAccess(doctorId, patientId);
         }
+        const { doctorName } = await this.getDoctorActorInfo(doctorId);
+        const now = new Date();
         const updated = await this.careRepository.updateConsultationById(consultationId, {
+            status: "finalized",
+            finalizedAt: existing.finalizedAt ?? now,
             visibility: "shared_with_patient",
-            sharedAt: existing.sharedAt ?? new Date(),
+            sharedAt: existing.sharedAt ?? now,
             sharedBy: doctorId,
+            auditEntry: {
+                action: "shared",
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: now,
+            },
         });
         if (!updated) {
             throw new NotFoundError(HttpResponse.CARE_CONSULTATION_NOT_FOUND);
         }
+        await this.sendCareNotification({
+            userId: patientId,
+            type: "CONSULTATION_SHARED",
+            title: `Consultation Summary Shared by ${doctorName}`,
+            message: `${doctorName} shared consultation notes from ${updated.consultationDate.toISOString().slice(0, 10)}.`,
+            pushTitle: "Consultation Summary Available",
+            pushBody: `${doctorName} shared a consultation summary in your Care Overview.`,
+            metadata: {
+                consultationNoteId: updated._id.toString(),
+                patientId,
+                doctorId,
+            },
+        });
         return toConsultationNoteDTO(updated, { includePrivateNotes: true });
     }
     async deleteConsultationNote(doctorId, consultationId) {
@@ -667,7 +885,7 @@ let CareService = class CareService {
             await this.verifyDoctorPatientAccess(doctorId, filters.patientId);
         }
         const items = await this.careRepository.findPrescriptionsForDoctor(doctorId, filters);
-        return items.map(toPrescriptionDTO);
+        return items.map((rx) => toPrescriptionDTO(rx));
     }
     async createPrescription(doctorId, dto) {
         await this.ensurePatientExists(dto.patientId);
@@ -679,7 +897,20 @@ let CareService = class CareService {
         const status = dto.status ?? "draft";
         const visibility = status === "draft" ? "private" : (dto.visibility ?? "private");
         const isShared = visibility === "shared_with_patient";
-        const doctorApplicationId = await this.getDoctorApplicationId(doctorId);
+        if (dto.doctorVerified === false && (status !== "draft" || isShared)) {
+            throw new ValidationError("Please verify all medication details before publishing this prescription.");
+        }
+        const doctorVerified = dto.doctorVerified !== undefined ? dto.doctorVerified : status !== "draft";
+        const { doctorApplicationId, doctorName } = await this.getDoctorActorInfo(doctorId);
+        const now = new Date();
+        const auditHistory = [
+            {
+                action: isShared ? "shared" : doctorVerified ? "verified" : "created",
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: now,
+            },
+        ];
         const created = await this.careRepository.createPrescription({
             patientId: dto.patientId,
             doctorId,
@@ -687,19 +918,32 @@ let CareService = class CareService {
             appointmentId: dto.appointmentId,
             consultationNoteId: dto.consultationNoteId,
             prescriptionDate: parseDateOnlyUTC(dto.prescriptionDate),
-            medications: dto.medications.map((m) => ({
-                medicationName: m.medicationName.trim(),
-                dosage: m.dosage.trim(),
-                frequency: m.frequency.trim(),
-                duration: m.duration.trim(),
-                instructions: m.instructions?.trim() || undefined,
-            })),
+            medications: dto.medications.map((m) => this.mapMedicationInput(m)),
             generalInstructions: dto.generalInstructions?.trim() || undefined,
             status,
+            doctorVerified,
+            verifiedAt: doctorVerified ? now : null,
             visibility,
-            sharedAt: isShared ? new Date() : null,
+            sharedAt: isShared ? now : null,
             sharedBy: isShared ? doctorId : null,
+            auditHistory,
         });
+        if (isShared) {
+            await this.sendCareNotification({
+                userId: dto.patientId,
+                type: "PRESCRIPTION_SHARED",
+                title: `New Prescription from ${doctorName}`,
+                message: `${doctorName} published a prescription dated ${dto.prescriptionDate}. Open Care Overview to review and download your prescription PDF.`,
+                pushTitle: "New Prescription Available",
+                pushBody: `${doctorName} shared a prescription in your Care Overview.`,
+                metadata: {
+                    prescriptionId: created._id.toString(),
+                    consultationNoteId: dto.consultationNoteId,
+                    patientId: dto.patientId,
+                    doctorId,
+                },
+            });
+        }
         return toPrescriptionDTO(created);
     }
     async updatePrescription(doctorId, prescriptionId, dto) {
@@ -723,41 +967,86 @@ let CareService = class CareService {
             }
             nextVisibility = "private";
         }
+        const nextVerified = dto.doctorVerified !== undefined
+            ? dto.doctorVerified
+            : existing.doctorVerified;
+        if (dto.doctorVerified === false &&
+            (nextStatus !== "draft" || nextVisibility === "shared_with_patient")) {
+            throw new ValidationError("Please verify all medication details before publishing this prescription.");
+        }
+        const clinicalChanged = dto.medications !== undefined ||
+            dto.generalInstructions !== undefined ||
+            dto.prescriptionDate !== undefined;
+        if (existing.status !== "draft" &&
+            clinicalChanged &&
+            !dto.amendmentReason?.trim()) {
+            throw new ValidationError("Please provide an amendment reason when editing an active or published prescription.");
+        }
         let sharedAtUpdate;
         let sharedByUpdate;
-        if (nextVisibility === "shared_with_patient" && existing.visibility !== "shared_with_patient") {
+        const becameShared = nextVisibility === "shared_with_patient" &&
+            existing.visibility !== "shared_with_patient";
+        if (becameShared) {
             sharedAtUpdate = new Date();
             sharedByUpdate = doctorId;
         }
-        else if (nextVisibility === "private" && existing.visibility === "shared_with_patient") {
+        else if (nextVisibility === "private" &&
+            existing.visibility === "shared_with_patient") {
             sharedAtUpdate = null;
             sharedByUpdate = null;
         }
+        const { doctorName } = await this.getDoctorActorInfo(doctorId);
+        const changedFields = Object.keys(dto).filter((k) => k !== "amendmentReason");
         const updated = await this.careRepository.updatePrescriptionById(prescriptionId, {
             appointmentId: dto.appointmentId,
             consultationNoteId: dto.consultationNoteId,
             prescriptionDate: dto.prescriptionDate
                 ? parseDateOnlyUTC(dto.prescriptionDate)
                 : undefined,
-            medications: dto.medications?.map((m) => ({
-                medicationName: m.medicationName.trim(),
-                dosage: m.dosage.trim(),
-                frequency: m.frequency.trim(),
-                duration: m.duration.trim(),
-                instructions: m.instructions?.trim() || undefined,
-            })),
+            medications: dto.medications?.map((m) => this.mapMedicationInput(m)),
             generalInstructions: dto.generalInstructions === null
                 ? null
                 : dto.generalInstructions !== undefined
                     ? dto.generalInstructions.trim() || null
                     : undefined,
             status: nextStatus,
+            doctorVerified: nextVerified,
+            verifiedAt: nextVerified
+                ? (existing.verifiedAt ?? new Date())
+                : existing.verifiedAt,
             visibility: nextVisibility,
             sharedAt: sharedAtUpdate,
             sharedBy: sharedByUpdate,
+            auditEntry: {
+                action: existing.status !== "draft" && clinicalChanged
+                    ? "amended"
+                    : becameShared
+                        ? "shared"
+                        : "updated",
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: new Date(),
+                reason: dto.amendmentReason?.trim() || undefined,
+                changedFields,
+            },
         });
         if (!updated) {
             throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_NOT_FOUND);
+        }
+        if (becameShared) {
+            await this.sendCareNotification({
+                userId: patientId,
+                type: "PRESCRIPTION_SHARED",
+                title: `Prescription Shared by ${doctorName}`,
+                message: `${doctorName} shared your prescription in Care Overview.`,
+                pushTitle: "Prescription Available",
+                pushBody: `${doctorName} shared a prescription in your Care Overview.`,
+                metadata: {
+                    prescriptionId: updated._id.toString(),
+                    patientId,
+                    doctorId,
+                },
+            });
         }
         return toPrescriptionDTO(updated);
     }
@@ -770,12 +1059,113 @@ let CareService = class CareService {
         if (extractId(existing.doctorId) !== doctorId) {
             await this.verifyDoctorPatientAccess(doctorId, patientId);
         }
+        const { doctorName } = await this.getDoctorActorInfo(doctorId);
+        const now = new Date();
         const nextStatus = existing.status === "draft" ? "active" : existing.status;
         const updated = await this.careRepository.updatePrescriptionById(prescriptionId, {
             status: nextStatus,
+            doctorVerified: true,
+            verifiedAt: existing.verifiedAt ?? now,
             visibility: "shared_with_patient",
-            sharedAt: existing.sharedAt ?? new Date(),
+            sharedAt: existing.sharedAt ?? now,
             sharedBy: doctorId,
+            auditEntry: {
+                action: "shared",
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: now,
+            },
+        });
+        if (!updated) {
+            throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_NOT_FOUND);
+        }
+        await this.sendCareNotification({
+            userId: patientId,
+            type: "PRESCRIPTION_SHARED",
+            title: `Prescription Published by ${doctorName}`,
+            message: `${doctorName} published your prescription dated ${updated.prescriptionDate.toISOString().slice(0, 10)}.`,
+            pushTitle: "New Prescription Available",
+            pushBody: `${doctorName} shared a prescription in your Care Overview.`,
+            metadata: {
+                prescriptionId: updated._id.toString(),
+                patientId,
+                doctorId,
+            },
+        });
+        return toPrescriptionDTO(updated);
+    }
+    async discontinuePrescription(doctorId, prescriptionId, dto) {
+        const existing = await this.careRepository.findPrescriptionById(prescriptionId);
+        if (!existing) {
+            throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_NOT_FOUND);
+        }
+        const patientId = extractId(existing.patientId);
+        if (extractId(existing.doctorId) !== doctorId) {
+            await this.verifyDoctorPatientAccess(doctorId, patientId);
+        }
+        const { doctorName } = await this.getDoctorActorInfo(doctorId);
+        const now = new Date();
+        const cleanReason = dto.reason.trim();
+        if (dto.medicationIndex !== undefined) {
+            const meds = existing.medications.map((m) => ({ ...m }));
+            const targetMed = meds[dto.medicationIndex];
+            if (!targetMed) {
+                throw new ValidationError("Selected medication entry was not found.");
+            }
+            if (targetMed.status === "discontinued") {
+                throw new ValidationError(`${targetMed.medicationName} is already discontinued.`);
+            }
+            meds[dto.medicationIndex] = {
+                ...targetMed,
+                status: "discontinued",
+                discontinuedAt: now,
+                discontinuedBy: new Types.ObjectId(doctorId),
+                discontinueReason: cleanReason,
+            };
+            const allDiscontinued = meds.every((m) => m.status === "discontinued");
+            const updated = await this.careRepository.updatePrescriptionById(prescriptionId, {
+                medications: meds,
+                status: allDiscontinued ? "cancelled" : existing.status,
+                discontinuedAt: allDiscontinued ? now : existing.discontinuedAt,
+                discontinueReason: allDiscontinued
+                    ? cleanReason
+                    : existing.discontinueReason,
+                auditEntry: {
+                    action: "medication_discontinued",
+                    actorId: new Types.ObjectId(doctorId),
+                    actorName: doctorName,
+                    timestamp: now,
+                    reason: `${targetMed.medicationName}: ${cleanReason}`,
+                    changedFields: [`medications[${dto.medicationIndex}]`],
+                },
+            });
+            if (!updated) {
+                throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_NOT_FOUND);
+            }
+            return toPrescriptionDTO(updated);
+        }
+        const updatedMeds = existing.medications.map((m) => m.status === "discontinued"
+            ? m
+            : {
+                ...m,
+                status: "discontinued",
+                discontinuedAt: now,
+                discontinuedBy: new Types.ObjectId(doctorId),
+                discontinueReason: cleanReason,
+            });
+        const updated = await this.careRepository.updatePrescriptionById(prescriptionId, {
+            medications: updatedMeds,
+            status: "cancelled",
+            discontinuedAt: now,
+            discontinueReason: cleanReason,
+            auditEntry: {
+                action: "discontinued",
+                actorId: new Types.ObjectId(doctorId),
+                actorName: doctorName,
+                timestamp: now,
+                reason: cleanReason,
+                changedFields: ["status"],
+            },
         });
         if (!updated) {
             throw new NotFoundError(HttpResponse.CARE_PRESCRIPTION_NOT_FOUND);
@@ -872,7 +1262,7 @@ let CareService = class CareService {
                     ? dto.reminder.reminderTime || "09:00"
                     : undefined,
             };
-        const doctorApplicationId = await this.getDoctorApplicationId(doctorId);
+        const { doctorApplicationId } = await this.getDoctorActorInfo(doctorId);
         const scheduleItemId = await this.syncFollowUpScheduleItem(null, dto.patientId, {
             title: dto.title,
             description: dto.description,
@@ -1041,6 +1431,123 @@ let CareService = class CareService {
         }
         await this.careRepository.softDeleteFollowUpById(followUpId);
     }
+    // ── Unified Pregnancy Care Timeline (Patient & Doctor Views) ──
+    async getPatientPregnancyCareTimeline(patientId, query) {
+        const [patientUser, relationships, appointments, consultations, testRequestsResult, testRecordsResult, medicalRecordsResult, prescriptions, followUps,] = await Promise.all([
+            this.userRepository.findById(patientId),
+            this.primaryDoctorRepository.findPatientRelationshipHistory
+                ? this.primaryDoctorRepository.findPatientRelationshipHistory(patientId)
+                : this.primaryDoctorRepository
+                    .findActiveRelationship(patientId)
+                    .then((rel) => (rel ? [rel] : [])),
+            this.appointmentRepository.findPatientAppointments(patientId),
+            this.careRepository.findConsultationsForPatientShared(patientId),
+            this.testRequestRepository
+                ? this.testRequestRepository.findPaginated({
+                    page: 1,
+                    limit: 200,
+                    patientId,
+                    sort: "newest",
+                })
+                : Promise.resolve({ items: [] }),
+            this.testRecordRepository.findPaginated({
+                page: 1,
+                limit: 200,
+                patientId,
+                bucket: "all",
+                sort: "newest",
+            }),
+            this.medicalRecordRepository
+                ? this.medicalRecordRepository.findPaginatedByPatient(patientId, {
+                    page: 1,
+                    limit: 200,
+                    sort: "newest",
+                })
+                : Promise.resolve({ items: [] }),
+            this.careRepository.findPrescriptionsForPatientShared(patientId),
+            this.careRepository.findFollowUpsForPatientShared(patientId),
+        ]);
+        return buildUnifiedCareTimeline({
+            viewer: "patient",
+            patientId,
+            lmpDate: patientUser?.lmpDate ?? null,
+            sharePregnancyDetails: true,
+            shareMedicalRecordsConsent: true,
+            relationships,
+            appointments,
+            consultations,
+            testRequests: testRequestsResult.items,
+            testRecords: testRecordsResult.items,
+            medicalRecords: medicalRecordsResult.items,
+            prescriptions,
+            followUps,
+        }, query);
+    }
+    async getDoctorPatientCareTimeline(doctorId, patientId, query) {
+        const activeRel = this.primaryDoctorRepository
+            .findActiveRelationshipForDoctorAndPatient
+            ? await this.primaryDoctorRepository.findActiveRelationshipForDoctorAndPatient(doctorId, patientId)
+            : await this.primaryDoctorRepository.findActiveRelationship(patientId);
+        if (!activeRel || extractId(activeRel.doctorId) !== doctorId) {
+            throw new ForbiddenError(HttpResponse.CARE_ACCESS_DENIED);
+        }
+        const sharePregnancyDetails = activeRel.sharePregnancyDetails !== false;
+        const shareMedicalRecordsConsent = activeRel.shareMedicalRecordsConsent === true;
+        const relPatientObj = typeof activeRel.patientId === "object" &&
+            activeRel.patientId !== null &&
+            "lmpDate" in activeRel.patientId
+            ? activeRel.patientId
+            : null;
+        const [patientUser, allDoctorAppointments, consultations, testRequestsResult, testRecordsResult, medicalRecordsResult, prescriptions, followUps,] = await Promise.all([
+            relPatientObj?.lmpDate
+                ? Promise.resolve(null)
+                : this.userRepository.findById(patientId),
+            this.appointmentRepository.findDoctorAppointments(doctorId),
+            this.careRepository.findConsultationsForDoctor(doctorId, { patientId }),
+            this.testRequestRepository
+                ? this.testRequestRepository.findPaginated({
+                    page: 1,
+                    limit: 200,
+                    patientId,
+                    doctorId,
+                    sort: "newest",
+                })
+                : Promise.resolve({ items: [] }),
+            this.testRecordRepository.findPaginated({
+                page: 1,
+                limit: 200,
+                patientId,
+                doctorId,
+                bucket: "all",
+                sort: "newest",
+            }),
+            shareMedicalRecordsConsent && this.medicalRecordRepository
+                ? this.medicalRecordRepository.findPaginatedByPatient(patientId, {
+                    page: 1,
+                    limit: 200,
+                    sort: "newest",
+                })
+                : Promise.resolve({ items: [] }),
+            this.careRepository.findPrescriptionsForDoctor(doctorId, { patientId }),
+            this.careRepository.findFollowUpsForDoctor(doctorId, { patientId }),
+        ]);
+        const patientAppointments = allDoctorAppointments.filter((apt) => extractId(apt.patientId) === patientId);
+        return buildUnifiedCareTimeline({
+            viewer: "doctor",
+            patientId,
+            lmpDate: relPatientObj?.lmpDate ?? patientUser?.lmpDate ?? null,
+            sharePregnancyDetails,
+            shareMedicalRecordsConsent,
+            relationships: [activeRel],
+            appointments: patientAppointments,
+            consultations,
+            testRequests: testRequestsResult.items,
+            testRecords: testRecordsResult.items,
+            medicalRecords: medicalRecordsResult.items,
+            prescriptions,
+            followUps,
+        }, query);
+    }
 };
 CareService = __decorate([
     injectable(),
@@ -1052,7 +1559,13 @@ CareService = __decorate([
     __param(5, inject(TYPES.ScheduleRepository)),
     __param(6, inject(TYPES.UserRepository)),
     __param(7, inject(TYPES.StorageService)),
-    __metadata("design:paramtypes", [Object, Object, Object, Object, Object, Object, Object, Object])
+    __param(8, inject(TYPES.NotificationService)),
+    __param(8, optional()),
+    __param(9, inject(TYPES.TestRequestRepository)),
+    __param(9, optional()),
+    __param(10, inject(TYPES.MedicalRecordRepository)),
+    __param(10, optional()),
+    __metadata("design:paramtypes", [Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object])
 ], CareService);
 export { CareService };
 //# sourceMappingURL=care.service.js.map

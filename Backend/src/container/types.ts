@@ -31,7 +31,9 @@ export const TYPES = {
   SymptomRepository: Symbol.for("SymptomRepository"),
   MedicalRecordRepository: Symbol.for("MedicalRecordRepository"),
   TestRecordRepository: Symbol.for("TestRecordRepository"),
+  TestRequestRepository: Symbol.for("TestRequestRepository"),
   CareRepository: Symbol.for("CareRepository"),
+  NotificationRepository: Symbol.for("NotificationRepository"),
 
 
   // Services
@@ -49,8 +51,10 @@ export const TYPES = {
   SymptomService: Symbol.for("SymptomService"),
   MedicalRecordService: Symbol.for("MedicalRecordService"),
   TestRecordService: Symbol.for("TestRecordService"),
+  TestRequestService: Symbol.for("TestRequestService"),
   CareService: Symbol.for("CareService"),
   StorageService: Symbol.for("StorageService"),
+  NotificationService: Symbol.for("NotificationService"),
   
 
   // Controllers
@@ -64,5 +68,7 @@ export const TYPES = {
   SymptomController: Symbol.for("SymptomController"),
   MedicalRecordController: Symbol.for("MedicalRecordController"),
   TestRecordController: Symbol.for("TestRecordController"),
-  CareController: Symbol.for("CareController")
+  TestRequestController: Symbol.for("TestRequestController"),
+  CareController: Symbol.for("CareController"),
+  NotificationController: Symbol.for("NotificationController"),
 };

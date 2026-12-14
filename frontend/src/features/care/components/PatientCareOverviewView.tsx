@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { Appointment, VerifiedDoctor } from '@/features/doctor/types/doctor.types';
 import { useCare } from '../hooks/useCare';
 import { careApi } from '../api/care.api';
@@ -130,6 +131,7 @@ export const PatientCareOverviewView: React.FC<
   onViewDoctorProfile,
   onBookAppointment,
 }) => {
+  const navigate = useNavigate();
   const {
     overview,
     loading,
@@ -256,6 +258,13 @@ export const PatientCareOverviewView: React.FC<
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard/care-journey')}
+            className="px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-bold text-emerald-700 dark:text-emerald-300 transition cursor-pointer"
+          >
+            Full Care Journey →
+          </button>
           <button
             type="button"
             onClick={() => void loadCareOverview()}
@@ -850,47 +859,68 @@ export const PatientCareOverviewView: React.FC<
                           >
                             View Details
                           </button>
-                          {rx.document && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => setPreviewDocRx(rx)}
-                                className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                              >
-                                View File
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleDownloadRxDocument(rx)
-                                }
-                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                              >
-                                Download
-                              </button>
-                            </>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDocRx(rx)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                          >
+                            {rx.document ? 'View File' : 'View Rx Sheet'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadRxDocument(rx)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                          >
+                            Download PDF
+                          </button>
                         </div>
                       </div>
+
+                      {rx.status === 'cancelled' && rx.discontinueReason && (
+                        <p className="text-xs text-rose-600 dark:text-rose-400">
+                          Discontinued: {rx.discontinueReason}
+                        </p>
+                      )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         {rx.medications.map((med, idx) => (
                           <div
                             key={`${rx.id}-med-${idx}`}
-                            className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs space-y-1"
+                            className={`p-3 rounded-xl border text-xs space-y-1 ${
+                              med.status === 'discontinued'
+                                ? 'border-rose-300 bg-rose-50/40 dark:border-rose-900 dark:bg-rose-950/20'
+                                : 'bg-[var(--bg-card)] border-[var(--border-primary)]'
+                            }`}
                           >
-                            <p className="font-black text-[var(--text-primary)]">
-                              {med.medicationName} — {med.dosage}
-                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-black text-[var(--text-primary)]">
+                                {med.medicationName} — {med.dosage}
+                              </p>
+                              {med.status === 'discontinued' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                                  Discontinued
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[11px] text-[var(--text-secondary)]">
-                              Frequency: {med.frequency} • Duration:{' '}
+                              Frequency: {med.frequency} • Route:{' '}
+                              {(med.route || 'oral').replace(/_/g, ' ')} • Duration:{' '}
                               {med.duration}
+                              {med.mealTiming
+                                ? ` • ${med.mealTiming.replace(/_/g, ' ')}`
+                                : ''}
                             </p>
                             {med.instructions && (
                               <p className="text-[11px] text-[var(--text-muted)]">
                                 {med.instructions}
                               </p>
                             )}
+                            {med.status === 'discontinued' &&
+                              med.discontinueReason && (
+                                <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                                  Discontinued reason: {med.discontinueReason}
+                                </p>
+                              )}
                           </div>
                         ))}
                       </div>
@@ -1196,6 +1226,16 @@ export const PatientCareOverviewView: React.FC<
                   {selectedConsultation.summary}
                 </p>
               </div>
+              {selectedConsultation.chiefComplaints && (
+                <div>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    Chief Complaints
+                  </p>
+                  <p className="text-[var(--text-secondary)] whitespace-pre-wrap">
+                    {selectedConsultation.chiefComplaints}
+                  </p>
+                </div>
+              )}
               {selectedConsultation.symptomsOrConcerns && (
                 <div>
                   <p className="font-bold text-[var(--text-primary)]">
@@ -1203,6 +1243,36 @@ export const PatientCareOverviewView: React.FC<
                   </p>
                   <p className="text-[var(--text-secondary)] whitespace-pre-wrap">
                     {selectedConsultation.symptomsOrConcerns}
+                  </p>
+                </div>
+              )}
+              {selectedConsultation.clinicalObservations && (
+                <div>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    Doctor Observations
+                  </p>
+                  <p className="text-[var(--text-secondary)] whitespace-pre-wrap">
+                    {selectedConsultation.clinicalObservations}
+                  </p>
+                </div>
+              )}
+              {selectedConsultation.examinationFindings && (
+                <div>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    Examination Findings
+                  </p>
+                  <p className="text-[var(--text-secondary)] whitespace-pre-wrap">
+                    {selectedConsultation.examinationFindings}
+                  </p>
+                </div>
+              )}
+              {selectedConsultation.assessment && (
+                <div>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    Clinical Assessment
+                  </p>
+                  <p className="text-[var(--text-secondary)] whitespace-pre-wrap">
+                    {selectedConsultation.assessment}
                   </p>
                 </div>
               )}
@@ -1244,6 +1314,34 @@ export const PatientCareOverviewView: React.FC<
                   <p className="text-[var(--text-primary)] whitespace-pre-wrap">
                     {selectedConsultation.patientInstructions}
                   </p>
+                </div>
+              )}
+              {selectedConsultation.additionalInstructions && (
+                <div>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    Additional Instructions
+                  </p>
+                  <p className="text-[var(--text-secondary)] whitespace-pre-wrap">
+                    {selectedConsultation.additionalInstructions}
+                  </p>
+                </div>
+              )}
+              {(selectedConsultation.followUpRecommended ||
+                selectedConsultation.additionalTestsRequired) && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {selectedConsultation.followUpRecommended && (
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
+                      Follow-up Recommended
+                      {selectedConsultation.followUpTimeframe
+                        ? `: ${selectedConsultation.followUpTimeframe}`
+                        : ''}
+                    </span>
+                  )}
+                  {selectedConsultation.additionalTestsRequired && (
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                      Additional Tests Recommended
+                    </span>
+                  )}
                 </div>
               )}
               {selectedConsultation.sharedAt && (
@@ -1306,30 +1404,30 @@ export const PatientCareOverviewView: React.FC<
               )}
             </div>
 
-            {selectedPrescription.document && (
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = selectedPrescription;
-                    setSelectedPrescription(null);
-                    setPreviewDocRx(target);
-                  }}
-                  className="flex-1 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                >
-                  View Attached Document
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleDownloadRxDocument(selectedPrescription)
-                  }
-                  className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  Download Document
-                </button>
-              </div>
-            )}
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedPrescription;
+                  setSelectedPrescription(null);
+                  setPreviewDocRx(target);
+                }}
+                className="flex-1 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+              >
+                {selectedPrescription.document
+                  ? 'View Attached Document'
+                  : 'View Prescription Sheet'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleDownloadRxDocument(selectedPrescription)
+                }
+                className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+              >
+                Download PDF
+              </button>
+            </div>
           </div>
         </div>
       )}

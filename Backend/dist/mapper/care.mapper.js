@@ -23,7 +23,10 @@ const resolveNames = (doc) => {
         doctorId: extractObjectId(doc.doctorId) ?? "",
         doctorName: doctorAppRef?.fullName || doctorRef?.name,
         doctorSpecialization: doctorAppRef?.specialization,
+        doctorQualification: doctorAppRef?.qualification,
+        doctorRegistrationNumber: doctorAppRef?.registrationNumber,
         doctorClinicName: doctorAppRef?.clinicName,
+        doctorClinicAddress: doctorAppRef?.clinicAddress,
     };
 };
 export const toConsultationNoteDTO = (doc, options) => {
@@ -33,12 +36,26 @@ export const toConsultationNoteDTO = (doc, options) => {
         ...names,
         appointmentId: extractObjectId(doc.appointmentId),
         consultationDate: doc.consultationDate.toISOString(),
+        consultationType: doc.consultationType ?? "routine_antenatal",
+        pregnancyWeek: doc.pregnancyWeek,
+        trimester: doc.trimester,
+        chiefComplaints: doc.chiefComplaints,
         summary: doc.summary,
         symptomsOrConcerns: doc.symptomsOrConcerns,
+        relevantMedicalHistory: doc.relevantMedicalHistory,
+        clinicalObservations: doc.clinicalObservations,
+        examinationFindings: doc.examinationFindings,
+        assessment: doc.assessment,
         diagnosis: doc.diagnosis,
         treatmentPlan: doc.treatmentPlan,
         recommendations: doc.recommendations,
         patientInstructions: doc.patientInstructions,
+        additionalInstructions: doc.additionalInstructions,
+        followUpRecommended: Boolean(doc.followUpRecommended),
+        followUpTimeframe: doc.followUpTimeframe,
+        additionalTestsRequired: Boolean(doc.additionalTestsRequired),
+        status: doc.status ?? "draft",
+        finalizedAt: doc.finalizedAt ? doc.finalizedAt.toISOString() : undefined,
         visibility: doc.visibility,
         sharedAt: doc.sharedAt ? doc.sharedAt.toISOString() : undefined,
         sharedBy: extractObjectId(doc.sharedBy),
@@ -48,11 +65,24 @@ export const toConsultationNoteDTO = (doc, options) => {
     if (options?.includePrivateNotes) {
         dto.privateNotes = doc.privateNotes;
     }
+    if (options?.includeAuditHistory !== false) {
+        dto.auditHistory = (doc.auditHistory ?? []).map((entry) => ({
+            action: entry.action,
+            actorId: extractObjectId(entry.actorId) ?? "",
+            actorName: entry.actorName,
+            timestamp: entry.timestamp
+                ? new Date(entry.timestamp).toISOString()
+                : doc.updatedAt.toISOString(),
+            reason: entry.reason,
+            changedFields: entry.changedFields,
+            summarySnapshot: entry.summarySnapshot,
+        }));
+    }
     return dto;
 };
-export const toPrescriptionDTO = (doc) => {
+export const toPrescriptionDTO = (doc, options) => {
     const names = resolveNames(doc);
-    return {
+    const dto = {
         id: doc._id.toString(),
         ...names,
         appointmentId: extractObjectId(doc.appointmentId),
@@ -62,11 +92,27 @@ export const toPrescriptionDTO = (doc) => {
             medicationName: item.medicationName,
             dosage: item.dosage,
             frequency: item.frequency,
+            route: item.route ?? "oral",
             duration: item.duration,
+            startDate: item.startDate ? item.startDate.toISOString() : undefined,
+            endDate: item.endDate ? item.endDate.toISOString() : undefined,
+            mealTiming: item.mealTiming ?? "anytime",
             instructions: item.instructions,
+            status: item.status ?? "active",
+            discontinuedAt: item.discontinuedAt
+                ? item.discontinuedAt.toISOString()
+                : undefined,
+            discontinuedBy: extractObjectId(item.discontinuedBy),
+            discontinueReason: item.discontinueReason,
         })),
         generalInstructions: doc.generalInstructions,
         status: doc.status,
+        doctorVerified: Boolean(doc.doctorVerified),
+        verifiedAt: doc.verifiedAt ? doc.verifiedAt.toISOString() : undefined,
+        discontinueReason: doc.discontinueReason,
+        discontinuedAt: doc.discontinuedAt
+            ? doc.discontinuedAt.toISOString()
+            : undefined,
         visibility: doc.visibility,
         sharedAt: doc.sharedAt ? doc.sharedAt.toISOString() : undefined,
         sharedBy: extractObjectId(doc.sharedBy),
@@ -78,9 +124,23 @@ export const toPrescriptionDTO = (doc) => {
                 uploadedAt: doc.document.uploadedAt.toISOString(),
             }
             : null,
+        hasGeneratedPdf: true,
         createdAt: doc.createdAt.toISOString(),
         updatedAt: doc.updatedAt.toISOString(),
     };
+    if (options?.includeAuditHistory !== false) {
+        dto.auditHistory = (doc.auditHistory ?? []).map((entry) => ({
+            action: entry.action,
+            actorId: extractObjectId(entry.actorId) ?? "",
+            actorName: entry.actorName,
+            timestamp: entry.timestamp
+                ? new Date(entry.timestamp).toISOString()
+                : doc.updatedAt.toISOString(),
+            reason: entry.reason,
+            changedFields: entry.changedFields,
+        }));
+    }
+    return dto;
 };
 export const toFollowUpRecommendationDTO = (doc) => {
     const names = resolveNames(doc);

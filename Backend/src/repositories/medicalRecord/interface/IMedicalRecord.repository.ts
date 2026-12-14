@@ -2,6 +2,7 @@ import {
   IMedicalRecordDocument,
   MedicalRecordCategory,
   MedicalRecordMimeType,
+  MedicalRecordReviewStatus,
   MedicalRecordStorageProvider,
 } from "../../../models/medicalRecord.model.js";
 import {
@@ -11,6 +12,9 @@ import {
 
 export interface CreateMedicalRecordRepoData {
   patientId: string;
+  doctorId?: string | null;
+  testRequestId?: string | null;
+  reviewStatus?: MedicalRecordReviewStatus | null;
   title: string;
   category: MedicalRecordCategory;
   description?: string;
@@ -58,4 +62,9 @@ export interface IMedicalRecordRepository {
     recordId: string,
     patientId: string
   ): Promise<IMedicalRecordDocument | null>;
+
+  updateReviewStatusByTestRequest?(
+    testRequestId: string,
+    reviewStatus: MedicalRecordReviewStatus
+  ): Promise<void>;
 }

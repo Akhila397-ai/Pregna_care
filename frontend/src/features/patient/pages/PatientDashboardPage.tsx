@@ -10,6 +10,7 @@ import {
   CycleDetailsResponse,
 } from '@/features/auth/types/auth.types';
 import {
+  Appointment,
   PatientPrimaryDoctorStatus,
   VerifiedDoctor,
 } from '@/features/doctor/types/doctor.types';
@@ -22,6 +23,8 @@ import { ExploreArticlesHub } from '../components/ExploreArticlesHub';
 import { DoctorDiscoveryCard } from '../components/DoctorDiscoveryCard';
 import { PatientProfileView } from '../components/PatientProfileView';
 import { PrimaryDoctorCareCard } from '../components/PrimaryDoctorCareCard';
+import { NextDoctorVisitCard } from '../components/NextDoctorVisitCard';
+import { PatientNotificationsView } from '../components/PatientNotificationsView';
 import { PatientAppointmentsView } from '../components/PatientAppointmentsView';
 import { BookAppointmentModal } from '../components/BookAppointmentModal';
 import { DoctorProfileModal } from '../components/DoctorProfileModal';
@@ -36,6 +39,7 @@ import { SymptomsTrackerView } from '@/features/symptoms/components/SymptomsTrac
 import { MedicalRecordsView } from '@/features/medicalRecords/components/MedicalRecordsView';
 import { PatientTestsScansView } from '@/features/tests/components/PatientTestsScansView';
 import { PatientCareOverviewView } from '@/features/care/components/PatientCareOverviewView';
+import { CareTimelinePanel } from '@/features/care/components/CareTimelinePanel';
 import { AiAssistantView } from '@/features/ai/components/AiAssistantView';
 
 
@@ -51,6 +55,7 @@ type ViewMode =
   | 'records'
   | 'tests'
   | 'care'
+  | 'care-journey'
   | 'ai'
   | 'schedule'
   | 'notifications'
@@ -67,6 +72,8 @@ const PatientDashboardPage: React.FC = () => {
   const [cycleData, setCycleData] = useState<CycleDetailsResponse | null>(null);
   const [primaryDoctorStatus, setPrimaryDoctorStatus] = useState<PatientPrimaryDoctorStatus | null>(null);
   const [loadingPrimaryDoc, setLoadingPrimaryDoc] = useState<boolean>(false);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loadingAppointments, setLoadingAppointments] = useState<boolean>(false);
 
   // Modals & Navigation state
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
@@ -112,10 +119,25 @@ const PatientDashboardPage: React.FC = () => {
     }
   }, []);
 
+  const loadAppointments = useCallback(async () => {
+    setLoadingAppointments(true);
+    try {
+      const res = await doctorApi.getPatientAppointments();
+      if (res.success && Array.isArray(res.data)) {
+        setAppointments(res.data);
+      }
+    } catch {
+      /* non-blocking overview */
+    } finally {
+      setLoadingAppointments(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadPatientData();
     loadPrimaryDoctorStatus();
-  }, [loadPatientData, loadPrimaryDoctorStatus]);
+    void loadAppointments();
+  }, [loadPatientData, loadPrimaryDoctorStatus, loadAppointments]);
 
   // Sync route with view mode
   useEffect(() => {
@@ -138,6 +160,8 @@ const PatientDashboardPage: React.FC = () => {
       setViewMode('records');
     } else if (path.includes('/dashboard/tests-scans')) {
       setViewMode('tests');
+    } else if (path.includes('/dashboard/care-journey')) {
+      setViewMode('care-journey');
     } else if (path.includes('/dashboard/care')) {
       setViewMode('care');
     } else if (path.includes('/dashboard/ai-assistant')) {
@@ -250,6 +274,23 @@ const PatientDashboardPage: React.FC = () => {
                 onFindDoctor={() => navigate('/dashboard/doctors')}
                 onBookAppointment={(doc) => setActiveBookingDoctor(doc)}
                 onViewDoctorProfile={(doc) => setActiveProfileDoctor(doc)}
+              />
+
+              {/* Next Doctor Visit Summary (Free for all patients) */}
+              <NextDoctorVisitCard
+                appointments={appointments}
+                loading={loadingAppointments}
+                onViewAppointments={() => navigate('/dashboard/appointments')}
+                onRequestAppointment={() => {
+                  if (
+                    primaryDoctorStatus?.hasPrimaryDoctor &&
+                    primaryDoctorStatus.primaryDoctor
+                  ) {
+                    setActiveBookingDoctor(primaryDoctorStatus.primaryDoctor);
+                  } else {
+                    navigate('/dashboard/doctors');
+                  }
+                }}
               />
 
               {/* Quick Active Journey Resume Card (if user has active data) */}
@@ -586,6 +627,38 @@ const PatientDashboardPage: React.FC = () => {
               onBookAppointment={(doc) => setActiveBookingDoctor(doc)}
             />
           )}
+          {viewMode === 'care-journey' && (
+            <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">
+                    My Pregnancy Care Journey
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
+                    Chronological history of your primary doctor connections, appointments, consultations, tests, reports, prescriptions, and pregnancy milestones.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard/care')}
+                  className="px-4 py-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] hover:border-emerald-400 text-xs font-bold text-[var(--text-primary)] cursor-pointer shrink-0"
+                >
+                  Open Care Overview →
+                </button>
+              </div>
+              <CareTimelinePanel
+                mode="patient"
+                onNavigateTarget={(target) => {
+                  if (target === 'appointments') navigate('/dashboard/appointments');
+                  else if (target === 'tests') navigate('/dashboard/tests-scans');
+                  else if (target === 'records') navigate('/dashboard/records');
+                  else if (target === 'doctors') navigate('/dashboard/doctors');
+                  else if (target === 'pregnancy') navigate('/dashboard/pregnancy');
+                  else navigate('/dashboard/care');
+                }}
+              />
+            </div>
+          )}
                    {viewMode === 'subscription' && <SubscriptionView />}
          {viewMode === 'ai' && (
             <PremiumGate feature="AI Assistant" description="Ask pregnancy and health questions any time with Premium.">
@@ -598,7 +671,9 @@ const PatientDashboardPage: React.FC = () => {
             </PremiumGate>
           )}
           {viewMode === 'notifications' && (
-            <PatientPlaceholderView title="Notifications" description="Appointment reminders and account alerts." />
+            <PatientNotificationsView
+              onViewAppointments={() => navigate('/dashboard/appointments')}
+            />
           )}
           {viewMode === 'settings' && (
             <PatientPlaceholderView title="Settings" description="Account, password and notification preferences." />
@@ -649,6 +724,7 @@ const PatientDashboardPage: React.FC = () => {
             onClose={() => setActiveBookingDoctor(null)}
             onSuccess={() => {
               setActiveBookingDoctor(null);
+              void loadAppointments();
               navigate('/dashboard/appointments');
             }}
           />
@@ -661,6 +737,28 @@ const PatientDashboardPage: React.FC = () => {
             isCurrentPrimary={
               primaryDoctorStatus?.primaryDoctor?.userId === activeProfileDoctor.userId ||
               primaryDoctorStatus?.primaryDoctor?.id === activeProfileDoctor.id
+            }
+            isPendingPrimary={
+              primaryDoctorStatus?.pendingDoctor?.userId === activeProfileDoctor.userId ||
+              primaryDoctorStatus?.pendingDoctor?.id === activeProfileDoctor.id
+            }
+            hasOtherActivePrimary={Boolean(
+              primaryDoctorStatus?.hasPrimaryDoctor &&
+                primaryDoctorStatus.primaryDoctor?.userId !== activeProfileDoctor.userId &&
+                primaryDoctorStatus.primaryDoctor?.id !== activeProfileDoctor.id
+            )}
+            otherActiveDoctorName={
+              primaryDoctorStatus?.primaryDoctor?.fullName ||
+              primaryDoctorStatus?.primaryDoctor?.name
+            }
+            hasOtherPendingPrimary={Boolean(
+              primaryDoctorStatus?.hasPendingRequest &&
+                primaryDoctorStatus.pendingDoctor?.userId !== activeProfileDoctor.userId &&
+                primaryDoctorStatus.pendingDoctor?.id !== activeProfileDoctor.id
+            )}
+            otherPendingDoctorName={
+              primaryDoctorStatus?.pendingDoctor?.fullName ||
+              primaryDoctorStatus?.pendingDoctor?.name
             }
             onClose={() => setActiveProfileDoctor(null)}
             onBookAppointment={(doc) => {

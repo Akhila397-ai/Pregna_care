@@ -5,6 +5,7 @@ export declare const PDF_ONLY: AllowedMimeType[];
 export declare const IMAGE_ONLY: AllowedMimeType[];
 export declare const MAX_FILE_SIZE: number;
 export declare const MEDICAL_RECORD_MAX_FILE_SIZE: number;
+export declare const MAX_REPORT_FILES: number;
 export type StorageProvider = "b2" | "s3" | "local";
 export declare const getActiveStorageProvider: () => StorageProvider;
 export declare const sanitizeFileName: (originalName: string) => string;

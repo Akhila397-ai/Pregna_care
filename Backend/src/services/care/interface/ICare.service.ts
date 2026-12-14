@@ -4,10 +4,13 @@ import { MedicalRecordMimeType } from "../../../models/medicalRecord.model.js";
 import { PrescriptionStatus } from "../../../models/prescription.model.js";
 import type { UploadedMedicalFile } from "../../medicalRecord/interface/IMedicalRecord.service.js";
 import {
+  CareTimelineQueryDTO,
+  CareTimelineResponseDTO,
   ConsultationNoteDTO,
   CreateConsultationNoteDTO,
   CreateFollowUpDTO,
   CreatePrescriptionDTO,
+  DiscontinuePrescriptionDTO,
   FollowUpRecommendationDTO,
   PatientCareOverviewDTO,
   PrescriptionDTO,
@@ -30,8 +33,17 @@ export interface PrescriptionDocumentStreamDTO {
 }
 
 export interface ICareService {
-  // Patient Care Overview
+  // Patient Care Overview & Unified Pregnancy Timeline
   getPatientCareOverview(patientId: string): Promise<PatientCareOverviewDTO>;
+  getPatientPregnancyCareTimeline(
+    patientId: string,
+    query: CareTimelineQueryDTO
+  ): Promise<CareTimelineResponseDTO>;
+  getDoctorPatientCareTimeline(
+    doctorId: string,
+    patientId: string,
+    query: CareTimelineQueryDTO
+  ): Promise<CareTimelineResponseDTO>;
   getSharedConsultationForPatient(
     patientId: string,
     consultationId: string
@@ -104,6 +116,11 @@ export interface ICareService {
   sharePrescription(
     doctorId: string,
     prescriptionId: string
+  ): Promise<PrescriptionDTO>;
+  discontinuePrescription(
+    doctorId: string,
+    prescriptionId: string,
+    dto: DiscontinuePrescriptionDTO
   ): Promise<PrescriptionDTO>;
   uploadPrescriptionDocument(
     doctorId: string,

@@ -1,10 +1,15 @@
 import { injectable } from "inversify";
 import { Types } from "mongoose";
 import AppointmentModel, {
+  ACTIVE_BOOKED_APPOINTMENT_STATUSES,
   IAppointmentDocument,
   RecordVisibility,
 } from "../../../models/appointment.model.js";
-import { CreateAppointmentData, IAppointmentRepository } from "../interface/IAppointment.repository.js";
+import {
+  CreateAppointmentData,
+  IAppointmentRepository,
+  RescheduleAppointmentRepoData,
+} from "../interface/IAppointment.repository.js";
 
 @injectable()
 export class AppointmentRepository implements IAppointmentRepository {
@@ -13,12 +18,21 @@ export class AppointmentRepository implements IAppointmentRepository {
       patientId: new Types.ObjectId(data.patientId),
       doctorId: new Types.ObjectId(data.doctorId),
       doctorApplicationId: new Types.ObjectId(data.doctorApplicationId),
+      primaryDoctorRelationshipId: data.primaryDoctorRelationshipId
+        ? new Types.ObjectId(data.primaryDoctorRelationshipId)
+        : null,
       appointmentDate: data.appointmentDate,
       timeSlot: data.timeSlot.trim(),
       appointmentType: data.appointmentType ?? 'consultation',
       consultationMode: data.consultationMode ?? 'in_person',
+      status: data.status ?? 'pending',
+      initiatedBy: data.initiatedBy ?? 'patient',
       reason: data.reason?.trim(),
-      status: 'scheduled',
+      followUpInstructions: data.followUpInstructions?.trim(),
+      recommendedTestsOrReports: data.recommendedTestsOrReports?.trim(),
+      additionalNotes: data.additionalNotes?.trim(),
+      recommendedNextVisitDate: data.recommendedNextVisitDate ?? null,
+      respondedAt: data.respondedAt ?? null,
     });
     return doc;
   }
@@ -35,6 +49,8 @@ export class AppointmentRepository implements IAppointmentRepository {
     const dId = Types.ObjectId.isValid(doctorId) ? new Types.ObjectId(doctorId) : doctorId;
     return await AppointmentModel.find({ doctorId: dId })
       .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+      .populate('doctorId', 'name email phone imageUrl')
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability')
       .sort({ appointmentDate: -1, createdAt: -1 });
   }
 
@@ -43,23 +59,104 @@ export class AppointmentRepository implements IAppointmentRepository {
     return await AppointmentModel.findById(aId)
       .populate('patientId', 'name email phone fullName lmpDate onboardingType')
       .populate('doctorId', 'name email phone imageUrl')
-      .populate('doctorApplicationId', 'fullName specialization clinicName clinicAddress profileImage consultationFee');
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
   }
 
-  async isSlotBooked(doctorId: string, appointmentDate: Date, timeSlot: string): Promise<boolean> {
+  async isSlotBooked(
+    doctorId: string,
+    appointmentDate: Date,
+    timeSlot: string,
+    excludeAppointmentId?: string
+  ): Promise<boolean> {
     const dId = Types.ObjectId.isValid(doctorId) ? new Types.ObjectId(doctorId) : doctorId;
     const startOfDay = new Date(appointmentDate);
     startOfDay.setUTCHours(0, 0, 0, 0);
     const endOfDay = new Date(appointmentDate);
     endOfDay.setUTCHours(23, 59, 59, 999);
 
-    const count = await AppointmentModel.countDocuments({
+    const filter: Record<string, unknown> = {
       doctorId: dId,
       timeSlot: timeSlot.trim(),
       appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-      status: 'scheduled',
-    });
+      status: { $in: [...ACTIVE_BOOKED_APPOINTMENT_STATUSES] },
+    };
+
+    if (excludeAppointmentId && Types.ObjectId.isValid(excludeAppointmentId)) {
+      filter._id = { $ne: new Types.ObjectId(excludeAppointmentId) };
+    }
+
+    const count = await AppointmentModel.countDocuments(filter);
     return count > 0;
+  }
+
+  async respondToRequest(
+    appointmentId: string,
+    data: {
+      status: 'confirmed' | 'rejected';
+      respondedAt: Date;
+      rejectionReason?: string;
+    }
+  ): Promise<IAppointmentDocument | null> {
+    const aId = Types.ObjectId.isValid(appointmentId) ? new Types.ObjectId(appointmentId) : appointmentId;
+    const setFields: Record<string, unknown> = {
+      status: data.status,
+      respondedAt: data.respondedAt,
+    };
+    if (data.status === 'rejected' && data.rejectionReason?.trim()) {
+      setFields.rejectionReason = data.rejectionReason.trim();
+    }
+
+    return await AppointmentModel.findOneAndUpdate(
+      { _id: aId, status: 'pending' },
+      { $set: setFields },
+      { new: true }
+    )
+      .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+      .populate('doctorId', 'name email phone imageUrl')
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+  }
+
+  async rescheduleAppointment(
+    appointmentId: string,
+    data: RescheduleAppointmentRepoData
+  ): Promise<IAppointmentDocument | null> {
+    const aId = Types.ObjectId.isValid(appointmentId) ? new Types.ObjectId(appointmentId) : appointmentId;
+    const setFields: Record<string, unknown> = {
+      appointmentDate: data.appointmentDate,
+      timeSlot: data.timeSlot.trim(),
+      status: 'rescheduled',
+      rescheduledAt: data.rescheduledAt,
+    };
+    if (data.consultationMode !== undefined) {
+      setFields.consultationMode = data.consultationMode;
+    }
+    if (data.reason !== undefined) {
+      setFields.reason = data.reason.trim();
+    }
+    if (data.followUpInstructions !== undefined) {
+      setFields.followUpInstructions = data.followUpInstructions.trim();
+    }
+    if (data.recommendedTestsOrReports !== undefined) {
+      setFields.recommendedTestsOrReports = data.recommendedTestsOrReports.trim();
+    }
+    if (data.additionalNotes !== undefined) {
+      setFields.additionalNotes = data.additionalNotes.trim();
+    }
+
+    return await AppointmentModel.findOneAndUpdate(
+      {
+        _id: aId,
+        status: { $in: ['pending', 'confirmed', 'scheduled', 'rescheduled'] },
+      },
+      {
+        $set: setFields,
+        $push: { rescheduleHistory: data.historyEntry },
+      },
+      { new: true }
+    )
+      .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+      .populate('doctorId', 'name email phone imageUrl')
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
   }
 
   async completeAppointment(
@@ -93,18 +190,28 @@ export class AppointmentRepository implements IAppointmentRepository {
       .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
   }
 
-  async cancelAppointment(appointmentId: string, cancelReason?: string): Promise<IAppointmentDocument | null> {
+  async cancelAppointment(
+    appointmentId: string,
+    cancelReason?: string,
+    cancelledBy?: 'patient' | 'doctor' | 'admin'
+  ): Promise<IAppointmentDocument | null> {
     const aId = Types.ObjectId.isValid(appointmentId) ? new Types.ObjectId(appointmentId) : appointmentId;
+    const setFields: Record<string, unknown> = {
+      status: 'cancelled',
+      cancelReason: cancelReason?.trim(),
+      cancelledAt: new Date(),
+    };
+    if (cancelledBy) {
+      setFields.cancelledBy = cancelledBy;
+    }
+
     return await AppointmentModel.findByIdAndUpdate(
       aId,
-      {
-        $set: {
-          status: 'cancelled',
-          cancelReason: cancelReason?.trim(),
-          cancelledAt: new Date(),
-        },
-      },
+      { $set: setFields },
       { new: true }
-    );
+    )
+      .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+      .populate('doctorId', 'name email phone imageUrl')
+      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
   }
 }

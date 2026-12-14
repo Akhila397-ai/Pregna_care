@@ -13,7 +13,8 @@ const toObjectId = (value) => Types.ObjectId.isValid(value) ? new Types.ObjectId
 const buildUnsetAndSet = (data) => {
     const setFields = {};
     const unsetFields = {};
-    for (const [key, value] of Object.entries(data)) {
+    const { auditEntry, ...restData } = data;
+    for (const [key, value] of Object.entries(restData)) {
         if (value === undefined)
             continue;
         if (value === null) {
@@ -28,8 +29,12 @@ const buildUnsetAndSet = (data) => {
         update.$set = setFields;
     if (Object.keys(unsetFields).length > 0)
         update.$unset = unsetFields;
+    if (auditEntry !== undefined) {
+        update.$push = { auditHistory: auditEntry };
+    }
     return update;
 };
+const DOCTOR_APP_CARE_POPULATE = "fullName specialization qualification registrationNumber clinicName clinicAddress";
 let CareRepository = class CareRepository {
     // ── Consultation Notes ──────────────────────────────────
     async createConsultationNote(data) {
@@ -41,16 +46,31 @@ let CareRepository = class CareRepository {
                 : null,
             appointmentId: data.appointmentId ? toObjectId(data.appointmentId) : null,
             consultationDate: data.consultationDate,
+            consultationType: data.consultationType,
+            pregnancyWeek: data.pregnancyWeek,
+            trimester: data.trimester,
+            chiefComplaints: data.chiefComplaints,
             summary: data.summary,
             symptomsOrConcerns: data.symptomsOrConcerns,
+            relevantMedicalHistory: data.relevantMedicalHistory,
+            clinicalObservations: data.clinicalObservations,
+            examinationFindings: data.examinationFindings,
+            assessment: data.assessment,
             diagnosis: data.diagnosis,
             treatmentPlan: data.treatmentPlan,
             recommendations: data.recommendations,
             patientInstructions: data.patientInstructions,
+            additionalInstructions: data.additionalInstructions,
+            followUpRecommended: data.followUpRecommended,
+            followUpTimeframe: data.followUpTimeframe,
+            additionalTestsRequired: data.additionalTestsRequired,
             privateNotes: data.privateNotes,
+            status: data.status,
+            finalizedAt: data.finalizedAt ?? null,
             visibility: data.visibility,
             sharedAt: data.sharedAt ?? null,
             sharedBy: data.sharedBy ? toObjectId(data.sharedBy) : null,
+            auditHistory: data.auditHistory ?? [],
         });
         const populated = await this.findConsultationById(created._id.toString());
         return populated ?? created;
@@ -71,9 +91,9 @@ let CareRepository = class CareRepository {
         const q = ConsultationNoteModel.findOne(query)
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName email")
-            .populate("doctorApplicationId", "fullName specialization clinicName");
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
         if (options?.sharedOnly) {
-            q.select("-privateNotes");
+            q.select("-privateNotes -auditHistory");
         }
         return await q;
     }
@@ -83,9 +103,9 @@ let CareRepository = class CareRepository {
             visibility: "shared_with_patient",
             deletedAt: null,
         })
-            .select("-privateNotes")
+            .select("-privateNotes -auditHistory")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName")
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
             .sort({ consultationDate: -1, createdAt: -1 });
     }
     async findConsultationsForDoctor(doctorId, filters) {
@@ -102,7 +122,7 @@ let CareRepository = class CareRepository {
         return await ConsultationNoteModel.find(query)
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName")
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
             .sort({ consultationDate: -1, createdAt: -1 });
     }
     async updateConsultationById(consultationId, data) {
@@ -119,7 +139,7 @@ let CareRepository = class CareRepository {
         return await ConsultationNoteModel.findOneAndUpdate({ _id: new Types.ObjectId(consultationId), deletedAt: null }, update, { new: true, runValidators: true })
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName");
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
     }
     async softDeleteConsultationById(consultationId) {
         if (!Types.ObjectId.isValid(consultationId))
@@ -143,9 +163,12 @@ let CareRepository = class CareRepository {
             medications: data.medications,
             generalInstructions: data.generalInstructions,
             status: data.status,
+            doctorVerified: data.doctorVerified,
+            verifiedAt: data.verifiedAt ?? null,
             visibility: data.visibility,
             sharedAt: data.sharedAt ?? null,
             sharedBy: data.sharedBy ? toObjectId(data.sharedBy) : null,
+            auditHistory: data.auditHistory ?? [],
         });
         const populated = await this.findPrescriptionById(created._id.toString());
         return populated ?? created;
@@ -164,10 +187,14 @@ let CareRepository = class CareRepository {
             query.visibility = "shared_with_patient";
             query.status = { $in: ["active", "completed", "cancelled"] };
         }
-        return await PrescriptionModel.findOne(query)
+        const q = PrescriptionModel.findOne(query)
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName");
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
+        if (options?.sharedPublishedOnly) {
+            q.select("-auditHistory");
+        }
+        return await q;
     }
     async findPrescriptionsForPatientShared(patientId) {
         return await PrescriptionModel.find({
@@ -176,8 +203,10 @@ let CareRepository = class CareRepository {
             status: { $in: ["active", "completed", "cancelled"] },
             deletedAt: null,
         })
+            .select("-auditHistory")
+            .populate("patientId", "name fullName")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName")
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
             .sort({ prescriptionDate: -1, createdAt: -1 });
     }
     async findPrescriptionsForDoctor(doctorId, filters) {
@@ -197,7 +226,7 @@ let CareRepository = class CareRepository {
         return await PrescriptionModel.find(query)
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName")
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE)
             .sort({ prescriptionDate: -1, createdAt: -1 });
     }
     async updatePrescriptionById(prescriptionId, data) {
@@ -217,7 +246,7 @@ let CareRepository = class CareRepository {
         return await PrescriptionModel.findOneAndUpdate({ _id: new Types.ObjectId(prescriptionId), deletedAt: null }, update, { new: true, runValidators: true })
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName");
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
     }
     async setPrescriptionDocument(prescriptionId, file) {
         if (!Types.ObjectId.isValid(prescriptionId))
@@ -225,7 +254,7 @@ let CareRepository = class CareRepository {
         return await PrescriptionModel.findOneAndUpdate({ _id: new Types.ObjectId(prescriptionId), deletedAt: null }, { $set: { document: file } }, { new: true, runValidators: true })
             .populate("patientId", "name fullName email")
             .populate("doctorId", "name fullName")
-            .populate("doctorApplicationId", "fullName specialization clinicName");
+            .populate("doctorApplicationId", DOCTOR_APP_CARE_POPULATE);
     }
     async softDeletePrescriptionById(prescriptionId) {
         if (!Types.ObjectId.isValid(prescriptionId))

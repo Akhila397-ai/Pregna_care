@@ -6,7 +6,8 @@ export type RelationshipEvent =
   | 'PRIMARY_DECLINED'
   | 'PRIMARY_CANCELLED'
   | 'PRIMARY_CHANGED'
-  | 'PRIMARY_ENDED';
+  | 'PRIMARY_ENDED'
+  | 'CONSENT_UPDATED';
 
 export interface IRelationshipHistoryItem {
   event: RelationshipEvent;
@@ -23,6 +24,8 @@ export interface IPrimaryDoctorRelationshipDocument extends Document {
   respondedAt?: Date;
   endedAt?: Date;
   rejectionReason?: string;
+  sharePregnancyDetails: boolean;
+  shareMedicalRecordsConsent: boolean;
   history: IRelationshipHistoryItem[];
   createdAt: Date;
   updatedAt: Date;
@@ -39,6 +42,7 @@ const RelationshipHistorySchema = new Schema<IRelationshipHistoryItem>(
         'PRIMARY_CANCELLED',
         'PRIMARY_CHANGED',
         'PRIMARY_ENDED',
+        'CONSENT_UPDATED',
       ],
       required: true,
     },
@@ -93,12 +97,44 @@ const PrimaryDoctorRelationshipSchema = new Schema<IPrimaryDoctorRelationshipDoc
       type: String,
       trim: true,
     },
+    sharePregnancyDetails: {
+      type: Boolean,
+      default: true,
+    },
+    shareMedicalRecordsConsent: {
+      type: Boolean,
+      default: false,
+    },
     history: {
       type: [RelationshipHistorySchema],
       default: [],
     },
   },
   { timestamps: true }
+);
+
+// Prevent overlapping active or pending primary doctor relationships per patient
+PrimaryDoctorRelationshipSchema.index(
+  { patientId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: 'active' },
+    name: 'uniq_active_primary_doctor_per_patient',
+  }
+);
+
+PrimaryDoctorRelationshipSchema.index(
+  { patientId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: 'pending' },
+    name: 'uniq_pending_primary_doctor_per_patient',
+  }
+);
+
+PrimaryDoctorRelationshipSchema.index(
+  { doctorId: 1, status: 1, requestedAt: -1 },
+  { name: 'idx_primary_doctor_requests' }
 );
 
 export default (mongoose.models.PrimaryDoctorRelationship as mongoose.Model<IPrimaryDoctorRelationshipDocument>) ||

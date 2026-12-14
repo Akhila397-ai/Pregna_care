@@ -1,7 +1,12 @@
-import { MedicalRecordCategory, MedicalRecordMimeType } from "../models/medicalRecord.model.js";
+import { MedicalRecordCategory, MedicalRecordMimeType, MedicalRecordReviewStatus } from "../models/medicalRecord.model.js";
 export type MedicalRecordSortOrder = "newest" | "oldest" | "upload_newest" | "upload_oldest";
 export interface MedicalRecordDTO {
     id: string;
+    patientId?: string;
+    doctorId?: string;
+    testRequestId?: string;
+    reviewStatus?: MedicalRecordReviewStatus | null;
+    source?: "test_request" | "patient_independent";
     title: string;
     category: MedicalRecordCategory;
     description?: string;
@@ -19,6 +24,9 @@ export interface CreateMedicalRecordInputDTO {
     category: MedicalRecordCategory;
     documentDate: string;
     description?: string;
+    testRequestId?: string;
+    doctorId?: string;
+    reviewStatus?: MedicalRecordReviewStatus;
 }
 export interface MedicalRecordFilterQueryDTO {
     page: number;

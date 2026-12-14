@@ -20,6 +20,7 @@ export declare class CareController implements ICareController {
     createPrescription: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     updatePrescription: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     sharePrescription: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+    discontinuePrescription: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     uploadPrescriptionDocument: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     deletePrescription: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     getDoctorFollowUps: (req: Request, res: Response, next: NextFunction) => Promise<void>;
@@ -27,5 +28,7 @@ export declare class CareController implements ICareController {
     updateFollowUp: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     shareFollowUp: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     deleteFollowUp: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+    getPatientPregnancyCareTimeline: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+    getDoctorPatientCareTimeline: (req: Request, res: Response, next: NextFunction) => Promise<void>;
 }
 //# sourceMappingURL=care.controller.d.ts.map

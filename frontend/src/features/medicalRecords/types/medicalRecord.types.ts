@@ -20,6 +20,8 @@ export type MedicalRecordSortOrder =
 
 export interface MedicalRecord {
   id: string;
+  testRequestId?: string;
+  source?: 'test_request' | 'patient_independent';
   title: string;
   category: MedicalRecordCategory;
   description?: string;

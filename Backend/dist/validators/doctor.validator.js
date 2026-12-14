@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Types } from 'mongoose';
 export const applyDoctorSchema = z.object({
     fullName: z
         .string()
@@ -49,11 +50,30 @@ export const applyDoctorSchema = z.object({
             .min(1, 'Please enter your available end time.'),
     }),
 });
+export const APPOINTMENT_TYPE_VALUES = [
+    'consultation',
+    'antenatal_checkup',
+    'follow_up',
+    'emergency',
+    'routine_antenatal_checkup',
+    'pregnancy_follow_up',
+    'report_review',
+    'test_result_consultation',
+    'additional_monitoring',
+    'other',
+];
+export const appointmentIdParamSchema = z.object({
+    appointmentId: z
+        .string()
+        .trim()
+        .refine((val) => Types.ObjectId.isValid(val), 'Invalid appointment ID.'),
+});
 export const bookAppointmentSchema = z.object({
     doctorId: z
         .string()
         .trim()
-        .min(1, 'Please select a doctor.'),
+        .refine((val) => !val || Types.ObjectId.isValid(val), 'Please select a valid doctor.')
+        .optional(),
     appointmentDate: z
         .string()
         .min(1, 'Please select an appointment date.')
@@ -63,9 +83,10 @@ export const bookAppointmentSchema = z.object({
     timeSlot: z
         .string()
         .trim()
-        .min(1, 'Please select a time slot.'),
+        .min(1, 'Please select a time slot.')
+        .max(40, 'Time slot cannot exceed 40 characters.'),
     appointmentType: z
-        .enum(['consultation', 'antenatal_checkup', 'follow_up', 'emergency'])
+        .enum(APPOINTMENT_TYPE_VALUES)
         .optional(),
     consultationMode: z
         .enum(['in_person', 'online'])
@@ -74,6 +95,129 @@ export const bookAppointmentSchema = z.object({
         .string()
         .trim()
         .max(500, 'Reason cannot exceed 500 characters.')
+        .optional(),
+});
+export const requestAppointmentSchema = z.object({
+    doctorId: z
+        .string()
+        .trim()
+        .refine((val) => !val || Types.ObjectId.isValid(val), 'Please select a valid doctor.')
+        .optional(),
+    appointmentDate: z
+        .string()
+        .min(1, 'Please select a preferred appointment date.')
+        .refine((val) => !isNaN(Date.parse(val)), {
+        message: 'Please enter a valid appointment date.',
+    }),
+    timeSlot: z
+        .string()
+        .trim()
+        .min(1, 'Please select a preferred time slot.')
+        .max(40, 'Time slot cannot exceed 40 characters.'),
+    appointmentType: z
+        .enum(APPOINTMENT_TYPE_VALUES)
+        .optional(),
+    consultationMode: z
+        .enum(['in_person', 'online'])
+        .optional(),
+    reason: z
+        .string()
+        .trim()
+        .min(3, 'Please provide a brief reason for your consultation request.')
+        .max(500, 'Reason cannot exceed 500 characters.'),
+});
+export const doctorScheduleAppointmentSchema = z.object({
+    patientId: z
+        .string()
+        .trim()
+        .refine((val) => Types.ObjectId.isValid(val), 'Invalid patient ID.'),
+    appointmentDate: z
+        .string()
+        .min(1, 'Please select an appointment date.')
+        .refine((val) => !isNaN(Date.parse(val)), {
+        message: 'Please enter a valid appointment date.',
+    }),
+    timeSlot: z
+        .string()
+        .trim()
+        .min(1, 'Please select an appointment time.')
+        .max(40, 'Time cannot exceed 40 characters.'),
+    appointmentType: z.enum(APPOINTMENT_TYPE_VALUES, {
+        message: 'Please select a valid appointment type.',
+    }),
+    consultationMode: z
+        .enum(['in_person', 'online'])
+        .optional(),
+    reason: z
+        .string()
+        .trim()
+        .max(500, 'Reason cannot exceed 500 characters.')
+        .optional(),
+    followUpInstructions: z
+        .string()
+        .trim()
+        .max(1500, 'Follow-up instructions cannot exceed 1500 characters.')
+        .optional(),
+    recommendedTestsOrReports: z
+        .string()
+        .trim()
+        .max(1000, 'Recommended tests or reports cannot exceed 1000 characters.')
+        .optional(),
+    additionalNotes: z
+        .string()
+        .trim()
+        .max(1500, 'Additional notes cannot exceed 1500 characters.')
+        .optional(),
+    recommendedNextVisitDate: z
+        .string()
+        .refine((val) => !val || !isNaN(Date.parse(val)), {
+        message: 'Please enter a valid recommended next visit date.',
+    })
+        .nullable()
+        .optional(),
+});
+export const respondAppointmentRequestSchema = z.object({
+    action: z.enum(['accept', 'reject']),
+    rejectionReason: z
+        .string()
+        .trim()
+        .max(500, 'Rejection reason cannot exceed 500 characters.')
+        .optional(),
+});
+export const rescheduleAppointmentSchema = z.object({
+    appointmentDate: z
+        .string()
+        .min(1, 'Please select a new appointment date.')
+        .refine((val) => !isNaN(Date.parse(val)), {
+        message: 'Please enter a valid appointment date.',
+    }),
+    timeSlot: z
+        .string()
+        .trim()
+        .min(1, 'Please select a new time slot.')
+        .max(40, 'Time slot cannot exceed 40 characters.'),
+    consultationMode: z
+        .enum(['in_person', 'online'])
+        .optional(),
+    reason: z
+        .string()
+        .trim()
+        .max(500, 'Reschedule reason cannot exceed 500 characters.')
+        .optional(),
+    followUpInstructions: z
+        .string()
+        .trim()
+        .max(1500, 'Follow-up instructions cannot exceed 1500 characters.')
+        .optional(),
+    recommendedTestsOrReports: z
+        .string()
+        .trim()
+        .max(1000, 'Recommended tests or reports cannot exceed 1000 characters.')
+        .optional(),
+    additionalNotes: z
+        .string()
+        .trim()
+        .max(1500, 'Additional notes cannot exceed 1500 characters.')
         .optional(),
 });
 export const completeAppointmentSchema = z.object({
@@ -105,8 +249,35 @@ export const requestPrimaryDoctorSchema = z.object({
     doctorId: z
         .string()
         .trim()
-        .min(1, 'Please select a doctor.'),
+        .refine((val) => Types.ObjectId.isValid(val), 'Please select a valid doctor.'),
+    sharePregnancyDetails: z.boolean().optional(),
+    shareMedicalRecordsConsent: z.boolean().optional(),
 });
+export const primaryRequestIdParamSchema = z.object({
+    requestId: z
+        .string()
+        .trim()
+        .refine((val) => Types.ObjectId.isValid(val), 'Invalid primary doctor request ID.'),
+});
+export const patientIdParamSchema = z.object({
+    patientId: z
+        .string()
+        .trim()
+        .refine((val) => Types.ObjectId.isValid(val), 'Invalid patient ID.'),
+});
+export const doctorPatientsQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(12),
+    search: z.string().trim().max(120).optional(),
+    trimester: z.enum(['all', '1', '2', '3', 'unknown']).default('all'),
+});
+export const updatePrimaryDoctorConsentSchema = z
+    .object({
+    sharePregnancyDetails: z.boolean().optional(),
+    shareMedicalRecordsConsent: z.boolean().optional(),
+})
+    .refine((data) => data.sharePregnancyDetails !== undefined ||
+    data.shareMedicalRecordsConsent !== undefined, 'Please specify at least one sharing preference to update.');
 export const respondPrimaryDoctorRequestSchema = z.object({
     action: z.enum(['accept', 'decline']),
     reason: z

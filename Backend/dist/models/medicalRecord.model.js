@@ -14,12 +14,32 @@ export const MEDICAL_RECORD_MIME_TYPES = [
     "image/png",
 ];
 export const STORAGE_PROVIDERS = ["b2", "s3", "local"];
+export const MEDICAL_RECORD_REVIEW_STATUSES = [
+    "pending_review",
+    "reviewed",
+];
 const MedicalRecordSchema = new Schema({
     patientId: {
         type: Schema.Types.ObjectId,
         ref: "User",
         required: true,
         index: true,
+    },
+    doctorId: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+        index: true,
+    },
+    testRequestId: {
+        type: Schema.Types.ObjectId,
+        ref: "TestRequest",
+        default: null,
+    },
+    reviewStatus: {
+        type: String,
+        enum: [...MEDICAL_RECORD_REVIEW_STATUSES],
+        default: null,
     },
     title: {
         type: String,
@@ -84,6 +104,7 @@ const MedicalRecordSchema = new Schema({
 MedicalRecordSchema.index({ patientId: 1, documentDate: -1, createdAt: -1 }, { name: "idx_medical_record_patient_date" });
 MedicalRecordSchema.index({ patientId: 1, category: 1, documentDate: -1 }, { name: "idx_medical_record_patient_category" });
 MedicalRecordSchema.index({ patientId: 1, createdAt: -1 }, { name: "idx_medical_record_patient_created" });
+MedicalRecordSchema.index({ testRequestId: 1 }, { sparse: true, name: "idx_medical_record_test_request" });
 export default mongoose.models
     .MedicalRecord ||
     mongoose.model("MedicalRecord", MedicalRecordSchema);

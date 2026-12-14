@@ -17,6 +17,7 @@ import { HttpStatus } from "../../../constants/status.constant.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { UnauthorizedError } from "../../../shared/errors/AppError.js";
 import { logger } from "../../../shared/logger/logger.js";
+import { careTimelineQuerySchema } from "../../../validators/care.validator.js";
 const formatContentDisposition = (disposition, fileName) => {
     const safeAscii = fileName.replace(/["\r\n\\]/g, "_") || "prescription";
     const encoded = encodeURIComponent(safeAscii);
@@ -258,6 +259,19 @@ let CareController = class CareController {
             next(error);
         }
     };
+    discontinuePrescription = async (req, res, next) => {
+        try {
+            const data = await this.careService.discontinuePrescription(req.user.userId, req.params.prescriptionId, req.body);
+            res.status(HttpStatus.OK).json({
+                success: true,
+                message: HttpResponse.CARE_PRESCRIPTION_DISCONTINUED,
+                data,
+            });
+        }
+        catch (error) {
+            next(error);
+        }
+    };
     uploadPrescriptionDocument = async (req, res, next) => {
         try {
             const data = await this.careService.uploadPrescriptionDocument(req.user.userId, req.params.prescriptionId, req.file);
@@ -355,6 +369,32 @@ let CareController = class CareController {
             res.status(HttpStatus.OK).json({
                 success: true,
                 message: HttpResponse.CARE_FOLLOWUP_DELETED,
+            });
+        }
+        catch (error) {
+            next(error);
+        }
+    };
+    getPatientPregnancyCareTimeline = async (req, res, next) => {
+        try {
+            const parsedQuery = careTimelineQuerySchema.parse(req.query);
+            const data = await this.careService.getPatientPregnancyCareTimeline(req.user.userId, parsedQuery);
+            res.status(HttpStatus.OK).json({
+                success: true,
+                data,
+            });
+        }
+        catch (error) {
+            next(error);
+        }
+    };
+    getDoctorPatientCareTimeline = async (req, res, next) => {
+        try {
+            const parsedQuery = careTimelineQuerySchema.parse(req.query);
+            const data = await this.careService.getDoctorPatientCareTimeline(req.user.userId, req.params.patientId, parsedQuery);
+            res.status(HttpStatus.OK).json({
+                success: true,
+                data,
             });
         }
         catch (error) {

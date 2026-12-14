@@ -8,8 +8,12 @@ export interface IDoctorController {
 
     // Appointments
     bookAppointment(req: Request, res: Response): Promise<void>;
+    requestAppointment(req: Request, res: Response): Promise<void>;
+    scheduleDoctorAppointment(req: Request, res: Response): Promise<void>;
     getPatientAppointments(req: Request, res: Response): Promise<void>;
     getDoctorAppointments(req: Request, res: Response): Promise<void>;
+    respondToAppointmentRequest(req: Request, res: Response): Promise<void>;
+    rescheduleAppointment(req: Request, res: Response): Promise<void>;
     completeAppointment(req: Request, res: Response): Promise<void>;
     cancelAppointment(req: Request, res: Response): Promise<void>;
 
@@ -18,8 +22,17 @@ export interface IDoctorController {
     requestPrimaryDoctor(req: Request, res: Response): Promise<void>;
     cancelPrimaryDoctorRequest(req: Request, res: Response): Promise<void>;
     removePrimaryDoctor(req: Request, res: Response): Promise<void>;
+    updatePrimaryDoctorConsent(req: Request, res: Response): Promise<void>;
     getDoctorPrimaryRequests(req: Request, res: Response): Promise<void>;
     respondToPrimaryRequest(req: Request, res: Response): Promise<void>;
+
+    // Patient-Wise Doctor Dashboard
+    getMyPrimaryPatients(req: Request, res: Response): Promise<void>;
+    getMyPatientOverview(req: Request, res: Response): Promise<void>;
+    getMyPatientAppointments(req: Request, res: Response): Promise<void>;
+    getMyPatientMedicalRecords(req: Request, res: Response): Promise<void>;
+    getMyPatientConsultations(req: Request, res: Response): Promise<void>;
+    getMyPatientCareTimeline(req: Request, res: Response): Promise<void>;
 
     // Reporting
     submitDoctorReport(req: Request, res: Response): Promise<void>;

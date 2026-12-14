@@ -59,7 +59,8 @@ let MedicalRecordService = class MedicalRecordService {
     async verifyDoctorPatientAccess(doctorId, patientId) {
         const activePrimary = await this.primaryDoctorRepository.findActiveRelationship(patientId);
         if (activePrimary &&
-            extractRefId(activePrimary.doctorId) === doctorId.toString()) {
+            extractRefId(activePrimary.doctorId) === doctorId.toString() &&
+            activePrimary.shareMedicalRecordsConsent !== false) {
             return;
         }
         const appointments = await this.appointmentRepository.findDoctorAppointments(doctorId);
@@ -78,6 +79,17 @@ let MedicalRecordService = class MedicalRecordService {
             return;
         }
         if (requester.role === "doctor") {
+            const activePrimary = await this.primaryDoctorRepository.findActiveRelationship(ownerId);
+            if (activePrimary &&
+                extractRefId(activePrimary.doctorId) === requester.userId) {
+                if (activePrimary.shareMedicalRecordsConsent === false) {
+                    throw new ForbiddenError(HttpResponse.MEDICAL_RECORD_ACCESS_DENIED);
+                }
+                return;
+            }
+            if (record.testRequestId) {
+                throw new ForbiddenError(HttpResponse.MEDICAL_RECORD_ACCESS_DENIED);
+            }
             await this.verifyDoctorPatientAccess(requester.userId, ownerId);
             return;
         }
@@ -97,6 +109,9 @@ let MedicalRecordService = class MedicalRecordService {
             const storedFileName = path.basename(storageKey);
             const created = await this.medicalRecordRepository.createRecord({
                 patientId,
+                doctorId: input.doctorId ?? null,
+                testRequestId: input.testRequestId ?? null,
+                reviewStatus: input.reviewStatus ?? null,
                 title: input.title.trim(),
                 category: input.category,
                 description: input.description?.trim() || undefined,

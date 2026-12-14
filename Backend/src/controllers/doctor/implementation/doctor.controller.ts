@@ -8,7 +8,11 @@ import type { IDoctorController } from '../interface/IDoctor.controller.js';
 import { HttpStatus } from '../../../constants/status.constant.js';
 import { HttpResponse } from '../../../constants/messages.constant.js';
 import { logger } from '../../../shared/logger/logger.js';
-import { applyDoctorSchema } from '../../../validators/doctor.validator.js';
+import {
+  applyDoctorSchema,
+  doctorPatientsQuerySchema,
+} from '../../../validators/doctor.validator.js';
+import { medicalRecordQuerySchema } from '../../../validators/medicalRecord.validator.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 
 @injectable()
@@ -249,11 +253,43 @@ export class DoctorController implements IDoctorController {
       const result = await this.doctorService.bookAppointment(userId, req.body);
       res.status(HttpStatus.CREATED).json({
         success: true,
-        message: 'Appointment booked successfully.',
+        message: 'Appointment request submitted successfully.',
         data: result,
       });
     } catch (error: unknown) {
       logger.error('DoctorController.bookAppointment error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  requestAppointment = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const userId = req.user!.userId;
+      const result = await this.doctorService.requestAppointment(userId, req.body);
+      res.status(HttpStatus.CREATED).json({
+        success: true,
+        message: 'Appointment request submitted successfully.',
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.requestAppointment error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  scheduleDoctorAppointment = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorId = req.user!.userId;
+      const result = await this.doctorService.scheduleDoctorAppointment(doctorId, req.body);
+      res.status(HttpStatus.CREATED).json({
+        success: true,
+        message: 'Appointment scheduled for patient successfully.',
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.scheduleDoctorAppointment error:', error);
       this._handleError(res, error, requestId);
     }
   };
@@ -288,6 +324,51 @@ export class DoctorController implements IDoctorController {
     }
   };
 
+  respondToAppointmentRequest = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorId = req.user!.userId;
+      const appointmentId = req.params.appointmentId as string;
+      const result = await this.doctorService.respondToAppointmentRequest(
+        doctorId,
+        appointmentId,
+        req.body
+      );
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message:
+          req.body?.action === 'accept'
+            ? 'Appointment request confirmed.'
+            : 'Appointment request declined.',
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.respondToAppointmentRequest error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  rescheduleAppointment = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorId = req.user!.userId;
+      const appointmentId = req.params.appointmentId as string;
+      const result = await this.doctorService.rescheduleAppointment(
+        doctorId,
+        appointmentId,
+        req.body
+      );
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: 'Appointment rescheduled successfully.',
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.rescheduleAppointment error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
   completeAppointment = async (req: Request, res: Response): Promise<void> => {
     const requestId = req.id || 'N/A';
     try {
@@ -309,8 +390,15 @@ export class DoctorController implements IDoctorController {
     const requestId = req.id || 'N/A';
     try {
       const userId = req.user!.userId;
+      const role = req.user?.role;
+      const cancelledBy = role === 'doctor' ? 'doctor' : role === 'admin' ? 'admin' : 'patient';
       const appointmentId = req.params.appointmentId as string;
-      const result = await this.doctorService.cancelAppointment(userId, appointmentId, req.body);
+      const result = await this.doctorService.cancelAppointment(
+        userId,
+        appointmentId,
+        req.body,
+        cancelledBy
+      );
       res.status(HttpStatus.OK).json({
         success: true,
         message: 'Appointment cancelled successfully.',
@@ -343,8 +431,11 @@ export class DoctorController implements IDoctorController {
     const requestId = req.id || 'N/A';
     try {
       const userId = req.user!.userId;
-      const { doctorId } = req.body;
-      const result = await this.doctorService.requestPrimaryDoctor(userId, doctorId);
+      const { doctorId, sharePregnancyDetails, shareMedicalRecordsConsent } = req.body;
+      const result = await this.doctorService.requestPrimaryDoctor(userId, doctorId, {
+        sharePregnancyDetails,
+        shareMedicalRecordsConsent,
+      });
       res.status(HttpStatus.CREATED).json({
         success: true,
         message: 'Primary doctor request sent successfully.',
@@ -386,11 +477,28 @@ export class DoctorController implements IDoctorController {
     }
   };
 
+  updatePrimaryDoctorConsent = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const userId = req.user!.userId;
+      const result = await this.doctorService.updatePrimaryDoctorConsent(userId, req.body);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: 'Primary doctor sharing preferences updated.',
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.updatePrimaryDoctorConsent error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
   getDoctorPrimaryRequests = async (req: Request, res: Response): Promise<void> => {
     const requestId = req.id || 'N/A';
     try {
       const userId = req.user!.userId;
-      const result = await this.doctorService.getDoctorPrimaryRequests(userId);
+      const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
+      const result = await this.doctorService.getDoctorPrimaryRequests(userId, status);
       res.status(HttpStatus.OK).json({
         success: true,
         data: result,
@@ -418,6 +526,109 @@ export class DoctorController implements IDoctorController {
       });
     } catch (error: unknown) {
       logger.error('DoctorController.respondToPrimaryRequest error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  // ── Patient-Wise Doctor Dashboard ───────────
+
+  getMyPrimaryPatients = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorUserId = req.user!.userId;
+      const parsedQuery = doctorPatientsQuerySchema.parse(req.query);
+      const result = await this.doctorService.getMyPrimaryPatients(doctorUserId, parsedQuery);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyPrimaryPatients error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  getMyPatientOverview = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorUserId = req.user!.userId;
+      const patientId = req.params.patientId as string;
+      const result = await this.doctorService.getMyPatientOverview(doctorUserId, patientId);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyPatientOverview error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  getMyPatientAppointments = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorUserId = req.user!.userId;
+      const patientId = req.params.patientId as string;
+      const result = await this.doctorService.getMyPatientAppointments(doctorUserId, patientId);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyPatientAppointments error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  getMyPatientMedicalRecords = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorUserId = req.user!.userId;
+      const patientId = req.params.patientId as string;
+      const parsedQuery = medicalRecordQuerySchema.parse(req.query);
+      const result = await this.doctorService.getMyPatientMedicalRecords(
+        doctorUserId,
+        patientId,
+        parsedQuery
+      );
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyPatientMedicalRecords error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  getMyPatientConsultations = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorUserId = req.user!.userId;
+      const patientId = req.params.patientId as string;
+      const result = await this.doctorService.getMyPatientConsultations(doctorUserId, patientId);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyPatientConsultations error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  getMyPatientCareTimeline = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const doctorUserId = req.user!.userId;
+      const patientId = req.params.patientId as string;
+      const result = await this.doctorService.getMyPatientCareTimeline(doctorUserId, patientId);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyPatientCareTimeline error:', error);
       this._handleError(res, error, requestId);
     }
   };

@@ -16,6 +16,7 @@ import { TYPES } from "../../../container/types.js";
 import { toUserAuthDTO } from "../../../mapper/user.mapper.js";
 import { hashPassword, comparePassword } from "../../../utils/hashPassword.js";
 import { generateOTP } from "../../../utils/generateOtp.js";
+import { calculatePregnancyDetails, parseDateOnlyUtc, } from "../../../utils/pregnancyCalculator.js";
 import { generateAccessToken, generateRefreshToken, generateResetToken, verifyRefreshToken } from "../../../utils/jwt.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { OTP_EXPIRY_MS } from "../../../constants/otp.constant.js";
@@ -322,32 +323,11 @@ let AuthService = class AuthService {
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
         return toUserAuthDTO(user);
     }
-    _parseDateOnly(dateInput) {
-        if (typeof dateInput === 'string') {
-            const trimmed = dateInput.trim();
-            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
-            if (match) {
-                const y = parseInt(match[1], 10);
-                const m = parseInt(match[2], 10) - 1;
-                const d = parseInt(match[3], 10);
-                const utcTimestamp = Date.UTC(y, m, d);
-                if (!isNaN(utcTimestamp)) {
-                    return { utcTimestamp, date: new Date(utcTimestamp) };
-                }
-            }
-        }
-        const d = new Date(dateInput);
-        if (isNaN(d.getTime())) {
-            throw new ValidationError("Please enter a valid date.");
-        }
-        const utcTimestamp = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-        return { utcTimestamp, date: new Date(utcTimestamp) };
-    }
     async setPregnancyLMP(userId, lmpDateStr) {
         if (!lmpDateStr || !lmpDateStr.trim()) {
             throw new ValidationError("Please enter your last menstrual period date.");
         }
-        const { utcTimestamp, date: parsedDate } = this._parseDateOnly(lmpDateStr);
+        const { utcTimestamp, date: parsedDate } = parseDateOnlyUtc(lmpDateStr);
         const now = new Date();
         const currentUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
         if (utcTimestamp > currentUtc) {
@@ -361,7 +341,7 @@ let AuthService = class AuthService {
         if (!user)
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
         await this.userRepository.setPregnancyLMP(userId, parsedDate);
-        return this._calculatePregnancyDetails(parsedDate);
+        return calculatePregnancyDetails(parsedDate);
     }
     async getPregnancyDetails(userId) {
         const user = await this.userRepository.findById(userId);
@@ -369,7 +349,7 @@ let AuthService = class AuthService {
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
         if (!user.lmpDate)
             return null;
-        return this._calculatePregnancyDetails(user.lmpDate);
+        return calculatePregnancyDetails(user.lmpDate);
     }
     async setCycleInfo(userId, periodStartDateStr, cycleLength = 28, periodLength = 5) {
         if (!periodStartDateStr)
@@ -467,76 +447,7 @@ let AuthService = class AuthService {
         return (updatedUser.emergencyContacts || []).map(toEmergencyContactDTO);
     }
     _calculatePregnancyDetails(lmpDate) {
-        const { utcTimestamp: lmpUtcMidnight, date: lmp } = this._parseDateOnly(lmpDate);
-        const now = new Date();
-        const currentUtcMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-        const diffTime = Math.max(0, currentUtcMidnight - lmpUtcMidnight);
-        const gestationalDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-        const weeks = Math.floor(gestationalDays / 7);
-        const days = gestationalDays % 7;
-        const trimester = weeks < 13 ? 1 : weeks < 28 ? 2 : 3;
-        const estimatedDueDate = new Date(lmpUtcMidnight + 280 * 24 * 60 * 60 * 1000);
-        const daysRemaining = Math.max(0, 280 - gestationalDays);
-        const babySizes = {
-            1: 'Poppy seed',
-            2: 'Poppy seed',
-            3: 'Poppy seed',
-            4: 'Poppy seed',
-            5: 'Sesame seed',
-            6: 'Sweet pea',
-            7: 'Blueberry',
-            8: 'Raspberry',
-            9: 'Green olive',
-            10: 'Prune',
-            11: 'Lime',
-            12: 'Plum',
-            13: 'Lemon',
-            14: 'Peach',
-            15: 'Apple',
-            16: 'Avocado 🥑',
-            17: 'Pomegranate',
-            18: 'Bell pepper',
-            19: 'Mango',
-            20: 'Banana 🍌',
-            21: 'Carrot',
-            22: 'Papaya',
-            23: 'Grapefruit',
-            24: 'Corn',
-            25: 'Cauliflower',
-            26: 'Lettuce',
-            27: 'Cabbage',
-            28: 'Eggplant 🍆',
-            29: 'Acorn squash',
-            30: 'Cucumber',
-            31: 'Coconut 🥥',
-            32: 'Jicama',
-            33: 'Pineapple 🍍',
-            34: 'Cantaloupe',
-            35: 'Honeydew melon',
-            36: 'Romaine lettuce',
-            37: 'Swiss chard',
-            38: 'Winter melon',
-            39: 'Watermelon 🍉',
-            40: 'Pumpkin 🎃',
-        };
-        const clampedWeek = Math.max(1, Math.min(40, weeks || 1));
-        const babySize = babySizes[clampedWeek] || 'Avocado 🥑';
-        const progressPercent = Math.min(100, Math.round((weeks / 40) * 100));
-        return {
-            lmpDate: lmp,
-            gestationalAge: {
-                weeks,
-                days,
-            },
-            weeks,
-            days,
-            formattedAge: `${weeks} Weeks ${days} Days`,
-            trimester,
-            estimatedDueDate,
-            daysRemaining,
-            babySize,
-            progressPercent,
-        };
+        return calculatePregnancyDetails(lmpDate);
     }
     _calculateCycleDetails(periodStartDate, cycleLength = 28, periodLength = 5) {
         const currentDate = new Date();

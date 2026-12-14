@@ -13,6 +13,11 @@ let MedicalRecordRepository = class MedicalRecordRepository {
     async createRecord(data) {
         return await MedicalRecordModel.create({
             patientId: new Types.ObjectId(data.patientId),
+            doctorId: data.doctorId ? new Types.ObjectId(data.doctorId) : null,
+            testRequestId: data.testRequestId
+                ? new Types.ObjectId(data.testRequestId)
+                : null,
+            reviewStatus: data.reviewStatus ?? null,
             title: data.title,
             category: data.category,
             description: data.description,
@@ -119,6 +124,11 @@ let MedicalRecordRepository = class MedicalRecordRepository {
             _id: new Types.ObjectId(recordId),
             patientId: new Types.ObjectId(patientId),
         });
+    }
+    async updateReviewStatusByTestRequest(testRequestId, reviewStatus) {
+        if (!Types.ObjectId.isValid(testRequestId))
+            return;
+        await MedicalRecordModel.updateMany({ testRequestId: new Types.ObjectId(testRequestId) }, { $set: { reviewStatus } });
     }
 };
 MedicalRecordRepository = __decorate([

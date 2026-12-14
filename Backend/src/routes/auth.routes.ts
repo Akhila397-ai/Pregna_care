@@ -4,7 +4,7 @@ import { TYPES } from "../container/types.js";
 import { IAuthController } from "../controllers/auth/interface/IAuth.controller.js";
 import { ROUTES } from "../constants/routes.js";
 import { verifyResetJWT } from "../middleware/verifyResetJWT.middleware.js";
-import { authenticate } from "../middleware/auth.middleware.js";
+import { authenticate, isUser } from "../middleware/auth.middleware.js";
 import { validateBody, validateParams } from "../middleware/validate.middleware.js";
 import {
   registerSchema,
@@ -22,7 +22,10 @@ import {
 } from "../validators/auth.validator.js";
 
 import { IDoctorController } from "../controllers/doctor/interface/IDoctor.controller.js";
-import { requestPrimaryDoctorSchema } from "../validators/doctor.validator.js";
+import {
+  requestPrimaryDoctorSchema,
+  updatePrimaryDoctorConsentSchema,
+} from "../validators/doctor.validator.js";
 
 const router = Router();
 
@@ -55,9 +58,10 @@ router.route(ROUTES.AUTH.EMERGENCY_CONTACT_DETAIL)
   router.route(ROUTES.AUTH.LOGOUT).post(authController.logout);
 
 // ── Primary Doctor (Patient Side) ───────────
-router.route(ROUTES.AUTH.PRIMARY_DOCTOR).get(authenticate, doctorController.getPatientPrimaryDoctor);
-router.route(ROUTES.AUTH.REQUEST_PRIMARY_DOCTOR).post(authenticate, validateBody(requestPrimaryDoctorSchema), doctorController.requestPrimaryDoctor);
-router.route(ROUTES.AUTH.CANCEL_PRIMARY_DOCTOR_REQUEST).post(authenticate, doctorController.cancelPrimaryDoctorRequest);
-router.route(ROUTES.AUTH.REMOVE_PRIMARY_DOCTOR).post(authenticate, doctorController.removePrimaryDoctor);
+router.route(ROUTES.AUTH.PRIMARY_DOCTOR).get(isUser, doctorController.getPatientPrimaryDoctor);
+router.route(ROUTES.AUTH.REQUEST_PRIMARY_DOCTOR).post(isUser, validateBody(requestPrimaryDoctorSchema), doctorController.requestPrimaryDoctor);
+router.route(ROUTES.AUTH.CANCEL_PRIMARY_DOCTOR_REQUEST).post(isUser, doctorController.cancelPrimaryDoctorRequest);
+router.route(ROUTES.AUTH.REMOVE_PRIMARY_DOCTOR).post(isUser, doctorController.removePrimaryDoctor);
+router.route(ROUTES.AUTH.UPDATE_PRIMARY_DOCTOR_CONSENT).patch(isUser, validateBody(updatePrimaryDoctorConsentSchema), doctorController.updatePrimaryDoctorConsent);
 
 export default router;

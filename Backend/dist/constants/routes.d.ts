@@ -21,6 +21,7 @@ export declare const ROUTES: {
         readonly REQUEST_PRIMARY_DOCTOR: "/primary-doctor/request";
         readonly CANCEL_PRIMARY_DOCTOR_REQUEST: "/primary-doctor/cancel";
         readonly REMOVE_PRIMARY_DOCTOR: "/primary-doctor/remove";
+        readonly UPDATE_PRIMARY_DOCTOR_CONSENT: "/primary-doctor/consent";
         readonly LOGOUT: "/logout";
     };
     readonly ADMIN: {
@@ -49,12 +50,22 @@ export declare const ROUTES: {
         readonly MY_DASHBOARD: "/my-dashboard";
         readonly VERIFIED_DOCTORS: "/verified";
         readonly BOOK_APPOINTMENT: "/appointments/book";
+        readonly REQUEST_APPOINTMENT: "/appointments/request";
+        readonly DOCTOR_SCHEDULE_APPOINTMENT: "/appointments/doctor-schedule";
         readonly PATIENT_APPOINTMENTS: "/appointments/patient";
         readonly DOCTOR_APPOINTMENTS: "/appointments/doctor";
+        readonly RESPOND_APPOINTMENT: "/appointments/:appointmentId/respond";
+        readonly RESCHEDULE_APPOINTMENT: "/appointments/:appointmentId/reschedule";
         readonly COMPLETE_APPOINTMENT: "/appointments/:appointmentId/complete";
         readonly CANCEL_APPOINTMENT: "/appointments/:appointmentId/cancel";
         readonly PRIMARY_REQUESTS: "/primary-requests";
         readonly RESPOND_PRIMARY_REQUEST: "/primary-requests/:requestId/respond";
+        readonly MY_PATIENTS: "/patients";
+        readonly PATIENT_OVERVIEW: "/patients/:patientId";
+        readonly MY_PATIENT_APPOINTMENTS: "/patients/:patientId/appointments";
+        readonly PATIENT_MEDICAL_RECORDS: "/patients/:patientId/medical-records";
+        readonly PATIENT_CONSULTATIONS: "/patients/:patientId/consultations";
+        readonly PATIENT_CARE_TIMELINE: "/patients/:patientId/care-timeline";
         readonly SUBMIT_REPORT: "/reports";
     };
     readonly SUBSCRIPTION: {
@@ -103,9 +114,24 @@ export declare const ROUTES: {
         readonly STATUS: "/:testId/status";
         readonly REPORT: "/:testId/report";
     };
+    readonly TEST_REQUESTS: {
+        readonly BASE: "/api/test-requests";
+        readonly LIST: "/";
+        readonly ITEM: "/:requestId";
+        readonly CANCEL: "/:requestId/cancel";
+        readonly REPORT: "/:requestId/report";
+        readonly REVIEW: "/:requestId/review";
+    };
+    readonly NOTIFICATIONS: {
+        readonly BASE: "/api/notifications";
+        readonly LIST: "/";
+        readonly READ_ALL: "/read-all";
+        readonly READ_ONE: "/:notificationId/read";
+    };
     readonly PATIENT_CARE: {
         readonly BASE: "/api/patient/care-overview";
         readonly OVERVIEW: "/";
+        readonly TIMELINE: "/timeline";
         readonly CONSULTATION_DETAIL: "/consultations/:consultationId";
         readonly PRESCRIPTION_DETAIL: "/prescriptions/:prescriptionId";
         readonly PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document";
@@ -114,12 +140,14 @@ export declare const ROUTES: {
     };
     readonly DOCTOR_CARE: {
         readonly BASE: "/api/doctor/care";
+        readonly PATIENT_TIMELINE: "/patients/:patientId/timeline";
         readonly CONSULTATIONS: "/consultations";
         readonly CONSULTATION_ITEM: "/consultations/:consultationId";
         readonly CONSULTATION_SHARE: "/consultations/:consultationId/share";
         readonly PRESCRIPTIONS: "/prescriptions";
         readonly PRESCRIPTION_ITEM: "/prescriptions/:prescriptionId";
         readonly PRESCRIPTION_SHARE: "/prescriptions/:prescriptionId/share";
+        readonly PRESCRIPTION_DISCONTINUE: "/prescriptions/:prescriptionId/discontinue";
         readonly PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document";
         readonly FOLLOW_UPS: "/follow-ups";
         readonly FOLLOW_UP_ITEM: "/follow-ups/:followUpId";

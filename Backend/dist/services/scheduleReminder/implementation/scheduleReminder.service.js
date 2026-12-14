@@ -10,7 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { injectable, inject } from "inversify";
+import { injectable, inject, optional } from "inversify";
 import { TYPES } from "../../../container/types.js";
 import { env } from "../../../config/env.js";
 import { logger } from "../../../shared/logger/logger.js";
@@ -37,9 +37,11 @@ export const calculateExponentialBackoffMs = (attemptNumber, baseDelayMs) => {
 let ScheduleReminderService = class ScheduleReminderService {
     scheduleRepository;
     pushSubscriptionService;
-    constructor(scheduleRepository, pushSubscriptionService) {
+    subscriptionRepository;
+    constructor(scheduleRepository, pushSubscriptionService, subscriptionRepository) {
         this.scheduleRepository = scheduleRepository;
         this.pushSubscriptionService = pushSubscriptionService;
+        this.subscriptionRepository = subscriptionRepository;
     }
     async processDueReminders(now = new Date()) {
         const maxAttempts = env.REMINDER_MAX_ATTEMPTS;
@@ -52,8 +54,24 @@ let ScheduleReminderService = class ScheduleReminderService {
         }
         const { date, currentTime } = getIstDateAndTime(now);
         const candidates = await this.scheduleRepository.findDueReminders(date, currentTime, now, maxAttempts, batchSize);
+        const subscriptionCache = new Map();
         for (const candidate of candidates) {
             const reminderId = candidate._id.toString();
+            // Pregnancy Planner personal reminders are premium-only.
+            // Never deliver planner push notifications to non-premium users.
+            if (candidate.source !== "doctor" && this.subscriptionRepository) {
+                const candidateUserId = candidate.userId.toString();
+                let isPremium = subscriptionCache.get(candidateUserId);
+                if (isPremium === undefined) {
+                    const activeSub = await this.subscriptionRepository.findActiveByUser(candidateUserId);
+                    isPremium = Boolean(activeSub);
+                    subscriptionCache.set(candidateUserId, isPremium);
+                }
+                if (!isPremium) {
+                    logger.debug("[ScheduleReminderService] Skipping Pregnancy Planner push notification for non-premium user", { reminderId, userId: candidateUserId });
+                    continue;
+                }
+            }
             const leaseExpiresAt = new Date(now.getTime() + leaseDurationMs);
             const claimed = await this.scheduleRepository.claimReminder(reminderId, date, currentTime, now, leaseExpiresAt, maxAttempts);
             if (!claimed) {
@@ -114,7 +132,9 @@ ScheduleReminderService = __decorate([
     injectable(),
     __param(0, inject(TYPES.ScheduleRepository)),
     __param(1, inject(TYPES.PushSubscriptionService)),
-    __metadata("design:paramtypes", [Object, Object])
+    __param(2, inject(TYPES.SubscriptionRepository)),
+    __param(2, optional()),
+    __metadata("design:paramtypes", [Object, Object, Object])
 ], ScheduleReminderService);
 export { ScheduleReminderService };
 //# sourceMappingURL=scheduleReminder.service.js.map

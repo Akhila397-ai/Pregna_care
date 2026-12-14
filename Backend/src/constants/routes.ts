@@ -22,6 +22,7 @@ export const ROUTES = {
     REQUEST_PRIMARY_DOCTOR: '/primary-doctor/request',
     CANCEL_PRIMARY_DOCTOR_REQUEST: '/primary-doctor/cancel',
     REMOVE_PRIMARY_DOCTOR: '/primary-doctor/remove',
+    UPDATE_PRIMARY_DOCTOR_CONSENT: '/primary-doctor/consent',
     LOGOUT: "/logout",
   },
 
@@ -57,15 +58,27 @@ export const ROUTES = {
     VERIFIED_DOCTORS:   '/verified',
     
     // ── Appointments ───────────────────────────
-    BOOK_APPOINTMENT:   '/appointments/book',
-    PATIENT_APPOINTMENTS: '/appointments/patient',
-    DOCTOR_APPOINTMENTS:  '/appointments/doctor',
-    COMPLETE_APPOINTMENT: '/appointments/:appointmentId/complete',
-    CANCEL_APPOINTMENT:   '/appointments/:appointmentId/cancel',
+    BOOK_APPOINTMENT:           '/appointments/book',
+    REQUEST_APPOINTMENT:        '/appointments/request',
+    DOCTOR_SCHEDULE_APPOINTMENT:'/appointments/doctor-schedule',
+    PATIENT_APPOINTMENTS:       '/appointments/patient',
+    DOCTOR_APPOINTMENTS:        '/appointments/doctor',
+    RESPOND_APPOINTMENT:        '/appointments/:appointmentId/respond',
+    RESCHEDULE_APPOINTMENT:     '/appointments/:appointmentId/reschedule',
+    COMPLETE_APPOINTMENT:       '/appointments/:appointmentId/complete',
+    CANCEL_APPOINTMENT:         '/appointments/:appointmentId/cancel',
 
     // ── Primary Doctor Requests (Doctor Side) ──
     PRIMARY_REQUESTS:   '/primary-requests',
     RESPOND_PRIMARY_REQUEST: '/primary-requests/:requestId/respond',
+
+    // ── Patient-Wise Doctor Dashboard ───────────
+    MY_PATIENTS:              '/patients',
+    PATIENT_OVERVIEW:         '/patients/:patientId',
+    MY_PATIENT_APPOINTMENTS:  '/patients/:patientId/appointments',
+    PATIENT_MEDICAL_RECORDS:  '/patients/:patientId/medical-records',
+    PATIENT_CONSULTATIONS:    '/patients/:patientId/consultations',
+    PATIENT_CARE_TIMELINE:    '/patients/:patientId/care-timeline',
 
     // ── Issue Reporting ────────────────────────
     SUBMIT_REPORT:      '/reports',
@@ -123,9 +136,26 @@ TESTS: {
   REPORT: "/:testId/report",
 },
 
+TEST_REQUESTS: {
+  BASE: "/api/test-requests",
+  LIST: "/",
+  ITEM: "/:requestId",
+  CANCEL: "/:requestId/cancel",
+  REPORT: "/:requestId/report",
+  REVIEW: "/:requestId/review",
+},
+
+NOTIFICATIONS: {
+  BASE: "/api/notifications",
+  LIST: "/",
+  READ_ALL: "/read-all",
+  READ_ONE: "/:notificationId/read",
+},
+
 PATIENT_CARE: {
   BASE: "/api/patient/care-overview",
   OVERVIEW: "/",
+  TIMELINE: "/timeline",
   CONSULTATION_DETAIL: "/consultations/:consultationId",
   PRESCRIPTION_DETAIL: "/prescriptions/:prescriptionId",
   PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document",
@@ -135,12 +165,14 @@ PATIENT_CARE: {
 
 DOCTOR_CARE: {
   BASE: "/api/doctor/care",
+  PATIENT_TIMELINE: "/patients/:patientId/timeline",
   CONSULTATIONS: "/consultations",
   CONSULTATION_ITEM: "/consultations/:consultationId",
   CONSULTATION_SHARE: "/consultations/:consultationId/share",
   PRESCRIPTIONS: "/prescriptions",
   PRESCRIPTION_ITEM: "/prescriptions/:prescriptionId",
   PRESCRIPTION_SHARE: "/prescriptions/:prescriptionId/share",
+  PRESCRIPTION_DISCONTINUE: "/prescriptions/:prescriptionId/discontinue",
   PRESCRIPTION_DOCUMENT: "/prescriptions/:prescriptionId/document",
   FOLLOW_UPS: "/follow-ups",
   FOLLOW_UP_ITEM: "/follow-ups/:followUpId",

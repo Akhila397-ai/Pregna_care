@@ -1,37 +1,67 @@
 import { RecordVisibility } from "../../../models/appointment.model.js";
-import { IConsultationNoteDocument } from "../../../models/consultationNote.model.js";
+import { ConsultationRecordStatus, ConsultationType, IConsultationAuditEntry, IConsultationNoteDocument } from "../../../models/consultationNote.model.js";
 import { FollowUpStatus, IFollowUpRecommendationDocument } from "../../../models/followUpRecommendation.model.js";
-import { IPrescriptionDocument, IPrescriptionDocumentFile, IPrescriptionMedication, PrescriptionStatus } from "../../../models/prescription.model.js";
+import { IPrescriptionAuditEntry, IPrescriptionDocument, IPrescriptionDocumentFile, IPrescriptionMedication, PrescriptionStatus } from "../../../models/prescription.model.js";
 export interface CreateConsultationNoteRepoData {
     patientId: string;
     doctorId: string;
     doctorApplicationId?: string | null;
     appointmentId?: string;
     consultationDate: Date;
+    consultationType: ConsultationType;
+    pregnancyWeek?: number;
+    trimester?: number;
+    chiefComplaints?: string;
     summary: string;
     symptomsOrConcerns?: string;
+    relevantMedicalHistory?: string;
+    clinicalObservations?: string;
+    examinationFindings?: string;
+    assessment?: string;
     diagnosis?: string;
     treatmentPlan?: string;
     recommendations?: string;
     patientInstructions?: string;
+    additionalInstructions?: string;
+    followUpRecommended: boolean;
+    followUpTimeframe?: string;
+    additionalTestsRequired: boolean;
     privateNotes?: string;
+    status: ConsultationRecordStatus;
+    finalizedAt?: Date | null;
     visibility: RecordVisibility;
     sharedAt?: Date | null;
     sharedBy?: string | null;
+    auditHistory?: IConsultationAuditEntry[];
 }
 export interface UpdateConsultationNoteRepoData {
     appointmentId?: string | null;
     consultationDate?: Date;
+    consultationType?: ConsultationType;
+    pregnancyWeek?: number | null;
+    trimester?: number | null;
+    chiefComplaints?: string | null;
     summary?: string;
     symptomsOrConcerns?: string | null;
+    relevantMedicalHistory?: string | null;
+    clinicalObservations?: string | null;
+    examinationFindings?: string | null;
+    assessment?: string | null;
     diagnosis?: string | null;
     treatmentPlan?: string | null;
     recommendations?: string | null;
     patientInstructions?: string | null;
+    additionalInstructions?: string | null;
+    followUpRecommended?: boolean;
+    followUpTimeframe?: string | null;
+    additionalTestsRequired?: boolean;
     privateNotes?: string | null;
+    status?: ConsultationRecordStatus;
+    finalizedAt?: Date | null;
     visibility?: RecordVisibility;
     sharedAt?: Date | null;
     sharedBy?: string | null;
+    auditEntry?: IConsultationAuditEntry;
 }
 export interface CreatePrescriptionRepoData {
     patientId: string;
@@ -43,9 +73,12 @@ export interface CreatePrescriptionRepoData {
     medications: IPrescriptionMedication[];
     generalInstructions?: string;
     status: PrescriptionStatus;
+    doctorVerified: boolean;
+    verifiedAt?: Date | null;
     visibility: RecordVisibility;
     sharedAt?: Date | null;
     sharedBy?: string | null;
+    auditHistory?: IPrescriptionAuditEntry[];
 }
 export interface UpdatePrescriptionRepoData {
     appointmentId?: string | null;
@@ -54,9 +87,14 @@ export interface UpdatePrescriptionRepoData {
     medications?: IPrescriptionMedication[];
     generalInstructions?: string | null;
     status?: PrescriptionStatus;
+    doctorVerified?: boolean;
+    verifiedAt?: Date | null;
+    discontinueReason?: string | null;
+    discontinuedAt?: Date | null;
     visibility?: RecordVisibility;
     sharedAt?: Date | null;
     sharedBy?: string | null;
+    auditEntry?: IPrescriptionAuditEntry;
 }
 export interface CreateFollowUpRepoData {
     patientId: string;

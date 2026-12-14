@@ -17,7 +17,9 @@ import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.r
 import { SymptomRepository } from "../repositories/symptom/implementation/symptom.repository.js";
 import { MedicalRecordRepository } from "../repositories/medicalRecord/implementation/medicalRecord.repository.js";
 import { TestRecordRepository } from "../repositories/testRecord/implementation/testRecord.repository.js";
+import { TestRequestRepository } from "../repositories/testRequest/implementation/testRequest.repository.js";
 import { CareRepository } from "../repositories/care/implementation/care.repository.js";
+import { NotificationRepository } from "../repositories/notification/implementation/notification.repository.js";
 import { EmailService } from "../services/email/implementation/email.service.js";
 import { AuthService } from "../services/auth/implementation/auth.service.js";
 import { AdminService } from "../services/admin/implementation/admin.service.js";
@@ -31,8 +33,11 @@ import { AiService } from "../services/ai/implementation/ai.service.js";
 import { SymptomService } from "../services/symptom/implementation/symptom.service.js";
 import { MedicalRecordService } from "../services/medicalRecord/implementation/medicalRecord.service.js";
 import { TestRecordService } from "../services/testRecord/implementation/testRecord.service.js";
+import { TestRequestService } from "../services/testRequest/implementation/testRequest.service.js";
 import { CareService } from "../services/care/implementation/care.service.js";
 import { B2StorageService } from "../services/storage/implementation/b2Storage.service.js";
+import { NotificationService } from "../services/notification/implementation/notification.service.js";
+import { NotificationController } from "../controllers/notification/implementation/notification.controller.js";
 import { AuthController } from "../controllers/auth/implementation/auth.controller.js";
 import { AdminController } from "../controllers/admin/implementation/admin.controller.js";
 import { DoctorController } from "../controllers/doctor/implementation/doctor.controller.js";
@@ -44,6 +49,7 @@ import { AiController } from "../controllers/ai/implementation/ai.controller.js"
 import { SymptomController } from "../controllers/symptom/implementation/symptom.controller.js";
 import { MedicalRecordController } from "../controllers/medicalRecord/implementation/medicalRecord.controller.js";
 import { TestRecordController } from "../controllers/testRecord/implementation/testRecord.controller.js";
+import { TestRequestController } from "../controllers/testRequest/implementation/testRequest.controller.js";
 import { CareController } from "../controllers/care/implementation/care.controller.js";
 const container = new Container();
 // Repositories
@@ -64,7 +70,9 @@ container.bind(TYPES.AiChatRepository).to(AiChatRepository);
 container.bind(TYPES.SymptomRepository).to(SymptomRepository);
 container.bind(TYPES.MedicalRecordRepository).to(MedicalRecordRepository);
 container.bind(TYPES.TestRecordRepository).to(TestRecordRepository);
+container.bind(TYPES.TestRequestRepository).to(TestRequestRepository);
 container.bind(TYPES.CareRepository).to(CareRepository);
+container.bind(TYPES.NotificationRepository).to(NotificationRepository);
 // Services
 container.bind(TYPES.EmailService).to(EmailService);
 container.bind(TYPES.AuthService).to(AuthService);
@@ -79,8 +87,10 @@ container.bind(TYPES.AiService).to(AiService);
 container.bind(TYPES.SymptomService).to(SymptomService);
 container.bind(TYPES.MedicalRecordService).to(MedicalRecordService);
 container.bind(TYPES.TestRecordService).to(TestRecordService);
+container.bind(TYPES.TestRequestService).to(TestRequestService);
 container.bind(TYPES.CareService).to(CareService);
 container.bind(TYPES.StorageService).to(B2StorageService);
+container.bind(TYPES.NotificationService).to(NotificationService);
 // Controllers
 container.bind(TYPES.AuthController).to(AuthController);
 container.bind(TYPES.AdminController).to(AdminController);
@@ -92,6 +102,8 @@ container.bind(TYPES.AiController).to(AiController);
 container.bind(TYPES.SymptomController).to(SymptomController);
 container.bind(TYPES.MedicalRecordController).to(MedicalRecordController);
 container.bind(TYPES.TestRecordController).to(TestRecordController);
+container.bind(TYPES.TestRequestController).to(TestRequestController);
 container.bind(TYPES.CareController).to(CareController);
+container.bind(TYPES.NotificationController).to(NotificationController);
 export { container };
 //# sourceMappingURL=index.js.map

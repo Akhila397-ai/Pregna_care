@@ -95,6 +95,7 @@ export const PatientSidebar: React.FC<PatientSidebarProps> = ({ isOpen, onClose 
         { name: 'Medical Records', path: '/dashboard/records', icon: ICONS.records },
         { name: 'Tests & Scans', path: '/dashboard/tests-scans', icon: ICONS.tests },
         { name: 'Care', path: '/dashboard/care', icon: ICONS.care },
+        { name: 'My Care Journey', path: '/dashboard/care-journey', icon: ICONS.pregnancy },
       ],
     },
     {

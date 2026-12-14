@@ -66,6 +66,24 @@ export const doctorApi = {
     return res.data;
   },
 
+  requestAppointment: async (data: import('../types/doctor.types').BookAppointmentRequest) => {
+    const res = await axiosInstance.post<{ success: boolean; message: string; data: import('../types/doctor.types').Appointment }>(
+      '/doctor/appointments/request',
+      data
+    );
+    return res.data;
+  },
+
+  scheduleDoctorAppointment: async (
+    data: import('../types/doctor.types').DoctorScheduleAppointmentRequest
+  ) => {
+    const res = await axiosInstance.post<{ success: boolean; message: string; data: import('../types/doctor.types').Appointment }>(
+      '/doctor/appointments/doctor-schedule',
+      data
+    );
+    return res.data;
+  },
+
   getPatientAppointments: async () => {
     const res = await axiosInstance.get<{ success: boolean; data: import('../types/doctor.types').Appointment[] }>(
       '/doctor/appointments/patient'
@@ -76,6 +94,28 @@ export const doctorApi = {
   getDoctorAppointments: async () => {
     const res = await axiosInstance.get<{ success: boolean; data: import('../types/doctor.types').Appointment[] }>(
       '/doctor/appointments/doctor'
+    );
+    return res.data;
+  },
+
+  respondToAppointmentRequest: async (
+    appointmentId: string,
+    data: import('../types/doctor.types').RespondAppointmentRequestPayload
+  ) => {
+    const res = await axiosInstance.patch<{ success: boolean; message: string; data: import('../types/doctor.types').Appointment }>(
+      `/doctor/appointments/${appointmentId}/respond`,
+      data
+    );
+    return res.data;
+  },
+
+  rescheduleAppointment: async (
+    appointmentId: string,
+    data: import('../types/doctor.types').RescheduleAppointmentRequest
+  ) => {
+    const res = await axiosInstance.patch<{ success: boolean; message: string; data: import('../types/doctor.types').Appointment }>(
+      `/doctor/appointments/${appointmentId}/reschedule`,
+      data
     );
     return res.data;
   },
@@ -110,10 +150,13 @@ export const doctorApi = {
     return res.data;
   },
 
-  requestPrimaryDoctor: async (doctorId: string) => {
+  requestPrimaryDoctor: async (
+    doctorId: string,
+    options?: import('../types/doctor.types').RequestPrimaryDoctorOptions
+  ) => {
     const res = await axiosInstance.post<{ success: boolean; message: string; data: import('../types/doctor.types').PrimaryDoctorRelationship }>(
       '/auth/primary-doctor/request',
-      { doctorId }
+      { doctorId, ...options }
     );
     return res.data;
   },
@@ -132,10 +175,24 @@ export const doctorApi = {
     return res.data;
   },
 
+  updatePrimaryDoctorConsent: async (
+    consent: import('../types/doctor.types').UpdatePrimaryDoctorConsentRequest
+  ) => {
+    const res = await axiosInstance.patch<{
+      success: boolean;
+      message: string;
+      data: import('../types/doctor.types').PrimaryDoctorRelationship;
+    }>('/auth/primary-doctor/consent', consent);
+    return res.data;
+  },
+
   // ── Primary Doctor (Doctor Side) ───────────
-  getDoctorPrimaryRequests: async () => {
+  getDoctorPrimaryRequests: async (
+    status: 'pending' | 'active' | 'declined' | 'cancelled' | 'ended' | 'all' = 'pending'
+  ) => {
     const res = await axiosInstance.get<{ success: boolean; data: import('../types/doctor.types').PrimaryDoctorRelationship[] }>(
-      '/doctor/primary-requests'
+      '/doctor/primary-requests',
+      { params: { status } }
     );
     return res.data;
   },
@@ -148,6 +205,78 @@ export const doctorApi = {
       `/doctor/primary-requests/${requestId}/respond`,
       data
     );
+    return res.data;
+  },
+
+  // ── Patient-Wise Doctor Dashboard ───────────
+  getMyPrimaryPatients: async (
+    params?: import('../types/doctor.types').DoctorPatientsQueryParams
+  ) => {
+    const cleanParams: Record<string, string | number> = {
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 12,
+      trimester: params?.trimester ?? 'all',
+    };
+    if (params?.search?.trim()) {
+      cleanParams.search = params.search.trim();
+    }
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: import('../types/doctor.types').PaginatedDoctorPatientsResponse;
+    }>('/doctor/patients', { params: cleanParams });
+    return res.data;
+  },
+
+  getMyPatientOverview: async (patientId: string) => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: import('../types/doctor.types').DoctorPatientProfileOverview;
+    }>(`/doctor/patients/${patientId}`);
+    return res.data;
+  },
+
+  getMyPatientAppointments: async (patientId: string) => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: import('../types/doctor.types').Appointment[];
+    }>(`/doctor/patients/${patientId}/appointments`);
+    return res.data;
+  },
+
+  getMyPatientMedicalRecords: async (
+    patientId: string,
+    params?: Partial<import('@/features/medicalRecords/types/medicalRecord.types').MedicalRecordFilterParams>
+  ) => {
+    const cleanParams: Record<string, string | number> = {
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
+      sort: params?.sort ?? 'newest',
+    };
+    if (params?.category) cleanParams.category = params.category;
+    if (params?.startDate) cleanParams.startDate = params.startDate;
+    if (params?.endDate) cleanParams.endDate = params.endDate;
+    if (params?.search?.trim()) cleanParams.search = params.search.trim();
+
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: import('../types/doctor.types').DoctorPatientMedicalRecordsResponse;
+    }>(`/doctor/patients/${patientId}/medical-records`, { params: cleanParams });
+    return res.data;
+  },
+
+  getMyPatientConsultations: async (patientId: string) => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: import('../types/doctor.types').DoctorPatientConsultationsResponse;
+    }>(`/doctor/patients/${patientId}/consultations`);
+    return res.data;
+  },
+
+  getMyPatientCareTimeline: async (patientId: string) => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: import('../types/doctor.types').DoctorPatientCareTimelineItem[];
+    }>(`/doctor/patients/${patientId}/care-timeline`);
     return res.data;
   },
 

@@ -9,10 +9,13 @@ import type { IDoctorRepository } from "../../../repositories/doctor/interface/I
 import type { ITestRecordRepository } from "../../../repositories/testRecord/interface/ITestRecord.repository.js";
 import type { IScheduleRepository } from "../../../repositories/schedule/interface/ISchedule.repository.js";
 import type { IUserRepository } from "../../../repositories/auth/interface/IUser.repository.js";
+import type { ITestRequestRepository } from "../../../repositories/testRequest/interface/ITestRequest.repository.js";
+import type { IMedicalRecordRepository } from "../../../repositories/medicalRecord/interface/IMedicalRecord.repository.js";
 import type { IStorageService } from "../../storage/interface/IStorage.service.js";
+import type { INotificationService } from "../../notification/interface/INotification.service.js";
 import type { UploadedMedicalFile } from "../../medicalRecord/interface/IMedicalRecord.service.js";
 import type { CareRequester, ICareService, PrescriptionDocumentStreamDTO } from "../interface/ICare.service.js";
-import { ConsultationNoteDTO, CreateConsultationNoteDTO, CreateFollowUpDTO, CreatePrescriptionDTO, FollowUpRecommendationDTO, PatientCareOverviewDTO, PrescriptionDTO, UpdateConsultationNoteDTO, UpdateFollowUpDTO, UpdatePrescriptionDTO } from "../../../dtos/care.dto.js";
+import { CareTimelineQueryDTO, CareTimelineResponseDTO, ConsultationNoteDTO, CreateConsultationNoteDTO, CreateFollowUpDTO, CreatePrescriptionDTO, DiscontinuePrescriptionDTO, FollowUpRecommendationDTO, PatientCareOverviewDTO, PrescriptionDTO, UpdateConsultationNoteDTO, UpdateFollowUpDTO, UpdatePrescriptionDTO } from "../../../dtos/care.dto.js";
 export declare class CareService implements ICareService {
     private careRepository;
     private primaryDoctorRepository;
@@ -22,10 +25,15 @@ export declare class CareService implements ICareService {
     private scheduleRepository;
     private userRepository;
     private storageService;
-    constructor(careRepository: ICareRepository, primaryDoctorRepository: IPrimaryDoctorRepository, appointmentRepository: IAppointmentRepository, doctorRepository: IDoctorRepository, testRecordRepository: ITestRecordRepository, scheduleRepository: IScheduleRepository, userRepository: IUserRepository, storageService: IStorageService);
+    private notificationService?;
+    private testRequestRepository?;
+    private medicalRecordRepository?;
+    constructor(careRepository: ICareRepository, primaryDoctorRepository: IPrimaryDoctorRepository, appointmentRepository: IAppointmentRepository, doctorRepository: IDoctorRepository, testRecordRepository: ITestRecordRepository, scheduleRepository: IScheduleRepository, userRepository: IUserRepository, storageService: IStorageService, notificationService?: INotificationService | undefined, testRequestRepository?: ITestRequestRepository | undefined, medicalRecordRepository?: IMedicalRecordRepository | undefined);
     private verifyDoctorPatientAccess;
     private ensurePatientExists;
-    private getDoctorApplicationId;
+    private getDoctorActorInfo;
+    private sendCareNotification;
+    private mapMedicationInput;
     private verifyLinkedIds;
     private syncFollowUpScheduleItem;
     getPatientCareOverview(patientId: string): Promise<PatientCareOverviewDTO>;
@@ -55,6 +63,7 @@ export declare class CareService implements ICareService {
     createPrescription(doctorId: string, dto: CreatePrescriptionDTO): Promise<PrescriptionDTO>;
     updatePrescription(doctorId: string, prescriptionId: string, dto: UpdatePrescriptionDTO): Promise<PrescriptionDTO>;
     sharePrescription(doctorId: string, prescriptionId: string): Promise<PrescriptionDTO>;
+    discontinuePrescription(doctorId: string, prescriptionId: string, dto: DiscontinuePrescriptionDTO): Promise<PrescriptionDTO>;
     uploadPrescriptionDocument(doctorId: string, prescriptionId: string, file?: UploadedMedicalFile): Promise<PrescriptionDTO>;
     deletePrescription(doctorId: string, prescriptionId: string): Promise<void>;
     getDoctorFollowUps(doctorId: string, filters?: {
@@ -67,5 +76,7 @@ export declare class CareService implements ICareService {
     updateFollowUp(doctorId: string, followUpId: string, dto: UpdateFollowUpDTO): Promise<FollowUpRecommendationDTO>;
     shareFollowUp(doctorId: string, followUpId: string): Promise<FollowUpRecommendationDTO>;
     deleteFollowUp(doctorId: string, followUpId: string): Promise<void>;
+    getPatientPregnancyCareTimeline(patientId: string, query: CareTimelineQueryDTO): Promise<CareTimelineResponseDTO>;
+    getDoctorPatientCareTimeline(doctorId: string, patientId: string, query: CareTimelineQueryDTO): Promise<CareTimelineResponseDTO>;
 }
 //# sourceMappingURL=care.service.d.ts.map
