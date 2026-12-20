@@ -23,6 +23,31 @@ let AdminRepository = class AdminRepository extends BaseRepository {
             isDeleted: false,
         });
     }
+    async getDashboardStats() {
+        const [totalUsers, totalDoctors, pendingDoctors, approvedDoctors,] = await Promise.all([
+            UserModel.countDocuments({
+                role: "user",
+                isDeleted: false,
+            }),
+            doctorApplicationModel.countDocuments({
+                isDeleted: false
+            }),
+            doctorApplicationModel.countDocuments({
+                isDeleted: false,
+                status: "pending"
+            }),
+            doctorApplicationModel.countDocuments({
+                isDeleted: false,
+                status: "approved"
+            })
+        ]);
+        return {
+            totalUsers,
+            totalDoctors,
+            pendingDoctors,
+            approvedDoctors,
+        };
+    }
     // User Management
     async findAllUsers(page, limit) {
         const skip = (page - 1) * limit;

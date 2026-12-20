@@ -150,6 +150,9 @@ let AdminService = class AdminService {
             key: s3Key,
         };
     }
+    async getDashboardStats() {
+        return this.adminRepository.getDashboardStats();
+    }
 };
 AdminService = __decorate([
     injectable(),

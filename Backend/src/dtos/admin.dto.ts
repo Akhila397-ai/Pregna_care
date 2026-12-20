@@ -96,3 +96,10 @@ export interface DocumentPresignedUrlDTO {
   expiresIn: number; // seconds
   key: string;
 }
+
+export interface AdminDashboardStatsDTO {
+  totalUsers: number;
+  totalDoctors: number;
+  pendingDoctors: number;
+  approvedDoctors: number;
+}

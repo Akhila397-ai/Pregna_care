@@ -9,6 +9,7 @@ import { resolveDoctorReportSchema } from "../validators/doctor.validator.js";
 const router = Router();
 const adminController = container.get(TYPES.AdminController);
 const doctorController = container.get(TYPES.DoctorController);
+router.get(ROUTES.ADMIN.DASHBOARD_STATS, ...isAdmin, adminController.getDashboardStats);
 router.route(ROUTES.ADMIN.USERS).get(...isAdmin, validateQuery(paginationQuerySchema), adminController.getAllUsers);
 router.route(ROUTES.ADMIN.BLOCK_USER).patch(...isAdmin, validateParams(userIdParamSchema), adminController.blockUser);
 router.route(ROUTES.ADMIN.UNBLOCK_USER).patch(...isAdmin, validateParams(userIdParamSchema), adminController.unblockUser);

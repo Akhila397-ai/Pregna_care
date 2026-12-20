@@ -18,5 +18,6 @@ export declare class AdminController implements IAdminController {
     unblockDoctor: (req: Request, res: Response) => Promise<void>;
     deleteDoctor: (req: Request, res: Response) => Promise<void>;
     getDoctorDocumentUrl: (req: Request, res: Response) => Promise<void>;
+    getDashboardStats: (req: Request, res: Response) => Promise<void>;
 }
 //# sourceMappingURL=admin.controller.d.ts.map

@@ -13,6 +13,7 @@ import {
   clearAdminError,
   verifyDoctorThunk,
   clearAdminData,
+  getDashboardStatsThunk,
 } from '@/app/store/slices/admin.slice';
 import { useCallback } from 'react';
 
@@ -28,6 +29,9 @@ export const useAdmin = () => {
     doctors,
     totalDoctors,
     doctorPages,
+    dashboardStats,
+    statsError,
+    statsLoading,
   } = useAppSelector((state) => state.admin);
 
   const { user } = useAppSelector((state) => state.auth);
@@ -58,6 +62,10 @@ export const useAdmin = () => {
     },
     [dispatch]
   );
+
+  const getDashboardStats = useCallback(() => {
+    dispatch(getDashboardStatsThunk())
+  }, [dispatch])
 
   const verifyDoctor = (
     doctorId: string,
@@ -103,6 +111,10 @@ export const useAdmin = () => {
     unblockUser,
     deleteUser,
     getDoctors,
+    dashboardStats,
+    statsError,
+    statsLoading,
+    getDashboardStats,
     approveDoctor,
     rejectDoctor,
     blockDoctor,

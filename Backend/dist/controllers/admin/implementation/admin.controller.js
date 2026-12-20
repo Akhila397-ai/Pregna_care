@@ -206,6 +206,19 @@ let AdminController = class AdminController {
             this.handleError(error, req, res, "Failed to retrieve document URL.");
         }
     };
+    getDashboardStats = async (req, res) => {
+        try {
+            const stats = await this.adminService.getDashboardStats();
+            res.status(HttpStatus.OK).json({
+                success: true,
+                message: "Dashboard statistics fetched successfully",
+                data: stats,
+            });
+        }
+        catch (error) {
+            this.handleError(error, req, res, "failed to fetch dashhboard stats");
+        }
+    };
 };
 AdminController = __decorate([
     injectable(),

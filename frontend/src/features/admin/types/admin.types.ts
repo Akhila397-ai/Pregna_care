@@ -107,3 +107,10 @@ export type DocumentType =
   | 'registrationCertificate'
   | 'governmentId';
 
+
+export interface AdminDashboardStats {
+  totalUsers: number;
+  totalDoctors: number;
+  pendingDoctors: number;
+  approvedDoctors: number;
+}

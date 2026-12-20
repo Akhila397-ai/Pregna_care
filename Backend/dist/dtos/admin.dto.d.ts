@@ -80,4 +80,10 @@ export interface DocumentPresignedUrlDTO {
     expiresIn: number;
     key: string;
 }
+export interface AdminDashboardStatsDTO {
+    totalUsers: number;
+    totalDoctors: number;
+    pendingDoctors: number;
+    approvedDoctors: number;
+}
 //# sourceMappingURL=admin.dto.d.ts.map

@@ -11,6 +11,7 @@ import type { IStorageService } from "../../storage/interface/IStorage.service.j
 import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import { DocumentType } from "../interface/IAdmin.service.js";
 import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
+import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 
 @injectable()
 export class AdminService implements IAdminService {
@@ -187,5 +188,9 @@ export class AdminService implements IAdminService {
       expiresIn: EXPIRY_SECONDS,
       key: s3Key,
     };
+  }
+
+  async getDashboardStats(): Promise<AdminDashboardStatsDTO> {
+    return this.adminRepository.getDashboardStats();
   }
 }
