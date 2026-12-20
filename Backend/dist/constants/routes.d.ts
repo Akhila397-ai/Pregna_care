@@ -26,6 +26,7 @@ export declare const ROUTES: {
     };
     readonly ADMIN: {
         readonly BASE: "/api/admin";
+        readonly DASHBOARD_STATS: "/dashboard/stats";
         readonly USERS: "/users";
         readonly BLOCK_USER: "/users/:userId/block";
         readonly UNBLOCK_USER: "/users/:userId/unblock";

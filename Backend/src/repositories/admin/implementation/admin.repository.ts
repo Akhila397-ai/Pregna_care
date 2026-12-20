@@ -6,7 +6,7 @@ import { userData } from "../../../types/user.js";
 import doctorApplicationModel from "../../../models/doctorApplication.model.js";
 import { DoctorApplicationDocument, DoctorApplicationWithUser, DoctorStatus } from "../../../types/doctor.js";
 import { BaseRepository } from "../../base/base.repository.js";
-
+import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 @injectable()
 export class AdminRepository extends BaseRepository<userData> implements IAdminRepository {
   constructor() {
@@ -19,6 +19,37 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
       role: "admin",
       isDeleted: false,
     });
+  }
+
+  async getDashboardStats(): Promise<AdminDashboardStatsDTO> {
+    const [
+      totalUsers,
+      totalDoctors,
+      pendingDoctors,
+      approvedDoctors,
+    ] = await Promise.all([
+      UserModel.countDocuments({
+        role: "user",
+        isDeleted: false,
+      }),
+      doctorApplicationModel.countDocuments({
+        isDeleted: false
+      }),
+      doctorApplicationModel.countDocuments({
+        isDeleted: false,
+        status: "pending"
+      }),
+      doctorApplicationModel.countDocuments({
+        isDeleted: false,
+        status: "approved"
+      })
+    ])
+    return {
+      totalUsers,
+      totalDoctors,
+      pendingDoctors,
+      approvedDoctors,
+    }
   }
 
   // User Management

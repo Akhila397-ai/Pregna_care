@@ -7,6 +7,7 @@ import type { IStorageService } from "../../storage/interface/IStorage.service.j
 import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import { DocumentType } from "../interface/IAdmin.service.js";
 import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
+import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 export declare class AdminService implements IAdminService {
     private adminRepository;
     private storageService;
@@ -23,5 +24,6 @@ export declare class AdminService implements IAdminService {
     unblockDoctor(doctorId: string): Promise<MessageResponseDTO>;
     deleteDoctor(doctorId: string): Promise<MessageResponseDTO>;
     getDoctorDocumentUrl(doctorId: string, documentType: DocumentType): Promise<DocumentPresignedUrlDTO>;
+    getDashboardStats(): Promise<AdminDashboardStatsDTO>;
 }
 //# sourceMappingURL=admin.service.d.ts.map

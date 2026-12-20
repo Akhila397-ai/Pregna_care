@@ -28,6 +28,7 @@ export const ROUTES = {
 
   ADMIN: {
     BASE:               '/api/admin',
+    DASHBOARD_STATS:    '/dashboard/stats',
 
     // ── User Management ────────────────────────
     USERS:              '/users',

@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { adminApi } from '@/features/admin/api/admin.api';
-import { IUserMappedData, IDoctorMappedData } from '@/features/admin/types/admin.types';
-import { AxiosError } from 'axios';
+import { IUserMappedData, IDoctorMappedData, AdminDashboardStats } from '@/features/admin/types/admin.types';
+import {  AxiosError } from 'axios';
 
 interface AdminState {
   users: IUserMappedData[];
@@ -11,6 +11,10 @@ interface AdminState {
   doctors: IDoctorMappedData[];
   totalDoctors: number;
   doctorPages: number;
+
+  dashboardStats: AdminDashboardStats | null;
+  statsLoading: boolean;
+  statsError: string | null;
 
   loading: boolean;
   error: string | null;
@@ -23,6 +27,9 @@ const initialState: AdminState = {
   doctors: [],
   totalDoctors: 0,
   doctorPages: 0,
+  dashboardStats: null,
+  statsLoading: false,
+  statsError: null,
   loading: false,
   error: null,
 };
@@ -91,6 +98,20 @@ export const getDoctorsThunk = createAsyncThunk(
     }
   }
 );
+
+export const getDashboardStatsThunk = createAsyncThunk(
+  'admin/getDashboardStats',
+  async(_, {rejectWithValue}) => {
+    try {
+      return await adminApi.getDashboardStats();
+    } catch (error: unknown) {
+      const err = error as AxiosError<{ error?: string}>
+      return rejectWithValue(
+        err.response?.data?.error || "Failed to fetch dashbord statistics"
+      )
+    }
+  }
+)
 
 export const verifyDoctorThunk = createAsyncThunk(
   'admin/verifyDoctor',
@@ -197,6 +218,9 @@ const adminSlice = createSlice({
       state.totalDoctors = 0;
       state.doctorPages = 0;
       state.error = null;
+      state.dashboardStats = null;
+      state.statsLoading = false;
+      state.statsError = null;
     },
     clearAdminError: (state) => {
       state.error = null;
@@ -267,6 +291,21 @@ const adminSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       });
+    // __ get Dashbiard statistics________________
+
+    builder
+    .addCase(getDashboardStatsThunk.pending, (state) => {
+      state.statsLoading = true,
+      state.statsError = null
+    })
+    .addCase(getDashboardStatsThunk.fulfilled, (state, action) => {
+      state.statsLoading = false,
+      state.dashboardStats = action.payload;
+    })
+    .addCase(getDashboardStatsThunk.rejected,(state,action) => {
+      state.statsLoading = false,
+      state.statsError = action.payload as string;
+    })
 
     // ── Approve Doctor ─────────────────────────
     builder.addCase(approveDoctorThunk.fulfilled, (state, action) => {

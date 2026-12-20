@@ -2,10 +2,12 @@ import { Types } from "mongoose";
 import { IBaseRepository } from "../../base/IBase.repository.js";
 import { userData } from "../../../types/user.js";
 import { DoctorApplicationWithUser, DoctorStatus } from "../../../types/doctor.js";
+import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 export interface IAdminRepository extends IBaseRepository<userData> {
     findAdminByEmail(email: string): Promise<(userData & {
         _id: Types.ObjectId;
     }) | null>;
+    getDashboardStats(): Promise<AdminDashboardStatsDTO>;
     findAllUsers(page: number, limit: number): Promise<{
         users: (userData & {
             _id: Types.ObjectId;

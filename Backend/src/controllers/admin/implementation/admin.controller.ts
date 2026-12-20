@@ -206,4 +206,19 @@ export class AdminController implements IAdminController {
       this.handleError(error, req, res, "Failed to retrieve document URL.");
     }
   };
+
+  getDashboardStats = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const stats = await this.adminService.getDashboardStats();
+
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: "Dashboard statistics fetched successfully",
+        data: stats,
+      })
+    } catch (error: unknown) {
+      this.handleError(error,req,res,"failed to fetch dashhboard stats")
+    }
+    
+  }
 }

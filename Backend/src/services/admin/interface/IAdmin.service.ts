@@ -2,6 +2,7 @@ import { GetMappedDoctorsResponse, GetMappedUsersResponse } from "../../../dtos/
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
 import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
+import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 
 export type DocumentType =
   | "degreeCertificate"
@@ -27,4 +28,6 @@ export interface IAdminService {
     doctorId: string,
     documentType: DocumentType
   ): Promise<DocumentPresignedUrlDTO>;
+
+  getDashboardStats(): Promise<AdminDashboardStatsDTO>;
 }

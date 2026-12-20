@@ -2,6 +2,7 @@ import { GetMappedDoctorsResponse, GetMappedUsersResponse } from "../../../dtos/
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
 import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
+import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 export type DocumentType = "degreeCertificate" | "registrationCertificate" | "governmentId";
 export interface IAdminService {
     getAllUsers(page: number, limit: number): Promise<GetMappedUsersResponse>;
@@ -16,5 +17,6 @@ export interface IAdminService {
     unblockDoctor(doctorId: string): Promise<MessageResponseDTO>;
     deleteDoctor(doctorId: string): Promise<MessageResponseDTO>;
     getDoctorDocumentUrl(doctorId: string, documentType: DocumentType): Promise<DocumentPresignedUrlDTO>;
+    getDashboardStats(): Promise<AdminDashboardStatsDTO>;
 }
 //# sourceMappingURL=IAdmin.service.d.ts.map

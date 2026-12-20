@@ -1,5 +1,6 @@
 import axiosInstance from '@/shared/api/axiosInstance';
 import {
+  AdminDashboardStats,
   DocumentPresignedUrl,
   DocumentType,
   GetMappedDoctorsResponse,
@@ -10,6 +11,10 @@ export const adminApi = {
   getAllUsers: async (page: number, limit: number): Promise<getMappedUsersResponse> => {
     const res = await axiosInstance.get(`/admin/users?page=${page}&limit=${limit}`);
     return res.data;
+  },
+  getDashboardStats: async (): Promise<AdminDashboardStats> => {
+    const res = await axiosInstance.get('/admin/dashboard/stats');
+    return res.data.data
   },
 
   blockUser: async (userId: string): Promise<{ message: string }> => {
