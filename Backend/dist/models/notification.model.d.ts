@@ -1,5 +1,5 @@
 import mongoose, { Document } from "mongoose";
-export declare const NOTIFICATION_TYPES: readonly ["TEST_REQUESTED", "TEST_REPORT_SUBMITTED", "REPORT_REVIEWED", "ADDITIONAL_INFO_REQUIRED", "APPOINTMENT_SCHEDULED", "APPOINTMENT_UPDATED", "CONSULTATION_SHARED", "PRESCRIPTION_SHARED"];
+export declare const NOTIFICATION_TYPES: readonly ["TEST_REQUESTED", "TEST_REPORT_SUBMITTED", "REPORT_REVIEWED", "ADDITIONAL_INFO_REQUIRED", "APPOINTMENT_SCHEDULED", "APPOINTMENT_UPDATED", "CONSULTATION_SHARED", "PRESCRIPTION_SHARED", "FOLLOW_UP_RECOMMENDED", "PRIMARY_DOCTOR_REQUEST"];
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export interface INotificationDocument extends Document {
     userId: mongoose.Types.ObjectId;
@@ -14,6 +14,7 @@ export interface INotificationDocument extends Document {
         prescriptionId?: string;
         patientId?: string;
         doctorId?: string;
+        primaryRequestId?: string;
     };
     isRead: boolean;
     readAt?: Date | null;

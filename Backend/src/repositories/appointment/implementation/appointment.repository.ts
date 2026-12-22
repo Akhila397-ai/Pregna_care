@@ -10,31 +10,45 @@ import {
   IAppointmentRepository,
   RescheduleAppointmentRepoData,
 } from "../interface/IAppointment.repository.js";
+import { ConflictError } from "../../../shared/errors/AppError.js";
+
+const isDuplicateKeyError = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error as { code?: number }).code === 11000;
 
 @injectable()
 export class AppointmentRepository implements IAppointmentRepository {
   async createAppointment(data: CreateAppointmentData): Promise<IAppointmentDocument> {
-    const doc = await AppointmentModel.create({
-      patientId: new Types.ObjectId(data.patientId),
-      doctorId: new Types.ObjectId(data.doctorId),
-      doctorApplicationId: new Types.ObjectId(data.doctorApplicationId),
-      primaryDoctorRelationshipId: data.primaryDoctorRelationshipId
-        ? new Types.ObjectId(data.primaryDoctorRelationshipId)
-        : null,
-      appointmentDate: data.appointmentDate,
-      timeSlot: data.timeSlot.trim(),
-      appointmentType: data.appointmentType ?? 'consultation',
-      consultationMode: data.consultationMode ?? 'in_person',
-      status: data.status ?? 'pending',
-      initiatedBy: data.initiatedBy ?? 'patient',
-      reason: data.reason?.trim(),
-      followUpInstructions: data.followUpInstructions?.trim(),
-      recommendedTestsOrReports: data.recommendedTestsOrReports?.trim(),
-      additionalNotes: data.additionalNotes?.trim(),
-      recommendedNextVisitDate: data.recommendedNextVisitDate ?? null,
-      respondedAt: data.respondedAt ?? null,
-    });
-    return doc;
+    try {
+      const doc = await AppointmentModel.create({
+        patientId: new Types.ObjectId(data.patientId),
+        doctorId: new Types.ObjectId(data.doctorId),
+        doctorApplicationId: new Types.ObjectId(data.doctorApplicationId),
+        primaryDoctorRelationshipId: data.primaryDoctorRelationshipId
+          ? new Types.ObjectId(data.primaryDoctorRelationshipId)
+          : null,
+        appointmentDate: data.appointmentDate,
+        timeSlot: data.timeSlot.trim(),
+        appointmentType: data.appointmentType ?? 'consultation',
+        consultationMode: data.consultationMode ?? 'in_person',
+        status: data.status ?? 'pending',
+        initiatedBy: data.initiatedBy ?? 'patient',
+        reason: data.reason?.trim(),
+        followUpInstructions: data.followUpInstructions?.trim(),
+        recommendedTestsOrReports: data.recommendedTestsOrReports?.trim(),
+        additionalNotes: data.additionalNotes?.trim(),
+        recommendedNextVisitDate: data.recommendedNextVisitDate ?? null,
+        respondedAt: data.respondedAt ?? null,
+      });
+      return doc;
+    } catch (error: unknown) {
+      if (isDuplicateKeyError(error)) {
+        throw new ConflictError('This date and time slot is already booked.');
+      }
+      throw error;
+    }
   }
 
   async findPatientAppointments(patientId: string): Promise<IAppointmentDocument[]> {
@@ -106,14 +120,21 @@ export class AppointmentRepository implements IAppointmentRepository {
       setFields.rejectionReason = data.rejectionReason.trim();
     }
 
-    return await AppointmentModel.findOneAndUpdate(
-      { _id: aId, status: 'pending' },
-      { $set: setFields },
-      { new: true }
-    )
-      .populate('patientId', 'name email phone fullName lmpDate onboardingType')
-      .populate('doctorId', 'name email phone imageUrl')
-      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+    try {
+      return await AppointmentModel.findOneAndUpdate(
+        { _id: aId, status: 'pending' },
+        { $set: setFields },
+        { new: true }
+      )
+        .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+        .populate('doctorId', 'name email phone imageUrl')
+        .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+    } catch (error: unknown) {
+      if (isDuplicateKeyError(error)) {
+        throw new ConflictError('Another confirmed appointment already occupies this date and time slot.');
+      }
+      throw error;
+    }
   }
 
   async rescheduleAppointment(
@@ -143,20 +164,27 @@ export class AppointmentRepository implements IAppointmentRepository {
       setFields.additionalNotes = data.additionalNotes.trim();
     }
 
-    return await AppointmentModel.findOneAndUpdate(
-      {
-        _id: aId,
-        status: { $in: ['pending', 'confirmed', 'scheduled', 'rescheduled'] },
-      },
-      {
-        $set: setFields,
-        $push: { rescheduleHistory: data.historyEntry },
-      },
-      { new: true }
-    )
-      .populate('patientId', 'name email phone fullName lmpDate onboardingType')
-      .populate('doctorId', 'name email phone imageUrl')
-      .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+    try {
+      return await AppointmentModel.findOneAndUpdate(
+        {
+          _id: aId,
+          status: { $in: ['pending', 'confirmed', 'scheduled', 'rescheduled'] },
+        },
+        {
+          $set: setFields,
+          $push: { rescheduleHistory: data.historyEntry },
+        },
+        { new: true }
+      )
+        .populate('patientId', 'name email phone fullName lmpDate onboardingType')
+        .populate('doctorId', 'name email phone imageUrl')
+        .populate('doctorApplicationId', 'fullName specialization qualification experience clinicName clinicAddress profileImage consultationFee availability');
+    } catch (error: unknown) {
+      if (isDuplicateKeyError(error)) {
+        throw new ConflictError('The selected new date and time slot is already booked.');
+      }
+      throw error;
+    }
   }
 
   async completeAppointment(
@@ -180,8 +208,8 @@ export class AppointmentRepository implements IAppointmentRepository {
       setFields.prescriptionVisibility = prescriptionVisibility;
     }
 
-    return await AppointmentModel.findByIdAndUpdate(
-      aId,
+    return await AppointmentModel.findOneAndUpdate(
+      { _id: aId, status: { $in: ['scheduled', 'confirmed', 'rescheduled'] } },
       { $set: setFields },
       { new: true }
     )
@@ -205,8 +233,8 @@ export class AppointmentRepository implements IAppointmentRepository {
       setFields.cancelledBy = cancelledBy;
     }
 
-    return await AppointmentModel.findByIdAndUpdate(
-      aId,
+    return await AppointmentModel.findOneAndUpdate(
+      { _id: aId, status: { $in: ['pending', 'scheduled', 'confirmed', 'rescheduled'] } },
       { $set: setFields },
       { new: true }
     )

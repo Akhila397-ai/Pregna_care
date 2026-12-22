@@ -1,4 +1,7 @@
 import { DoctorStatus } from "../types/doctor.js";
+import type { TestRequestCategory, TestRequestPriority, TestRequestReviewStatus, TestRequestStatus } from "../models/testRequest.model.js";
+import type { MedicalRecordMimeType } from "../models/medicalRecord.model.js";
+import type { TestRequestSortOrder, TestRequestSummaryCountsDTO } from "./testRequest.dto.js";
 export interface IUserMappedData {
     _id: string;
     userId: string;
@@ -53,13 +56,11 @@ export interface IDoctorsMappedData {
         endTime: string;
     };
     profileImage?: string;
-    degreeCertificateUrl?: string;
-    registrationCertificateUrl?: string;
-    governmentIdUrl?: string;
     hasDegreeCertificate: boolean;
     hasRegistrationCertificate: boolean;
     hasGovernmentId: boolean;
     status: DoctorStatus;
+    rejectionReason?: string;
     verificationRemarks?: string;
     verifiedBy?: string;
     verifiedAt?: Date;
@@ -78,12 +79,81 @@ export interface VerifyDoctorDTO {
 export interface DocumentPresignedUrlDTO {
     url: string;
     expiresIn: number;
-    key: string;
+    storageMode?: "signed" | "stream";
 }
 export interface AdminDashboardStatsDTO {
     totalUsers: number;
     totalDoctors: number;
     pendingDoctors: number;
     approvedDoctors: number;
+}
+export type AdminTestRequestReportFilter = "uploaded" | "not_uploaded" | "awaiting_review" | "reviewed" | "additional_info_required";
+export interface AdminTestRequestFilterQueryDTO {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: TestRequestStatus;
+    reportStatus?: AdminTestRequestReportFilter;
+    sort: TestRequestSortOrder;
+}
+export interface AdminTestRequestSubmittedReportDTO {
+    medicalRecordId?: string;
+    originalFileName: string;
+    mimeType: MedicalRecordMimeType;
+    fileSize: number;
+    reportDate: string;
+    uploadedAt: string;
+}
+export interface AdminTestRequestReviewSummaryDTO {
+    reviewStatus: TestRequestReviewStatus;
+    additionalTestsRequired: boolean;
+    followUpRecommended: boolean;
+    sharedWithPatient: boolean;
+    sharedAt?: string | null;
+    reviewedBy: string;
+    reviewedAt: string;
+}
+export interface AdminTestRequestDTO {
+    id: string;
+    patientId: string;
+    patientName?: string;
+    doctorId: string;
+    doctorName?: string;
+    orderGroupId: string;
+    testName: string;
+    category: TestRequestCategory;
+    priority: TestRequestPriority;
+    requestedDate: string;
+    dueDate?: string | null;
+    status: TestRequestStatus;
+    reportUploaded: boolean;
+    reportCount: number;
+    reportSubmittedAt?: string | null;
+    reviewStatus?: TestRequestReviewStatus | null;
+    reviewedAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface AdminTestRequestDetailDTO extends AdminTestRequestDTO {
+    fastingRequired: boolean;
+    instructions?: string;
+    notes?: string;
+    submittedReports: AdminTestRequestSubmittedReportDTO[];
+    review?: AdminTestRequestReviewSummaryDTO | null;
+    reviewHistory: AdminTestRequestReviewSummaryDTO[];
+    cancelReason?: string;
+    cancelledAt?: string | null;
+}
+export interface PaginatedAdminTestRequestsDTO {
+    items: AdminTestRequestDTO[];
+    pagination: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+        hasNextPage: boolean;
+        hasPrevPage: boolean;
+    };
+    summary: TestRequestSummaryCountsDTO;
 }
 //# sourceMappingURL=admin.dto.d.ts.map

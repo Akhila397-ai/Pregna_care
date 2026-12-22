@@ -54,6 +54,7 @@ export interface IDoctorMappedData {
   };
   profileImage: string,
   status:               DoctorStatus;
+  rejectionReason?:     string;
   verificationRemarks?: string;
   verifiedBy?:          string;
   verifiedAt?:          Date;
@@ -99,7 +100,7 @@ export interface AdminLoginResponse {
 export interface DocumentPresignedUrl {
   url: string;
   expiresIn: number;
-  key: string;
+  storageMode?: 'signed' | 'stream';
 }
 
 export type DocumentType =
@@ -113,4 +114,184 @@ export interface AdminDashboardStats {
   totalDoctors: number;
   pendingDoctors: number;
   approvedDoctors: number;
+}
+
+export type AdminTestRequestStatus =
+  | 'REQUESTED'
+  | 'CANCELLED'
+  | 'AWAITING_REPORT'
+  | 'REPORT_SUBMITTED'
+  | 'ADDITIONAL_INFO_REQUIRED'
+  | 'REVIEWED';
+
+export type AdminTestRequestCategory =
+  | 'blood_test'
+  | 'ultrasound_scan'
+  | 'urine_test'
+  | 'other';
+
+export type AdminTestRequestPriority = 'routine' | 'urgent';
+
+export type AdminTestRequestReviewStatus =
+  | 'reviewed'
+  | 'additional_info_required';
+
+export type AdminTestRequestReportFilter =
+  | 'uploaded'
+  | 'not_uploaded'
+  | 'awaiting_review'
+  | 'reviewed'
+  | 'additional_info_required';
+
+export interface AdminTestRequestQuery {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: AdminTestRequestStatus;
+  reportStatus?: AdminTestRequestReportFilter;
+  sort: 'newest' | 'oldest';
+}
+
+export interface AdminTestRequestSubmittedReport {
+  medicalRecordId?: string;
+  originalFileName: string;
+  mimeType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  fileSize: number;
+  reportDate: string;
+  uploadedAt: string;
+}
+
+export interface AdminTestRequestReviewSummary {
+  reviewStatus: AdminTestRequestReviewStatus;
+  additionalTestsRequired: boolean;
+  followUpRecommended: boolean;
+  sharedWithPatient: boolean;
+  sharedAt?: string | null;
+  reviewedBy: string;
+  reviewedAt: string;
+}
+
+export interface AdminTestRequestItem {
+  id: string;
+  patientId: string;
+  patientName?: string;
+  doctorId: string;
+  doctorName?: string;
+  orderGroupId: string;
+  testName: string;
+  category: AdminTestRequestCategory;
+  priority: AdminTestRequestPriority;
+  requestedDate: string;
+  dueDate?: string | null;
+  status: AdminTestRequestStatus;
+  reportUploaded: boolean;
+  reportCount: number;
+  reportSubmittedAt?: string | null;
+  reviewStatus?: AdminTestRequestReviewStatus | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTestRequestDetail extends AdminTestRequestItem {
+  fastingRequired: boolean;
+  instructions?: string;
+  notes?: string;
+  submittedReports: AdminTestRequestSubmittedReport[];
+  review?: AdminTestRequestReviewSummary | null;
+  reviewHistory: AdminTestRequestReviewSummary[];
+  cancelReason?: string;
+  cancelledAt?: string | null;
+}
+
+export interface AdminTestRequestSummaryCounts {
+  total: number;
+  requested: number;
+  reportSubmitted: number;
+  additionalInfoRequired: number;
+  reviewed: number;
+  urgent: number;
+  cancelled: number;
+}
+
+export interface PaginatedAdminTestRequestsResponse {
+  items: AdminTestRequestItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  summary: AdminTestRequestSummaryCounts;
+}
+
+export type AdminDoctorReportReason =
+  | 'unprofessional_behavior'
+  | 'missed_appointment'
+  | 'incorrect_prescription'
+  | 'billing_issue'
+  | 'other';
+
+export type AdminDoctorReportStatus =
+  | 'submitted'
+  | 'under_investigation'
+  | 'resolved';
+
+export interface AdminDoctorReportItem {
+  id: string;
+  patientId: string;
+  doctorId: string;
+  appointmentId?: string;
+  reason: AdminDoctorReportReason;
+  description: string;
+  status: AdminDoctorReportStatus;
+  adminRemarks?: string;
+  patientName?: string;
+  patientEmail?: string;
+  doctorName?: string;
+  doctorEmail?: string;
+  appointmentDate?: string;
+  appointmentTimeSlot?: string;
+  appointmentStatus?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AdminDoctorReportQuery {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: AdminDoctorReportStatus;
+  reason?: AdminDoctorReportReason;
+  sort: 'newest' | 'oldest';
+}
+
+export interface AdminDoctorReportSummaryCounts {
+  total: number;
+  submitted: number;
+  underInvestigation: number;
+  resolved: number;
+}
+
+export interface PaginatedAdminDoctorReportsResponse {
+  items: AdminDoctorReportItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  summary: AdminDoctorReportSummaryCounts;
+}
+
+export interface ResolveDoctorReportPayload {
+  reportId: string;
+  adminRemarks: string;
+  status?: 'under_investigation' | 'resolved';
 }

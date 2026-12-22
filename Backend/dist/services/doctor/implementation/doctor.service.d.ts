@@ -12,13 +12,14 @@ import type { IStorageService } from '../../storage/interface/IStorage.service.j
 import type { INotificationService } from '../../notification/interface/INotification.service.js';
 import type { IDoctorService } from '../interface/IDoctor.service.js';
 import type { MedicalRecordFilterQueryDTO } from '../../../dtos/medicalRecord.dto.js';
-import { DoctorApplyDTO, DoctorDashboardDTO, GetVerifiedDoctorsResponseDTO, BookAppointmentDTO, DoctorScheduleAppointmentDTO, RespondAppointmentRequestDTO, RescheduleAppointmentDTO, AppointmentDTO, CompleteAppointmentDTO, CancelAppointmentDTO, PatientPrimaryDoctorStatusDTO, PrimaryDoctorRelationshipDTO, RequestPrimaryDoctorDTO, RespondPrimaryDoctorRequestDTO, SubmitDoctorReportDTO, DoctorReportDTO, UpdatePrimaryDoctorConsentDTO, DoctorPatientsQueryDTO, PaginatedDoctorPatientsDTO, DoctorPatientProfileOverviewDTO, DoctorPatientMedicalRecordsResponseDTO, DoctorPatientConsultationsResponseDTO, DoctorPatientCareTimelineItemDTO } from '../../../dtos/doctor.dto.js';
+import { DoctorApplyDTO, DoctorDashboardDTO, DoctorStatusResponseDTO, UpdateDoctorProfileDTO, UpdateDoctorProfileResponseDTO, GetVerifiedDoctorsResponseDTO, BookAppointmentDTO, DoctorScheduleAppointmentDTO, RespondAppointmentRequestDTO, RescheduleAppointmentDTO, AppointmentDTO, CompleteAppointmentDTO, CancelAppointmentDTO, PatientPrimaryDoctorStatusDTO, PrimaryDoctorRelationshipDTO, RequestPrimaryDoctorDTO, RespondPrimaryDoctorRequestDTO, SubmitDoctorReportDTO, DoctorReportDTO, AdminDoctorReportFilterQueryDTO, PaginatedDoctorReportsDTO, UpdatePrimaryDoctorConsentDTO, DoctorPatientsQueryDTO, PaginatedDoctorPatientsDTO, DoctorPatientProfileOverviewDTO, DoctorPatientMedicalRecordsResponseDTO, DoctorPatientConsultationsResponseDTO, DoctorPatientCareTimelineItemDTO } from '../../../dtos/doctor.dto.js';
 export interface UploadFiles {
     profileImage?: Express.Multer.File[];
     degreeCertificate?: Express.Multer.File[];
     registrationCertificate?: Express.Multer.File[];
     governmentId?: Express.Multer.File[];
 }
+export type DoctorVerificationDocumentType = 'degreeCertificate' | 'registrationCertificate' | 'governmentId';
 export declare class DoctorService implements IDoctorService {
     private doctorRepository;
     private userRepository;
@@ -38,9 +39,21 @@ export declare class DoctorService implements IDoctorService {
         message: "Your doctor application has been submitted and is awaiting review.";
         application: import("../../../dtos/doctor.dto.js").DoctorApplicationDTO;
     }>;
-    getMyStatus(userId: string): Promise<import("../../../dtos/doctor.dto.js").DoctorStatusResponseDTO>;
+    resubmitDocuments(userId: string, files: UploadFiles): Promise<DoctorStatusResponseDTO>;
+    getMyStatus(userId: string): Promise<DoctorStatusResponseDTO>;
+    getMyVerificationDocumentFile(userId: string, documentType: DoctorVerificationDocumentType): Promise<{
+        stream: import("node:stream").Readable;
+        mimeType: string;
+        fileName: string;
+        fileSize: number | undefined;
+    }>;
     getMyDashboard(userId: string): Promise<DoctorDashboardDTO>;
+    updateMyProfile(doctorId: string, data: UpdateDoctorProfileDTO, profileImageFile?: Express.Multer.File): Promise<UpdateDoctorProfileResponseDTO>;
     getVerifiedDoctors(): Promise<GetVerifiedDoctorsResponseDTO>;
+    private readonly _slotLocks;
+    private _withDoctorSlotLock;
+    private _parseTimeToMinutes;
+    private _validateSlotWithinAvailability;
     private _parseAppointmentDateNotInPast;
     private _createPatientAppointmentRequest;
     bookAppointment(patientId: string, data: BookAppointmentDTO): Promise<AppointmentDTO>;
@@ -49,7 +62,7 @@ export declare class DoctorService implements IDoctorService {
     getPatientAppointments(patientId: string): Promise<AppointmentDTO[]>;
     getDoctorAppointments(doctorId: string): Promise<AppointmentDTO[]>;
     respondToAppointmentRequest(doctorId: string, appointmentId: string, data: RespondAppointmentRequestDTO): Promise<AppointmentDTO>;
-    rescheduleAppointment(doctorId: string, appointmentId: string, data: RescheduleAppointmentDTO): Promise<AppointmentDTO>;
+    rescheduleAppointment(actorId: string, appointmentId: string, data: RescheduleAppointmentDTO, rescheduledBy?: 'patient' | 'doctor'): Promise<AppointmentDTO>;
     completeAppointment(doctorId: string, appointmentId: string, data: CompleteAppointmentDTO): Promise<AppointmentDTO>;
     cancelAppointment(userId: string, appointmentId: string, data: CancelAppointmentDTO, cancelledBy?: 'patient' | 'doctor' | 'admin'): Promise<AppointmentDTO>;
     getPatientPrimaryDoctor(patientId: string): Promise<PatientPrimaryDoctorStatusDTO>;
@@ -74,8 +87,11 @@ export declare class DoctorService implements IDoctorService {
     getMyPatientConsultations(doctorId: string, patientId: string): Promise<DoctorPatientConsultationsResponseDTO>;
     getMyPatientCareTimeline(doctorId: string, patientId: string): Promise<DoctorPatientCareTimelineItemDTO[]>;
     submitDoctorReport(patientId: string, data: SubmitDoctorReportDTO): Promise<DoctorReportDTO>;
-    getDoctorReports(status?: string): Promise<DoctorReportDTO[]>;
-    resolveDoctorReport(reportId: string, adminRemarks: string, adminUserId: string): Promise<DoctorReportDTO>;
+    getDoctorReports(query: AdminDoctorReportFilterQueryDTO): Promise<PaginatedDoctorReportsDTO>;
+    getDoctorReportById(reportId: string): Promise<DoctorReportDTO>;
+    resolveDoctorReport(reportId: string, adminRemarks: string, adminUserId: string, status?: 'under_investigation' | 'resolved'): Promise<DoctorReportDTO>;
+    private _resolveStoredProvider;
+    private _cleanupObjectsSafely;
     private _resolvePresignedUrls;
 }
 //# sourceMappingURL=doctor.service.d.ts.map

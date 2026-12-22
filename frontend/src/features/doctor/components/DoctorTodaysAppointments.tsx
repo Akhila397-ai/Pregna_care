@@ -4,6 +4,10 @@ import { Appointment } from '../types/doctor.types';
 interface DoctorTodaysAppointmentsProps {
   appointments: Appointment[];
   loading?: boolean;
+  respondingAppointmentId?: string | null;
+  onAcceptRequest?: (appointment: Appointment) => void;
+  onRejectRequest?: (appointment: Appointment) => void;
+  onRescheduleAppointment?: (appointment: Appointment) => void;
   onOpenCompleteModal: (appointment: Appointment) => void;
   onCancelAppointment: (appointment: Appointment) => void;
   onViewAll: () => void;
@@ -12,6 +16,10 @@ interface DoctorTodaysAppointmentsProps {
 export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> = ({
   appointments,
   loading,
+  respondingAppointmentId = null,
+  onAcceptRequest,
+  onRejectRequest,
+  onRescheduleAppointment,
   onOpenCompleteModal,
   onCancelAppointment,
   onViewAll,
@@ -217,9 +225,44 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
                   </div>
                 </div>
 
-                {/* Right: Actions */}
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                  {(apt.status === 'scheduled' || apt.status === 'confirmed' || apt.status === 'rescheduled') && (
+                {/* Right: Status-Gated Actions */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
+                  {apt.status === 'pending' && (
+                    <>
+                      {onAcceptRequest && (
+                        <button
+                          type="button"
+                          disabled={respondingAppointmentId === apt.id}
+                          onClick={() => onAcceptRequest(apt)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-2xs transition cursor-pointer"
+                        >
+                          {respondingAppointmentId === apt.id ? 'Updating...' : 'Accept'}
+                        </button>
+                      )}
+                      {onRescheduleAppointment && (
+                        <button
+                          type="button"
+                          onClick={() => onRescheduleAppointment(apt)}
+                          className="px-3 py-1.5 rounded-xl border border-violet-500/30 text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 text-xs font-bold transition cursor-pointer"
+                        >
+                          Reschedule
+                        </button>
+                      )}
+                      {onRejectRequest && (
+                        <button
+                          type="button"
+                          disabled={respondingAppointmentId === apt.id}
+                          onClick={() => onRejectRequest(apt)}
+                          className="px-3 py-1.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 text-xs font-bold transition cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {(apt.status === 'scheduled' ||
+                    apt.status === 'confirmed' ||
+                    apt.status === 'rescheduled') && (
                     <>
                       <button
                         type="button"
@@ -229,6 +272,15 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
                         <span>📝</span>
                         <span>Complete</span>
                       </button>
+                      {onRescheduleAppointment && (
+                        <button
+                          type="button"
+                          onClick={() => onRescheduleAppointment(apt)}
+                          className="px-3 py-2 rounded-xl border border-violet-500/30 text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 text-xs font-bold transition cursor-pointer"
+                        >
+                          Reschedule
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onCancelAppointment(apt)}
@@ -238,15 +290,6 @@ export const DoctorTodaysAppointments: React.FC<DoctorTodaysAppointmentsProps> =
                         Cancel
                       </button>
                     </>
-                  )}
-                  {apt.status === 'completed' && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenCompleteModal(apt)}
-                      className="px-3 py-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] text-xs font-bold text-[var(--text-secondary)] transition cursor-pointer"
-                    >
-                      Edit Notes
-                    </button>
                   )}
                 </div>
               </div>

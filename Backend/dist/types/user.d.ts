@@ -19,6 +19,7 @@ export interface userData {
     isBlocked: boolean;
     isVerified: boolean;
     isDeleted: boolean;
+    pushNotificationsEnabled?: boolean;
     createdAt: Date;
     updatedAt: Date;
     imageUrl: string;
@@ -32,5 +33,7 @@ export interface userData {
     primaryDoctorId?: any;
     refreshToken?: string;
     refreshTokenHash?: string;
+    passwordResetTokenHash?: string;
+    passwordResetExpiresAt?: Date;
 }
 //# sourceMappingURL=user.d.ts.map

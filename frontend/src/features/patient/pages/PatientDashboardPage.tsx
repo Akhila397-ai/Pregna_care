@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authApi } from '@/features/auth/api/auth.api';
 import { doctorApi } from '@/features/doctor/api/doctor.api';
-import { PatientPlaceholderView } from '../components/PatientPlaceholderView';
 import {
   OnboardingType,
   PregnancyDetailsResponse,
@@ -22,6 +21,7 @@ import { PregnancyProgressCard } from '../components/PregnancyProgressCard';
 import { ExploreArticlesHub } from '../components/ExploreArticlesHub';
 import { DoctorDiscoveryCard } from '../components/DoctorDiscoveryCard';
 import { PatientProfileView } from '../components/PatientProfileView';
+import { PatientSettingsView } from '../components/PatientSettingsView';
 import { PrimaryDoctorCareCard } from '../components/PrimaryDoctorCareCard';
 import { NextDoctorVisitCard } from '../components/NextDoctorVisitCard';
 import { PatientNotificationsView } from '../components/PatientNotificationsView';
@@ -571,6 +571,9 @@ const PatientDashboardPage: React.FC = () => {
             <div className="animate-in fade-in duration-200">
               <PregnancyProgressCard
                 pregnancyData={pregnancyData}
+                appointments={appointments}
+                loadingAppointments={loadingAppointments}
+                primaryDoctorStatus={primaryDoctorStatus}
                 onOpenLmpModal={() => setIsLmpModalOpen(true)}
               />
             </div>
@@ -611,6 +614,7 @@ const PatientDashboardPage: React.FC = () => {
                 onOpenSwitchModal={() => setIsSwitchModalOpen(true)}
                 onOpenSOSModal={() => setIsSOSModalOpen(true)}
                 onOpenLmpModal={() => setIsLmpModalOpen(true)}
+                onOpenSettings={() => navigate('/dashboard/settings')}
               />
             </div>
           )}
@@ -676,7 +680,13 @@ const PatientDashboardPage: React.FC = () => {
             />
           )}
           {viewMode === 'settings' && (
-            <PatientPlaceholderView title="Settings" description="Account, password and notification preferences." />
+            <PatientSettingsView
+              onOpenSwitchModal={() => setIsSwitchModalOpen(true)}
+              onOpenSOSModal={() => setIsSOSModalOpen(true)}
+              onOpenLmpModal={() => setIsLmpModalOpen(true)}
+              onOpenDoctors={() => navigate('/dashboard/doctors')}
+              onOpenCare={() => navigate('/dashboard/care')}
+            />
           )}
         </main>
 

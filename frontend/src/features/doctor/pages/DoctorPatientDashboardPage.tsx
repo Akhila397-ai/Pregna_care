@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { notificationApi } from '@/features/notifications/api/notification.api';
 import { useDoctor } from '../hooks/useDoctor';
 import { doctorApi } from '../api/doctor.api';
 import { DoctorSidebar, DoctorNavTab } from '../components/DoctorSidebar';
@@ -140,14 +141,19 @@ const extractErrorMessage = (err: unknown, fallback: string): string =>
 
 const DoctorPatientDashboardPage: React.FC = () => {
   const { patientId = '' } = useParams<{ patientId: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const { dashboard, logout, fetchDashboard } = useDoctor();
 
   // Shell & tab state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<PatientChartTab>('overview');
+  const [activeTab, setActiveTab] = useState<PatientChartTab>(() => {
+    const requestedTab = (location.state as { activeTab?: PatientChartTab } | null)?.activeTab;
+    return requestedTab ?? 'overview';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingPrimaryCount, setPendingPrimaryCount] = useState(0);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   // Banner feedback
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
@@ -271,6 +277,12 @@ const DoctorPatientDashboardPage: React.FC = () => {
     void doctorApi
       .getDoctorPrimaryRequests('pending')
       .then((res) => setPendingPrimaryCount(res.data?.length ?? 0))
+      .catch(() => {
+        /* non-blocking badge */
+      });
+    void notificationApi
+      .getMyNotifications()
+      .then((res) => setUnreadNotificationCount(res.unreadCount ?? 0))
       .catch(() => {
         /* non-blocking badge */
       });
@@ -936,6 +948,7 @@ const DoctorPatientDashboardPage: React.FC = () => {
         onClose={() => setIsSidebarOpen(false)}
         dashboard={dashboard}
         pendingPrimaryCount={pendingPrimaryCount}
+        unreadNotificationCount={unreadNotificationCount}
         onLogout={logout}
       />
 
@@ -945,8 +958,8 @@ const DoctorPatientDashboardPage: React.FC = () => {
           onOpenSidebar={() => setIsSidebarOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          notificationCount={pendingPrimaryCount}
-          onOpenNotifications={() => handleSidebarNavigation('primary_requests')}
+          notificationCount={unreadNotificationCount}
+          onOpenNotifications={() => handleSidebarNavigation('notifications')}
           dashboard={dashboard}
           onLogout={logout}
         />

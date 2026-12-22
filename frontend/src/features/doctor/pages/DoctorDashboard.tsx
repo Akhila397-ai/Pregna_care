@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useDoctor } from '../hooks/useDoctor';
 import { doctorApi } from '../api/doctor.api';
 import {
   Appointment,
+  DoctorPatientSummary,
+  DoctorScheduleAppointmentRequest,
   PrimaryDoctorRelationship,
+  RescheduleAppointmentRequest,
 } from '../types/doctor.types';
+import { getAuthErrorMessage } from '@/app/store/slices/auth.slice';
 import { DoctorSidebar, DoctorNavTab } from '../components/DoctorSidebar';
 import { DoctorNavbar } from '../components/DoctorNavbar';
 import { DoctorSummaryStats } from '../components/DoctorSummaryStats';
@@ -13,36 +17,91 @@ import { DoctorTodaysAppointments } from '../components/DoctorTodaysAppointments
 import { DoctorUpcomingAppointments } from '../components/DoctorUpcomingAppointments';
 import { DoctorAlertsPanel } from '../components/DoctorAlertsPanel';
 import { DoctorCompleteConsultationModal, ConsultationCompletionOptions } from '../components/DoctorCompleteConsultationModal';
+import {
+  DoctorScheduleAppointmentModal,
+  PatientPregnancyContext,
+} from '../components/DoctorScheduleAppointmentModal';
 import { DoctorTestsScansView } from '@/features/tests/components/DoctorTestsScansView';
 import { DoctorCareManagementView } from '@/features/care/components/DoctorCareManagementView';
 import { DoctorPrimaryRequestsView } from '../components/DoctorPrimaryRequestsView';
 import { DoctorMyPatientsView } from '../components/DoctorMyPatientsView';
+import { DoctorProfileView } from '../components/DoctorProfileView';
+import { DoctorNotificationsView } from '../components/DoctorNotificationsView';
+import { DoctorSettingsView } from '../components/DoctorSettingsView';
+import { DoctorMedicalRecordsView } from '../components/DoctorMedicalRecordsView';
+import { DoctorHelpView } from '../components/DoctorHelpView';
+import { notificationApi } from '@/features/notifications/api/notification.api';
 import { careApi } from '@/features/care/api/care.api';
+
+const VALID_DOCTOR_TABS: ReadonlySet<DoctorNavTab> = new Set([
+  'dashboard',
+  'appointments',
+  'primary_requests',
+  'patients',
+  'care',
+  'tests',
+  'records',
+  'notifications',
+  'reports',
+  'profile',
+  'settings',
+  'help',
+]);
 
 const DoctorDashboardPage: React.FC = () => {
   const location = useLocation();
-  const { dashboard, loading, logout, fetchDashboard } = useDoctor();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { dashboard, loading, updatingProfile, logout, fetchDashboard, updateProfile } =
+    useDoctor();
 
-  // Navigation and layout state
+  // Navigation and layout state (synced with ?tab= URL query so refresh preserves tab)
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<DoctorNavTab>('dashboard');
+  const tabParam = searchParams.get('tab');
+  const activeTab: DoctorNavTab =
+    tabParam && VALID_DOCTOR_TABS.has(tabParam as DoctorNavTab)
+      ? (tabParam as DoctorNavTab)
+      : 'dashboard';
+
+  const setActiveTab = useCallback(
+    (tab: DoctorNavTab) => {
+      if (tab === 'dashboard') {
+        setSearchParams({});
+      } else {
+        setSearchParams({ tab });
+      }
+    },
+    [setSearchParams]
+  );
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTestsPatientId, setSelectedTestsPatientId] = useState<string>('');
   const [selectedCarePatientId, setSelectedCarePatientId] = useState<string>('');
 
   // Live Backend Data
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [primaryPatients, setPrimaryPatients] = useState<DoctorPatientSummary[]>([]);
   const [primaryRequests, setPrimaryRequests] = useState<PrimaryDoctorRelationship[]>([]);
   const [activePrimaryPatientsCount, setActivePrimaryPatientsCount] = useState<number>(0);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState<number>(0);
   const [loadingData, setLoadingData] = useState<boolean>(true);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [appointmentTabFilter, setAppointmentTabFilter] = useState<
+    'all' | 'pending' | 'upcoming' | 'completed' | 'closed'
+  >('all');
 
   // Modals state
   const [activeCompletingAppointment, setActiveCompletingAppointment] = useState<Appointment | null>(null);
   const [cancelingAppointment, setCancelingAppointment] = useState<Appointment | null>(null);
   const [cancelReason, setCancelReason] = useState<string>('');
   const [isCanceling, setIsCanceling] = useState<boolean>(false);
+  const [rejectingAppointment, setRejectingAppointment] = useState<Appointment | null>(null);
+  const [rejectionReason, setRejectionReason] = useState<string>('');
+  const [respondingAppointmentId, setRespondingAppointmentId] = useState<string | null>(null);
+  const [showScheduleAppointmentModal, setShowScheduleAppointmentModal] = useState<boolean>(false);
+  const [reschedulingAppointment, setReschedulingAppointment] = useState<Appointment | null>(null);
+  const [savingAppointment, setSavingAppointment] = useState<boolean>(false);
+  const [appointmentModalError, setAppointmentModalError] = useState<string | null>(null);
 
   // Decline primary doctor request state
   const [decliningRequestId, setDecliningRequestId] = useState<string | null>(null);
@@ -54,8 +113,11 @@ const DoctorDashboardPage: React.FC = () => {
       selectedCarePatientId?: string;
       selectedTestsPatientId?: string;
     } | null;
-    if (state?.activeTab) {
-      setActiveTab(state.activeTab);
+    if (state?.activeTab && VALID_DOCTOR_TABS.has(state.activeTab)) {
+      setSearchParams(
+        state.activeTab === 'dashboard' ? {} : { tab: state.activeTab },
+        { replace: true }
+      );
     }
     if (state?.selectedCarePatientId) {
       setSelectedCarePatientId(state.selectedCarePatientId);
@@ -63,15 +125,16 @@ const DoctorDashboardPage: React.FC = () => {
     if (state?.selectedTestsPatientId) {
       setSelectedTestsPatientId(state.selectedTestsPatientId);
     }
-  }, [location.state]);
+  }, [location.state, setSearchParams]);
 
   const loadDoctorData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [aptsRes, reqsRes, patientsRes] = await Promise.allSettled([
+      const [aptsRes, reqsRes, patientsRes, notifRes] = await Promise.allSettled([
         doctorApi.getDoctorAppointments(),
         doctorApi.getDoctorPrimaryRequests(),
-        doctorApi.getMyPrimaryPatients({ page: 1, limit: 1 }),
+        doctorApi.getMyPrimaryPatients({ page: 1, limit: 100 }),
+        notificationApi.getMyNotifications(),
       ]);
       if (aptsRes.status === 'fulfilled') {
         setAppointments(aptsRes.value.data || []);
@@ -80,7 +143,11 @@ const DoctorDashboardPage: React.FC = () => {
         setPrimaryRequests(reqsRes.value.data || []);
       }
       if (patientsRes.status === 'fulfilled') {
+        setPrimaryPatients(patientsRes.value.data?.items || []);
         setActivePrimaryPatientsCount(patientsRes.value.data?.trimesterCounts?.all ?? 0);
+      }
+      if (notifRes.status === 'fulfilled') {
+        setUnreadNotificationCount(notifRes.value.unreadCount ?? 0);
       }
     } catch (err) {
       console.error('Failed to load doctor dashboard data:', err);
@@ -165,6 +232,47 @@ const DoctorDashboardPage: React.FC = () => {
     ).length;
   }, [appointments]);
 
+  const schedulePatientOptions = useMemo<PatientPregnancyContext[]>(() => {
+    return primaryPatients.map((p) => ({
+      patientId: p.patientId,
+      patientName: p.name,
+      sharePregnancyDetails: p.sharePregnancyDetails,
+      pregnancyWeek: p.pregnancyWeek,
+      pregnancyDay: p.pregnancyDay,
+      trimester: p.trimester,
+      lmpDate: p.lmpDate,
+      edd: p.edd,
+    }));
+  }, [primaryPatients]);
+
+  const filteredTabAppointments = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return appointments.filter((apt) => {
+      if (
+        query &&
+        !(apt.patientName || '').toLowerCase().includes(query) &&
+        !(apt.patientEmail || '').toLowerCase().includes(query) &&
+        !(apt.reason || '').toLowerCase().includes(query) &&
+        !(apt.timeSlot || '').toLowerCase().includes(query)
+      ) {
+        return false;
+      }
+      if (appointmentTabFilter === 'pending') return apt.status === 'pending';
+      if (appointmentTabFilter === 'upcoming') {
+        return (
+          apt.status === 'scheduled' ||
+          apt.status === 'confirmed' ||
+          apt.status === 'rescheduled'
+        );
+      }
+      if (appointmentTabFilter === 'completed') return apt.status === 'completed';
+      if (appointmentTabFilter === 'closed') {
+        return apt.status === 'cancelled' || apt.status === 'rejected';
+      }
+      return true;
+    });
+  }, [appointments, appointmentTabFilter, searchQuery]);
+
   // Complete consultation handler
   const handleSaveConsultation = async (
     appointmentId: string,
@@ -196,26 +304,102 @@ const DoctorDashboardPage: React.FC = () => {
       }
 
       setFeedbackMessage('Consultation record updated and marked as completed!');
-      loadDoctorData();
+      await loadDoctorData();
       setTimeout(() => setFeedbackMessage(null), 5000);
+    }
+  };
+
+  // Accept / Reject pending appointment request
+  const handleRespondAppointmentRequest = async (
+    appointmentId: string,
+    action: 'accept' | 'reject',
+    reasonText?: string
+  ) => {
+    setErrorBanner(null);
+    setRespondingAppointmentId(appointmentId);
+    try {
+      await doctorApi.respondToAppointmentRequest(appointmentId, {
+        action,
+        rejectionReason: reasonText?.trim() || undefined,
+      });
+      setRejectingAppointment(null);
+      setRejectionReason('');
+      setFeedbackMessage(
+        action === 'accept'
+          ? 'Appointment request accepted and patient notified.'
+          : 'Appointment request declined and patient notified.'
+      );
+      await loadDoctorData();
+      setTimeout(() => setFeedbackMessage(null), 5000);
+    } catch (err: unknown) {
+      setErrorBanner(
+        getAuthErrorMessage(err, 'Unable to update appointment request.')
+      );
+    } finally {
+      setRespondingAppointmentId(null);
+    }
+  };
+
+  // Doctor schedule & reschedule handlers
+  const handleScheduleDoctorAppointment = async (
+    payload: DoctorScheduleAppointmentRequest
+  ) => {
+    setSavingAppointment(true);
+    setAppointmentModalError(null);
+    try {
+      await doctorApi.scheduleDoctorAppointment(payload);
+      setShowScheduleAppointmentModal(false);
+      setFeedbackMessage('Appointment scheduled and patient notified.');
+      await loadDoctorData();
+      setTimeout(() => setFeedbackMessage(null), 5000);
+    } catch (err: unknown) {
+      setAppointmentModalError(
+        getAuthErrorMessage(err, 'Unable to schedule appointment.')
+      );
+    } finally {
+      setSavingAppointment(false);
+    }
+  };
+
+  const handleRescheduleAppointment = async (
+    appointmentId: string,
+    payload: RescheduleAppointmentRequest
+  ) => {
+    setSavingAppointment(true);
+    setAppointmentModalError(null);
+    try {
+      await doctorApi.rescheduleAppointment(appointmentId, payload);
+      setReschedulingAppointment(null);
+      setFeedbackMessage('Appointment rescheduled and patient notified.');
+      await loadDoctorData();
+      setTimeout(() => setFeedbackMessage(null), 5000);
+    } catch (err: unknown) {
+      setAppointmentModalError(
+        getAuthErrorMessage(err, 'Unable to reschedule appointment.')
+      );
+    } finally {
+      setSavingAppointment(false);
     }
   };
 
   // Cancel appointment handler
   const handleCancelSubmit = async () => {
     if (!cancelingAppointment) return;
+    setErrorBanner(null);
     setIsCanceling(true);
     try {
       await doctorApi.cancelAppointment(cancelingAppointment.id, {
         cancelReason: cancelReason.trim() || undefined,
       });
-      setFeedbackMessage('Appointment cancelled.');
+      setFeedbackMessage('Appointment cancelled and patient notified.');
       setCancelingAppointment(null);
       setCancelReason('');
-      loadDoctorData();
+      await loadDoctorData();
       setTimeout(() => setFeedbackMessage(null), 5000);
-    } catch (err) {
-      console.error('Cancel appointment error:', err);
+    } catch (err: unknown) {
+      setErrorBanner(
+        getAuthErrorMessage(err, 'Unable to cancel appointment.')
+      );
     } finally {
       setIsCanceling(false);
     }
@@ -251,9 +435,9 @@ const DoctorDashboardPage: React.FC = () => {
       };
       setErrorBanner(
         axiosErr?.response?.data?.error ||
-          axiosErr?.response?.data?.message ||
-          axiosErr?.userFriendlyMessage ||
-          'Unable to process primary doctor request.'
+        axiosErr?.response?.data?.message ||
+        axiosErr?.userFriendlyMessage ||
+        'Unable to process primary doctor request.'
       );
       setDecliningRequestId(null);
     }
@@ -280,6 +464,7 @@ const DoctorDashboardPage: React.FC = () => {
         onClose={() => setIsSidebarOpen(false)}
         dashboard={dashboard}
         pendingPrimaryCount={primaryRequests.length}
+        unreadNotificationCount={unreadNotificationCount}
         onLogout={logout}
       />
 
@@ -290,8 +475,8 @@ const DoctorDashboardPage: React.FC = () => {
           onOpenSidebar={() => setIsSidebarOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          notificationCount={primaryRequests.length}
-          onOpenNotifications={() => setActiveTab('primary_requests')}
+          notificationCount={unreadNotificationCount}
+          onOpenNotifications={() => setActiveTab('notifications')}
           dashboard={dashboard}
           onLogout={logout}
         />
@@ -424,6 +609,18 @@ const DoctorDashboardPage: React.FC = () => {
                 <DoctorTodaysAppointments
                   appointments={todayAppointments}
                   loading={loadingData}
+                  respondingAppointmentId={respondingAppointmentId}
+                  onAcceptRequest={(apt) =>
+                    void handleRespondAppointmentRequest(apt.id, 'accept')
+                  }
+                  onRejectRequest={(apt) => {
+                    setRejectingAppointment(apt);
+                    setRejectionReason('');
+                  }}
+                  onRescheduleAppointment={(apt) => {
+                    setAppointmentModalError(null);
+                    setReschedulingAppointment(apt);
+                  }}
                   onOpenCompleteModal={(apt) => setActiveCompletingAppointment(apt)}
                   onCancelAppointment={(apt) => setCancelingAppointment(apt)}
                   onViewAll={() => setActiveTab('appointments')}
@@ -433,6 +630,22 @@ const DoctorDashboardPage: React.FC = () => {
                 <DoctorUpcomingAppointments
                   appointments={upcomingAppointments}
                   loading={loadingData}
+                  respondingAppointmentId={respondingAppointmentId}
+                  onAcceptRequest={(apt) =>
+                    void handleRespondAppointmentRequest(apt.id, 'accept')
+                  }
+                  onRejectRequest={(apt) => {
+                    setRejectingAppointment(apt);
+                    setRejectionReason('');
+                  }}
+                  onRescheduleAppointment={(apt) => {
+                    setAppointmentModalError(null);
+                    setReschedulingAppointment(apt);
+                  }}
+                  onScheduleNew={() => {
+                    setAppointmentModalError(null);
+                    setShowScheduleAppointmentModal(true);
+                  }}
                   onOpenCompleteModal={(apt) => setActiveCompletingAppointment(apt)}
                   onCancelAppointment={(apt) => setCancelingAppointment(apt)}
                   onViewAll={() => setActiveTab('appointments')}
@@ -457,50 +670,91 @@ const DoctorDashboardPage: React.FC = () => {
           {/* ── Tab 2: All Appointments ───────────────────────── */}
           {activeTab === 'appointments' && (
             <div className="space-y-6 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h2 className="text-xl font-black text-[var(--text-primary)] flex items-center gap-2">
                   <span>📅</span> All Doctor Consultations ({appointments.length})
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                >
-                  ← Back to Dashboard
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppointmentModalError(null);
+                      setShowScheduleAppointmentModal(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
+                  >
+                    + Schedule Appointment
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('dashboard')}
+                    className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer px-2"
+                  >
+                    ← Back to Dashboard
+                  </button>
+                </div>
               </div>
 
-              {appointments.length === 0 ? (
+              {/* Status Filter Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { key: 'all', label: 'All' },
+                    { key: 'pending', label: 'Pending Requests' },
+                    { key: 'upcoming', label: 'Confirmed / Scheduled' },
+                    { key: 'completed', label: 'Completed' },
+                    { key: 'closed', label: 'Cancelled / Declined' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setAppointmentTabFilter(item.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${appointmentTabFilter === item.key
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:border-emerald-400'
+                      }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {filteredTabAppointments.length === 0 ? (
                 <div className="p-10 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-primary)] text-center text-xs text-[var(--text-secondary)]">
-                  No consultation records found.
+                  No consultation records match the current filter.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {appointments.map((apt) => (
+                  {filteredTabAppointments.map((apt) => (
                     <div
                       key={apt.id}
                       className="p-5 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-sm font-black text-[var(--text-primary)]">
                             {apt.patientName || 'Patient'}
                           </h4>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                              apt.status === 'scheduled' || apt.status === 'confirmed'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : apt.status === 'pending'
-                                  ? 'bg-amber-100 text-amber-700'
-                                  : apt.status === 'rescheduled'
-                                    ? 'bg-violet-100 text-violet-700'
-                                    : apt.status === 'completed'
-                                      ? 'bg-blue-100 text-blue-700'
-                                      : 'bg-rose-100 text-rose-700'
-                            }`}
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${apt.status === 'scheduled' || apt.status === 'confirmed'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : apt.status === 'pending'
+                                ? 'bg-amber-100 text-amber-700'
+                                : apt.status === 'rescheduled'
+                                  ? 'bg-violet-100 text-violet-700'
+                                  : apt.status === 'completed'
+                                    ? 'bg-blue-100 text-blue-700'
+                                    : 'bg-rose-100 text-rose-700'
+                              }`}
                           >
                             {apt.status.toUpperCase()}
                           </span>
+                          {apt.consultationMode && (
+                            <span className="text-[11px] text-[var(--text-muted)]">
+                              • {apt.consultationMode === 'online' ? 'Online' : 'In-Person'}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-[var(--text-secondary)]">
                           📅 {new Date(apt.appointmentDate).toLocaleDateString()} at {apt.timeSlot}
@@ -511,6 +765,16 @@ const DoctorDashboardPage: React.FC = () => {
                             Reason: {apt.reason}
                           </p>
                         )}
+                        {apt.rejectionReason && apt.status === 'rejected' && (
+                          <p className="text-xs text-rose-600 dark:text-rose-400">
+                            Decline reason: {apt.rejectionReason}
+                          </p>
+                        )}
+                        {apt.cancelReason && apt.status === 'cancelled' && (
+                          <p className="text-xs text-rose-600 dark:text-rose-400">
+                            Cancellation reason: {apt.cancelReason}
+                          </p>
+                        )}
                         {apt.consultationNotes && (
                           <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-surface)] p-2 rounded-xl mt-1">
                             <strong>Notes:</strong> {apt.consultationNotes}
@@ -518,14 +782,73 @@ const DoctorDashboardPage: React.FC = () => {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        <button
-                          type="button"
-                          onClick={() => setActiveCompletingAppointment(apt)}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition cursor-pointer"
-                        >
-                          {apt.status === 'completed' ? 'Edit Record' : 'Complete Record'}
-                        </button>
+                      <div className="flex flex-wrap items-center gap-2 self-end sm:self-center shrink-0">
+                        {apt.status === 'pending' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={respondingAppointmentId === apt.id}
+                              onClick={() =>
+                                void handleRespondAppointmentRequest(apt.id, 'accept')
+                              }
+                              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-2xs transition cursor-pointer"
+                            >
+                              {respondingAppointmentId === apt.id ? 'Updating...' : 'Accept'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAppointmentModalError(null);
+                                setReschedulingAppointment(apt);
+                              }}
+                              className="px-3 py-2 rounded-xl border border-violet-500/30 text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 font-bold text-xs transition cursor-pointer"
+                            >
+                              Reschedule
+                            </button>
+                            <button
+                              type="button"
+                              disabled={respondingAppointmentId === apt.id}
+                              onClick={() => {
+                                setRejectingAppointment(apt);
+                                setRejectionReason('');
+                              }}
+                              className="px-3 py-2 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-bold text-xs transition cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+
+                        {(apt.status === 'scheduled' ||
+                          apt.status === 'confirmed' ||
+                          apt.status === 'rescheduled') && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveCompletingAppointment(apt)}
+                                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition cursor-pointer"
+                              >
+                                Complete Record
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAppointmentModalError(null);
+                                  setReschedulingAppointment(apt);
+                                }}
+                                className="px-3 py-2 rounded-xl border border-violet-500/30 text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 font-bold text-xs transition cursor-pointer"
+                              >
+                                Reschedule
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCancelingAppointment(apt)}
+                                className="px-3 py-2 rounded-xl border border-[var(--border-primary)] hover:bg-rose-50 hover:text-rose-600 font-bold text-xs text-[var(--text-secondary)] transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
                       </div>
                     </div>
                   ))}
@@ -597,62 +920,48 @@ const DoctorDashboardPage: React.FC = () => {
             <DoctorTestsScansView initialPatientId={selectedTestsPatientId} />
           )}
 
-          {/* ── Tab 5: Profile & Settings ─────────────────────── */}
-          {(activeTab === 'profile' || activeTab === 'settings' || activeTab === 'records' || activeTab === 'messages' || activeTab === 'help') && (
-            <div className="space-y-6 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-black text-[var(--text-primary)] capitalize">
-                  {activeTab} Overview
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                >
-                  ← Back to Dashboard
-                </button>
-              </div>
+          {/* ── Tab 5: Doctor Profile & Availability ───────────── */}
+          {activeTab === 'profile' && dashboard && (
+            <DoctorProfileView
+              dashboard={dashboard}
+              saving={updatingProfile}
+              onUpdateProfile={updateProfile}
+              onBackToDashboard={() => setActiveTab('dashboard')}
+            />
+          )}
 
-              {dashboard && (
-                <div className="bg-[var(--bg-card)] rounded-3xl border border-[var(--border-primary)] p-6 space-y-4">
-                  <div className="flex items-center gap-4">
-                    <img
-                      src={
-                        dashboard.imageUrl ||
-                        dashboard.application.profileImage ||
-                        `https://ui-avatars.com/api/?name=${dashboard.name}&background=d4f5e2&color=10b981`
-                      }
-                      alt={dashboard.name}
-                      className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500"
-                    />
-                    <div>
-                      <h3 className="text-lg font-black text-[var(--text-primary)]">Dr. {dashboard.name}</h3>
-                      <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{dashboard.application.specialization}</p>
-                      <p className="text-xs text-[var(--text-muted)]">{dashboard.application.clinicName}</p>
-                    </div>
-                  </div>
+          {/* ── Tab 6: Notification Center ───────────────────── */}
+          {activeTab === 'notifications' && (
+            <DoctorNotificationsView
+              onUnreadCountChange={setUnreadNotificationCount}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+              onBackToDashboard={() => setActiveTab('dashboard')}
+            />
+          )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2">
-                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-primary)]">
-                      <span className="text-[var(--text-muted)]">Qualification: </span>
-                      <strong className="text-[var(--text-primary)]">{dashboard.application.qualification}</strong>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-primary)]">
-                      <span className="text-[var(--text-muted)]">Medical Reg. Number: </span>
-                      <strong className="text-[var(--text-primary)]">{dashboard.application.registrationNumber}</strong>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-primary)]">
-                      <span className="text-[var(--text-muted)]">Consultation Fee: </span>
-                      <strong className="text-emerald-600">${dashboard.application.consultationFee}</strong>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-primary)]">
-                      <span className="text-[var(--text-muted)]">Clinic Address: </span>
-                      <strong className="text-[var(--text-primary)]">{dashboard.application.clinicAddress}</strong>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+          {/* ── Tab 7: Authorized Patient Medical Records ─────── */}
+          {activeTab === 'records' && (
+            <DoctorMedicalRecordsView
+              patients={primaryPatients}
+              onBackToDashboard={() => setActiveTab('dashboard')}
+            />
+          )}
+
+          {/* ── Tab 8: Doctor Settings & Push Preferences ─────── */}
+          {activeTab === 'settings' && (
+            <DoctorSettingsView
+              dashboard={dashboard}
+              onOpenProfile={() => setActiveTab('profile')}
+              onBackToDashboard={() => setActiveTab('dashboard')}
+            />
+          )}
+
+          {/* ── Tab 9: Doctor Help Center ────────────────────── */}
+          {activeTab === 'help' && (
+            <DoctorHelpView
+              onNavigateTab={(tab) => setActiveTab(tab)}
+              onBackToDashboard={() => setActiveTab('dashboard')}
+            />
           )}
         </main>
 
@@ -669,6 +978,84 @@ const DoctorDashboardPage: React.FC = () => {
           onClose={() => setActiveCompletingAppointment(null)}
           onSubmit={handleSaveConsultation}
         />
+      )}
+
+      {/* ── Schedule / Reschedule Appointment Modal ────────── */}
+      {(showScheduleAppointmentModal || reschedulingAppointment) && (
+        <DoctorScheduleAppointmentModal
+          patient={
+            reschedulingAppointment
+              ? {
+                patientId: reschedulingAppointment.patientId,
+                patientName: reschedulingAppointment.patientName || 'Patient',
+                sharePregnancyDetails:
+                  reschedulingAppointment.patientPregnancyWeek !== undefined,
+                pregnancyWeek: reschedulingAppointment.patientPregnancyWeek,
+                trimester: reschedulingAppointment.patientTrimester,
+              }
+              : null
+          }
+          patientOptions={schedulePatientOptions}
+          doctorAvailability={dashboard?.application?.availability}
+          reschedulingAppointment={reschedulingAppointment}
+          saving={savingAppointment}
+          serverError={appointmentModalError}
+          onClose={() => {
+            setShowScheduleAppointmentModal(false);
+            setReschedulingAppointment(null);
+            setAppointmentModalError(null);
+          }}
+          onSchedule={handleScheduleDoctorAppointment}
+          onReschedule={handleRescheduleAppointment}
+        />
+      )}
+
+      {/* ── Reject Pending Appointment Request Modal ─────────── */}
+      {rejectingAppointment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+            <h3 className="text-base font-black text-[var(--text-primary)]">
+              Decline Request from {rejectingAppointment.patientName || 'Patient'}?
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Requested slot: <strong>{rejectingAppointment.timeSlot}</strong> on{' '}
+              {new Date(rejectingAppointment.appointmentDate).toLocaleDateString()}
+            </p>
+            <textarea
+              rows={3}
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              placeholder="Optional reason (e.g., Clinic unavailable at this time, please pick afternoon)..."
+              className="w-full px-3 py-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:ring-2 focus:ring-rose-500 placeholder:text-[var(--text-muted)]"
+            />
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={respondingAppointmentId === rejectingAppointment.id}
+                onClick={() => setRejectingAppointment(null)}
+                className="flex-1 py-2 rounded-xl border border-[var(--border-primary)] text-xs font-bold text-[var(--text-secondary)] cursor-pointer"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={respondingAppointmentId === rejectingAppointment.id}
+                onClick={() =>
+                  void handleRespondAppointmentRequest(
+                    rejectingAppointment.id,
+                    'reject',
+                    rejectionReason
+                  )
+                }
+                className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                {respondingAppointmentId === rejectingAppointment.id
+                  ? 'Declining...'
+                  : 'Confirm Decline'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Cancel Appointment Modal ───────────────────────── */}

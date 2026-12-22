@@ -38,6 +38,8 @@ export const doctorDocumentUpload = uploadMIddleware.fields([
     {name: 'governmentId', maxCount: 1}
 ])
 
+export const doctorProfileImageUpload = uploadMIddleware.single('profileImage')
+
 
 export const handleMulterError = (
     err: any,

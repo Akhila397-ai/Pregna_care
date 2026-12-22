@@ -10,6 +10,8 @@ export declare const ROUTES: {
         readonly RESET_PASSWORD: "/reset-password";
         readonly REFRESH_TOKEN: "/refresh-token";
         readonly ME: "/me";
+        readonly PROFILE: "/profile";
+        readonly CHANGE_PASSWORD: "/change-password";
         readonly SET_ONBOARDING: "/set-onboarding";
         readonly PREGNANCY_LMP: "/pregnancy/lmp";
         readonly PREGNANCY_DETAILS: "/pregnancy/details";
@@ -33,6 +35,7 @@ export declare const ROUTES: {
         readonly DELETE_USER: "/users/:userId";
         readonly DOCTORS: "/doctors";
         readonly GETDOCTORDOCUMENT: "/doctors/:doctorId/document/:documentType";
+        readonly GETDOCTORDOCUMENT_FILE: "/doctors/:doctorId/document/:documentType/file";
         readonly VERIFY_DOCTOR: "/doctors/:doctorId/verify";
         readonly APPROVE_DOCTOR: "/doctors/:doctorId/approve";
         readonly REJECT_DOCTOR: "/doctors/:doctorId/reject";
@@ -40,15 +43,21 @@ export declare const ROUTES: {
         readonly UNBLOCK_DOCTOR: "/doctors/:doctorId/unblock";
         readonly DELETE_DOCTOR: "/doctors/:doctorId";
         readonly DOCTOR_REPORTS: "/doctor-reports";
+        readonly DOCTOR_REPORT_DETAIL: "/doctor-reports/:reportId";
         readonly RESOLVE_DOCTOR_REPORT: "/doctor-reports/:reportId/resolve";
+        readonly TEST_REQUESTS: "/test-requests";
+        readonly TEST_REQUEST_DETAIL: "/test-requests/:requestId";
+        readonly TEST_REQUEST_REPORT_FILE: "/test-requests/:requestId/reports/:recordId/file";
     };
     readonly DOCTOR: {
         readonly BASE: "/api/doctor";
         readonly APPLY: "/apply";
+        readonly RESUBMIT_DOCUMENTS: "/resubmit-documents";
         readonly MY_APPLICATION: "/my-application";
         readonly MY_PROFILE: "/my-profile";
         readonly MY_STATUS: "/my-status";
         readonly MY_DASHBOARD: "/my-dashboard";
+        readonly MY_DOCUMENT_FILE: "/my-documents/:documentType/file";
         readonly VERIFIED_DOCTORS: "/verified";
         readonly BOOK_APPOINTMENT: "/appointments/book";
         readonly REQUEST_APPOINTMENT: "/appointments/request";
@@ -128,6 +137,7 @@ export declare const ROUTES: {
         readonly LIST: "/";
         readonly READ_ALL: "/read-all";
         readonly READ_ONE: "/:notificationId/read";
+        readonly PREFERENCES: "/preferences";
     };
     readonly PATIENT_CARE: {
         readonly BASE: "/api/patient/care-overview";

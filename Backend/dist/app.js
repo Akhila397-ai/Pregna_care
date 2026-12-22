@@ -35,7 +35,7 @@ app.use((req, _res, next) => {
 });
 app.use(express.json());
 app.use(cookieParser());
-app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
+app.use("/uploads/doctor-profiles", express.static(path.resolve(process.cwd(), "uploads", "doctor-profiles")));
 app.use(ROUTES.AUTH.BASE, authRoutes);
 app.use(ROUTES.ADMIN.BASE, adminRoutes);
 app.use(ROUTES.DOCTOR.BASE, doctorRoutes);

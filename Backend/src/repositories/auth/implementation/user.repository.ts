@@ -23,7 +23,112 @@ export class UserRepository extends BaseRepository<userData> implements IUserRep
 
   async updatePassword(id: string, hash: string): Promise<void> {
     const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
-    await this.model.findByIdAndUpdate(objectId, { $set: { password: hash } });
+    await this.model.findByIdAndUpdate(objectId, {
+      $set: { password: hash },
+      $unset: {
+        refreshTokenHash: "",
+        passwordResetTokenHash: "",
+        passwordResetExpiresAt: "",
+      },
+    });
+  }
+
+  async setPasswordResetToken(
+    id: string,
+    tokenHash: string,
+    expiresAt: Date
+  ): Promise<boolean> {
+    const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    const result = await this.model.updateOne(
+      { _id: objectId, isDeleted: { $ne: true }, isBlocked: { $ne: true } },
+      {
+        $set: {
+          passwordResetTokenHash: tokenHash,
+          passwordResetExpiresAt: expiresAt,
+        },
+      }
+    );
+    return result.matchedCount > 0;
+  }
+
+  async getPasswordResetTokenState(id: string): Promise<{
+    tokenHash: string | null;
+    expiresAt: Date | null;
+  } | null> {
+    const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    const user = await this.model
+      .findById(objectId)
+      .select("+passwordResetTokenHash +passwordResetExpiresAt")
+      .lean();
+    if (!user) return null;
+    return {
+      tokenHash: user.passwordResetTokenHash ?? null,
+      expiresAt: user.passwordResetExpiresAt ?? null,
+    };
+  }
+
+  async completePasswordResetAtomically(
+    id: string,
+    expectedTokenHash: string,
+    newPasswordHash: string
+  ): Promise<boolean> {
+    const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    const result = await this.model.updateOne(
+      {
+        _id: objectId,
+        isDeleted: { $ne: true },
+        isBlocked: { $ne: true },
+        passwordResetTokenHash: expectedTokenHash,
+        passwordResetExpiresAt: { $gt: new Date() },
+      },
+      {
+        $set: { password: newPasswordHash },
+        $unset: {
+          passwordResetTokenHash: "",
+          passwordResetExpiresAt: "",
+          refreshTokenHash: "",
+        },
+      }
+    );
+    return result.modifiedCount > 0;
+  }
+
+  async clearRefreshTokenHash(id: string): Promise<void> {
+    const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    await this.model.updateOne(
+      { _id: objectId },
+      { $unset: { refreshTokenHash: "" } }
+    );
+  }
+
+  async updatePushNotificationPreference(
+    id: string,
+    enabled: boolean
+  ): Promise<boolean> {
+    const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    const result = await this.model.updateOne(
+      { _id: objectId, isDeleted: { $ne: true } },
+      { $set: { pushNotificationsEnabled: enabled } }
+    );
+    return result.matchedCount > 0;
+  }
+
+  async updateProfile(
+    id: string,
+    data: { name: string; fullName: string; phone?: string }
+  ): Promise<(userData & { _id: Types.ObjectId }) | null> {
+    const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    return await this.model.findByIdAndUpdate(
+      objectId,
+      {
+        $set: {
+          name: data.name,
+          fullName: data.fullName,
+          phone: data.phone ?? "",
+        },
+      },
+      { new: true }
+    );
   }
 
   async markVerified(id: string): Promise<void> {

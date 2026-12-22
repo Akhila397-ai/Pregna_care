@@ -8,6 +8,8 @@ export const NOTIFICATION_TYPES = [
     "APPOINTMENT_UPDATED",
     "CONSULTATION_SHARED",
     "PRESCRIPTION_SHARED",
+    "FOLLOW_UP_RECOMMENDED",
+    "PRIMARY_DOCTOR_REQUEST",
 ];
 const NotificationSchema = new Schema({
     userId: {
@@ -45,6 +47,7 @@ const NotificationSchema = new Schema({
         prescriptionId: { type: String, trim: true },
         patientId: { type: String, trim: true },
         doctorId: { type: String, trim: true },
+        primaryRequestId: { type: String, trim: true },
     },
     isRead: {
         type: Boolean,

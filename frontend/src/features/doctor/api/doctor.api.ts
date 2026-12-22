@@ -4,7 +4,10 @@ import {
   DoctorApplyResponse,
   DoctorStatusResponse,
   DoctorDashboardResponse,
+  DoctorResubmitDocumentsFormData,
   GetVerifiedDoctorsResponse,
+  UpdateDoctorProfilePayload,
+  UpdateDoctorProfileResponse,
 } from '../types/doctor.types';
 
 export const doctorApi = {
@@ -42,6 +45,31 @@ export const doctorApi = {
     return res.data;
   },
 
+  resubmitDocuments: async (
+    data: DoctorResubmitDocumentsFormData
+  ): Promise<DoctorStatusResponse & { success?: boolean; message?: string }> => {
+    const formData = new FormData();
+
+    if (data.profileImage) {
+      formData.append('profileImage', data.profileImage);
+    }
+    if (data.degreeCertificate) {
+      formData.append('degreeCertificate', data.degreeCertificate);
+    }
+    if (data.registrationCertificate) {
+      formData.append('registrationCertificate', data.registrationCertificate);
+    }
+    if (data.governmentId) {
+      formData.append('governmentId', data.governmentId);
+    }
+
+    const res = await axiosInstance.patch('/doctor/resubmit-documents', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+    return res.data;
+  },
+
   getMyStatus: async (): Promise<DoctorStatusResponse> => {
     const res = await axiosInstance.get('/doctor/my-status');
     return res.data;
@@ -49,6 +77,37 @@ export const doctorApi = {
 
   getMyDashboard: async (): Promise<DoctorDashboardResponse> => {
     const res = await axiosInstance.get('/doctor/my-dashboard');
+    return res.data;
+  },
+
+  updateMyProfile: async (
+    data: UpdateDoctorProfilePayload
+  ): Promise<UpdateDoctorProfileResponse> => {
+    const formData = new FormData();
+
+    formData.append('fullName', data.fullName);
+    formData.append('specialization', data.specialization);
+    formData.append('qualification', data.qualification);
+    formData.append('experience', data.experience.toString());
+    formData.append('bio', data.bio ?? '');
+    formData.append('consultationFee', data.consultationFee.toString());
+    formData.append('clinicName', data.clinicName);
+    formData.append('clinicAddress', data.clinicAddress);
+    formData.append('phone', data.phone ?? '');
+    formData.append('availability', JSON.stringify(data.availability));
+
+    if (data.profileImage) {
+      formData.append('profileImage', data.profileImage);
+    }
+
+    const res = await axiosInstance.patch<UpdateDoctorProfileResponse>(
+      '/doctor/my-profile',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
+    );
+
     return res.data;
   },
 

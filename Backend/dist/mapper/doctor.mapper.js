@@ -9,7 +9,9 @@ export const toDoctorApplicationDTO = (app, presignedUrls = {}) => ({
     consultationFee: app.consultationFee,
     clinicName: app.clinicName,
     clinicAddress: app.clinicAddress,
-    profileImage: app.profileImage,
+    bio: app.bio,
+    profileImage: presignedUrls.profileImage ||
+        (app.profileImage?.startsWith('http') ? app.profileImage : ''),
     availability: app.availability,
     degreeCertificateUrl: presignedUrls.degreeCertificateUrl,
     registrationCertificateUrl: presignedUrls.registrationCertificateUrl,
@@ -45,7 +47,9 @@ export const toVerifiedDoctorDTO = ({ application, user }, profileImageUrl) => (
     consultationFee: application.consultationFee,
     clinicName: application.clinicName,
     clinicAddress: application.clinicAddress,
-    profileImage: profileImageUrl || application.profileImage,
+    bio: application.bio,
+    profileImage: profileImageUrl ||
+        (application.profileImage?.startsWith('http') ? application.profileImage : undefined),
     availability: application.availability,
     isVerified: true,
     phone: user.phone,
@@ -220,17 +224,45 @@ export const toPrimaryDoctorRelationshipDTO = (doc) => {
         doctor,
     };
 };
-export const toDoctorReportDTO = (doc) => ({
-    id: doc._id.toString(),
-    patientId: doc.patientId?._id ? doc.patientId._id.toString() : (doc.patientId?.toString() || ''),
-    doctorId: doc.doctorId?._id ? doc.doctorId._id.toString() : (doc.doctorId?.toString() || ''),
-    appointmentId: doc.appointmentId?._id ? doc.appointmentId._id.toString() : (doc.appointmentId?.toString() || undefined),
-    reason: doc.reason,
-    description: doc.description,
-    status: doc.status,
-    adminRemarks: doc.adminRemarks,
-    patientName: doc.patientId?.name || doc.patientId?.fullName,
-    doctorName: doc.doctorId?.name,
-    createdAt: doc.createdAt,
-});
+const isPopulatedObject = (val) => typeof val === 'object' && val !== null && '_id' in val;
+export const toDoctorReportDTO = (doc) => {
+    const patientRef = isPopulatedObject(doc.patientId)
+        ? doc.patientId
+        : null;
+    const doctorRef = isPopulatedObject(doc.doctorId)
+        ? doc.doctorId
+        : null;
+    const appointmentRef = isPopulatedObject(doc.appointmentId)
+        ? doc.appointmentId
+        : null;
+    const rawAppointmentDate = appointmentRef?.appointmentDate;
+    const formattedAppointmentDate = rawAppointmentDate
+        ? new Date(rawAppointmentDate).toISOString().slice(0, 10)
+        : undefined;
+    return {
+        id: String(doc._id),
+        patientId: patientRef ? String(patientRef._id) : String(doc.patientId ?? ''),
+        doctorId: doctorRef ? String(doctorRef._id) : String(doc.doctorId ?? ''),
+        appointmentId: appointmentRef
+            ? String(appointmentRef._id)
+            : doc.appointmentId
+                ? String(doc.appointmentId)
+                : undefined,
+        reason: String(doc.reason ?? ''),
+        description: String(doc.description ?? ''),
+        status: doc.status,
+        adminRemarks: typeof doc.adminRemarks === 'string' ? doc.adminRemarks : undefined,
+        patientName: patientRef?.fullName || patientRef?.name,
+        patientEmail: patientRef?.email,
+        doctorName: doctorRef?.fullName || doctorRef?.name,
+        doctorEmail: doctorRef?.email,
+        appointmentDate: formattedAppointmentDate,
+        appointmentTimeSlot: appointmentRef?.timeSlot,
+        appointmentStatus: appointmentRef?.status,
+        resolvedAt: doc.resolvedAt ? new Date(doc.resolvedAt) : undefined,
+        resolvedBy: doc.resolvedBy ? String(doc.resolvedBy) : undefined,
+        createdAt: new Date(doc.createdAt),
+        updatedAt: doc.updatedAt ? new Date(doc.updatedAt) : undefined,
+    };
+};
 //# sourceMappingURL=doctor.mapper.js.map

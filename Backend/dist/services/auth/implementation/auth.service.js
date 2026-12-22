@@ -55,8 +55,11 @@ let AuthService = class AuthService {
     }
     async verifyOtp(email, otp, purpose) {
         const user = await this.userRepository.findByEmail(email);
-        if (!user) {
+        if (!user || user.isDeleted) {
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
         }
         await this._verifyOtp(user._id.toString(), purpose, otp);
         if (purpose === "signup") {
@@ -75,7 +78,16 @@ let AuthService = class AuthService {
             };
         }
         if (purpose === "forgot_password") {
-            const resetToken = generateResetToken(user._id.toString());
+            const userId = user._id.toString();
+            const resetToken = generateResetToken(userId);
+            if (typeof this.userRepository.setPasswordResetToken === "function") {
+                const tokenHash = hashRefreshToken(resetToken);
+                const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+                const stored = await this.userRepository.setPasswordResetToken(userId, tokenHash, expiresAt);
+                if (!stored) {
+                    throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+                }
+            }
             return {
                 token: resetToken,
             };
@@ -85,7 +97,7 @@ let AuthService = class AuthService {
     async login(data) {
         const { email, password, expectedRole } = data;
         const user = await this.userRepository.findByEmail(email);
-        if (!user) {
+        if (!user || user.isDeleted) {
             throw new UnauthorizedError(HttpResponse.INVALID_CREDENTIALS);
         }
         if (user.isBlocked) {
@@ -217,7 +229,44 @@ let AuthService = class AuthService {
         if (user.isBlocked) {
             throw new ForbiddenError(HttpResponse.USER_BLOCKED);
         }
+        if (user.role === "admin") {
+            throw new ForbiddenError("Google login is not enabled for this admin account");
+        }
         const userId = user._id.toString();
+        const doctorAppWithUser = await this.doctorRepository.findApplicationByUserId(userId);
+        if (user.role === "doctor") {
+            if (!doctorAppWithUser ||
+                doctorAppWithUser.application.isDeleted ||
+                doctorAppWithUser.user.isDeleted) {
+                throw new ForbiddenError("Your doctor account could not be found or has been removed.");
+            }
+            if (doctorAppWithUser.application.isBlocked ||
+                doctorAppWithUser.user.isBlocked) {
+                throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+            }
+            if (doctorAppWithUser.application.status === "rejected") {
+                throw new ForbiddenError("Access denied. Your doctor application has been rejected.");
+            }
+            if (doctorAppWithUser.application.status !== "approved") {
+                throw new ForbiddenError("Access denied. Your doctor application is awaiting admin review.");
+            }
+        }
+        else if (doctorAppWithUser) {
+            if (doctorAppWithUser.application.isDeleted) {
+                throw new ForbiddenError("Your doctor account could not be found or has been removed.");
+            }
+            if (doctorAppWithUser.application.isBlocked) {
+                throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+            }
+            if (doctorAppWithUser.application.status === "rejected") {
+                throw new ForbiddenError("Access denied. Your doctor application has been rejected.");
+            }
+            if (doctorAppWithUser.application.status !== "approved") {
+                throw new ForbiddenError("Access denied. Your doctor application is awaiting admin review.");
+            }
+            await this.userRepository.updateRole(userId, "doctor");
+            user.role = "doctor";
+        }
         const accessToken = generateAccessToken(userId, user.role);
         const refreshToken = generateRefreshToken(userId);
         const stored = await this.userRepository.setRefreshTokenHash(userId, hashRefreshToken(refreshToken));
@@ -245,8 +294,11 @@ let AuthService = class AuthService {
     }
     async forgotPassword(email) {
         const user = await this.userRepository.findByEmail(email);
-        if (!user) {
+        if (!user || user.isDeleted) {
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
         }
         await this._sendOTP(user._id.toString(), email, "forgot_password");
         return {
@@ -254,17 +306,39 @@ let AuthService = class AuthService {
             expiresIn: 300,
         };
     }
-    async resetPassword(userId, newPassword) {
+    async resetPassword(userId, newPassword, resetTokenHash) {
+        const user = await this.userRepository.findById(userId);
+        if (!user || user.isDeleted) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        }
         const hash = await hashPassword(newPassword);
-        await this.userRepository.updatePassword(userId, hash);
+        if (resetTokenHash &&
+            typeof this.userRepository.completePasswordResetAtomically === "function") {
+            const completed = await this.userRepository.completePasswordResetAtomically(userId, resetTokenHash, hash);
+            if (!completed) {
+                throw new UnauthorizedError("Reset token is invalid, expired, or has already been used.");
+            }
+        }
+        else {
+            await this.userRepository.updatePassword(userId, hash);
+            if (typeof this.userRepository.clearRefreshTokenHash === "function") {
+                await this.userRepository.clearRefreshTokenHash(userId);
+            }
+        }
         return {
             message: HttpResponse.PASSWORD_RESET_SUCCESSFUL,
         };
     }
     async resendOtp(email, purpose) {
         const user = await this.userRepository.findByEmail(email);
-        if (!user) {
+        if (!user || user.isDeleted) {
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
         }
         await this._sendOTP(user._id.toString(), email, purpose);
         return {
@@ -287,6 +361,18 @@ let AuthService = class AuthService {
         }
         if (user.isBlocked) {
             throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        }
+        if (user.role === "doctor") {
+            const doctorApp = await this.doctorRepository.findApplicationByUserId(userId);
+            if (!doctorApp || doctorApp.application.isDeleted) {
+                throw new UnauthorizedError(HttpResponse.UNAUTHORIZED);
+            }
+            if (doctorApp.application.isBlocked) {
+                throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+            }
+            if (doctorApp.application.status !== "approved") {
+                throw new ForbiddenError("Access denied. Your doctor application is not approved.");
+            }
         }
         const currentHash = hashRefreshToken(refreshTokenValue);
         const storedHash = await this.userRepository.getRefreshToken(userId);
@@ -321,7 +407,65 @@ let AuthService = class AuthService {
             throw new ForbiddenError(HttpResponse.USER_BLOCKED);
         if (user.isDeleted)
             throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        if (user.role === "doctor") {
+            const doctorApp = await this.doctorRepository.findApplicationByUserId(userId);
+            if (!doctorApp || doctorApp.application.isDeleted) {
+                throw new ForbiddenError("Your doctor account could not be found or has been removed.");
+            }
+            if (doctorApp.application.isBlocked) {
+                throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+            }
+        }
         return toUserAuthDTO(user);
+    }
+    async updateProfile(userId, data) {
+        const user = await this.userRepository.findById(userId);
+        if (!user || user.isDeleted)
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        if (user.isBlocked)
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        const trimmedName = data.name.trim();
+        if (trimmedName.length < 2) {
+            throw new ValidationError("Full name must contain at least 2 characters.");
+        }
+        const trimmedPhone = data.phone !== undefined ? data.phone.trim() : (user.phone || "");
+        const updated = await this.userRepository.updateProfile(userId, {
+            name: trimmedName,
+            fullName: trimmedName,
+            phone: trimmedPhone,
+        });
+        if (!updated)
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        return toUserAuthDTO(updated);
+    }
+    async changePassword(userId, data) {
+        const user = await this.userRepository.findById(userId);
+        if (!user || user.isDeleted)
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        if (user.isBlocked)
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        if (user.role === "doctor") {
+            const doctorApp = await this.doctorRepository.findApplicationByUserId(userId);
+            if (!doctorApp ||
+                doctorApp.application.isDeleted ||
+                doctorApp.application.isBlocked ||
+                doctorApp.application.status !== "approved") {
+                throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+            }
+        }
+        const matches = await comparePassword(data.currentPassword, user.password);
+        if (!matches) {
+            throw new ValidationError("Current password is incorrect.");
+        }
+        if (data.currentPassword === data.newPassword) {
+            throw new ValidationError("New password must be different from your current password.");
+        }
+        const hashed = await hashPassword(data.newPassword);
+        await this.userRepository.updatePassword(userId, hashed);
+        if (typeof this.userRepository.clearRefreshTokenHash === "function") {
+            await this.userRepository.clearRefreshTokenHash(userId);
+        }
+        return { message: "Password updated successfully." };
     }
     async setPregnancyLMP(userId, lmpDateStr) {
         if (!lmpDateStr || !lmpDateStr.trim()) {

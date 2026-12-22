@@ -12,10 +12,12 @@ export type DocumentType = 'degreeCertificate' | 'registrationCertificate' | 'go
 const DocumentViewerModal: React.FC<{
   url: string;
   title: string;
+  mimeType?: string;
   onClose: () => void;
-}> = ({ url, title, onClose }) => {
+}> = ({ url, title, mimeType, onClose }) => {
   const isPDF =
-    url.includes('.pdf') || url.includes('degrees') || url.includes('reg-certs');
+    mimeType === 'application/pdf' ||
+    (!mimeType && (url.includes('.pdf') || url.includes('degrees') || url.includes('reg-certs')));
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
@@ -137,25 +139,32 @@ const DoctorManagementPage = () => {
     totalDoctors,
     doctorPages,
     loading,
+    actionLoading,
     error,
     getDoctors,
     verifyDoctor,
+    rejectDoctor,
     blockDoctor,
     unblockDoctor,
     deleteDoctor,
+    clearError,
   } = useAdmin();
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [rejectModal, setRejectModal] = useState(false);
+  const [moreDocsModal, setMoreDocsModal] = useState(false);
   const [selectedDoctor, setSelectedDoctor] = useState<IDoctorMappedData | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [moreDocsRemarks, setMoreDocsRemarks] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Confirmation Modal state
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
-    type: 'block' | 'unblock' | 'delete' | 'approve';
+    type: 'block' | 'unblock' | 'delete' | 'approve' | 'under_review';
     doctor: IDoctorMappedData | null;
   }>({
     isOpen: false,
@@ -164,16 +173,27 @@ const DoctorManagementPage = () => {
   });
 
   // Document viewer state
-  const [docModal, setDocModal] = useState<{ url: string; title: string } | null>(null);
+  const [docModal, setDocModal] = useState<{
+    url: string;
+    title: string;
+    mimeType?: string;
+    isObjectUrl?: boolean;
+  } | null>(null);
   const [docLoading, setDocLoading] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
 
   const limit = 10;
 
   useEffect(() => {
-    getDoctors(page, limit);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+    void getDoctors(page, limit).catch(() => undefined);
+  }, [getDoctors, page]);
+
+  const closeDocModal = () => {
+    if (docModal?.isObjectUrl) {
+      URL.revokeObjectURL(docModal.url);
+    }
+    setDocModal(null);
+  };
 
   const handleViewDocument = async (
     doctorId: string,
@@ -184,7 +204,16 @@ const DoctorManagementPage = () => {
     setDocError(null);
     try {
       const result = await adminApi.getDocumentUrl(doctorId, documentType);
-      setDocModal({ url: result.url, title });
+      if (result.storageMode === 'stream' || !result.url.startsWith('http')) {
+        const { blob, contentType } = await adminApi.fetchDocumentBlob(
+          doctorId,
+          documentType
+        );
+        const blobUrl = URL.createObjectURL(blob);
+        setDocModal({ url: blobUrl, title, mimeType: contentType, isObjectUrl: true });
+      } else {
+        setDocModal({ url: result.url, title });
+      }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
       setDocError(e.response?.data?.error || 'Failed to load document.');
@@ -208,21 +237,35 @@ const DoctorManagementPage = () => {
   }, [doctors, search, statusFilter]);
 
   const handleConfirmAction = async () => {
-    if (!confirmModal.doctor) return;
+    if (!confirmModal.doctor || actionLoading) return;
     const docId = confirmModal.doctor._id;
+    const docName = confirmModal.doctor.fullName || confirmModal.doctor.name;
+    setSuccessMessage(null);
+    clearError();
 
-    if (confirmModal.type === 'approve') {
-      await verifyDoctor(docId, 'approve');
-    } else if (confirmModal.type === 'block') {
-      await blockDoctor(docId);
-    } else if (confirmModal.type === 'unblock') {
-      await unblockDoctor(docId);
-    } else if (confirmModal.type === 'delete') {
-      await deleteDoctor(docId);
+    try {
+      if (confirmModal.type === 'approve') {
+        await verifyDoctor(docId, 'approve');
+        setSuccessMessage(`Dr. ${docName} has been approved.`);
+      } else if (confirmModal.type === 'under_review') {
+        await verifyDoctor(docId, 'under_review');
+        setSuccessMessage(`Dr. ${docName}'s application is now under review.`);
+      } else if (confirmModal.type === 'block') {
+        await blockDoctor(docId);
+        setSuccessMessage(`Dr. ${docName} has been blocked.`);
+      } else if (confirmModal.type === 'unblock') {
+        await unblockDoctor(docId);
+        setSuccessMessage(`Dr. ${docName} has been unblocked.`);
+      } else if (confirmModal.type === 'delete') {
+        await deleteDoctor(docId);
+        setSuccessMessage(`Dr. ${docName}'s application has been deleted.`);
+      }
+
+      setConfirmModal({ isOpen: false, type: 'block', doctor: null });
+      await getDoctors(page, limit).catch(() => undefined);
+    } catch {
+      setConfirmModal({ isOpen: false, type: 'block', doctor: null });
     }
-
-    setConfirmModal({ isOpen: false, type: 'block', doctor: null });
-    getDoctors(page, limit);
   };
 
   const statusBadge = (status: string) =>
@@ -338,16 +381,34 @@ const DoctorManagementPage = () => {
       {
         key: 'status',
         header: 'Approval Status',
-        render: (doctor) => (
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadge(
-              doctor.status
-            )}`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-current opacity-75" />
-            {statusLabel(doctor.status)}
-          </span>
-        ),
+        render: (doctor) => {
+          const reasonText =
+            doctor.status === 'rejected'
+              ? doctor.rejectionReason || doctor.verificationRemarks
+              : doctor.status === 'more_documents_required'
+              ? doctor.verificationRemarks
+              : undefined;
+          return (
+            <div className="space-y-1 max-w-[200px]">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadge(
+                  doctor.status
+                )}`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current opacity-75" />
+                {statusLabel(doctor.status)}
+              </span>
+              {reasonText && (
+                <p
+                  className="text-[11px] text-[var(--text-muted)] line-clamp-2"
+                  title={reasonText}
+                >
+                  {reasonText}
+                </p>
+              )}
+            </div>
+          );
+        },
       },
       {
         key: 'isBlocked',
@@ -369,9 +430,22 @@ const DoctorManagementPage = () => {
         header: 'Actions',
         headerClassName: 'text-right',
         className: 'text-right',
-        render: (doctor) => (
+        render: (doctor) => {
+          const canApprove =
+            doctor.status === 'pending' ||
+            doctor.status === 'under_review' ||
+            doctor.status === 'more_documents_required';
+          const canUnderReview =
+            doctor.status === 'pending' ||
+            doctor.status === 'more_documents_required';
+          const canRequestMoreDocs =
+            doctor.status === 'pending' ||
+            doctor.status === 'under_review' ||
+            doctor.status === 'more_documents_required';
+
+          return (
           <div className="flex items-center justify-end gap-1.5">
-            {doctor.status === 'pending' && (
+            {canApprove && (
               <button
                 onClick={() =>
                   setConfirmModal({
@@ -380,8 +454,9 @@ const DoctorManagementPage = () => {
                     doctor,
                   })
                 }
+                disabled={actionLoading}
                 title="Approve Doctor"
-                className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition border border-emerald-200 dark:border-emerald-800"
+                className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition border border-emerald-200 dark:border-emerald-800 disabled:opacity-50"
                 aria-label="Approve Doctor"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -390,14 +465,57 @@ const DoctorManagementPage = () => {
               </button>
             )}
 
+            {canUnderReview && (
+              <button
+                onClick={() =>
+                  setConfirmModal({
+                    isOpen: true,
+                    type: 'under_review',
+                    doctor,
+                  })
+                }
+                disabled={actionLoading}
+                title="Mark Under Review"
+                className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition border border-sky-200 dark:border-sky-800 disabled:opacity-50"
+                aria-label="Mark Under Review"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            )}
+
+            {canRequestMoreDocs && (
+              <button
+                onClick={() => {
+                  setSelectedDoctor(doctor);
+                  setMoreDocsRemarks(doctor.verificationRemarks || '');
+                  setModalError(null);
+                  setMoreDocsModal(true);
+                }}
+                disabled={actionLoading}
+                title="Request Additional Documents"
+                className="p-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/60 transition border border-orange-200 dark:border-orange-800 disabled:opacity-50"
+                aria-label="Request Additional Documents"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </button>
+            )}
+
             {doctor.status !== 'rejected' && (
               <button
                 onClick={() => {
                   setSelectedDoctor(doctor);
+                  setRejectionReason('');
+                  setModalError(null);
                   setRejectModal(true);
                 }}
+                disabled={actionLoading}
                 title="Reject Application"
-                className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition border border-rose-200 dark:border-rose-800"
+                className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition border border-rose-200 dark:border-rose-800 disabled:opacity-50"
                 aria-label="Reject Application"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -415,8 +533,9 @@ const DoctorManagementPage = () => {
                     doctor,
                   })
                 }
+                disabled={actionLoading}
                 title="Unblock Doctor"
-                className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition border border-[var(--border-primary)]"
+                className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition border border-[var(--border-primary)] disabled:opacity-50"
                 aria-label="Unblock Doctor"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -432,8 +551,9 @@ const DoctorManagementPage = () => {
                     doctor,
                   })
                 }
+                disabled={actionLoading}
                 title="Block Doctor"
-                className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition border border-[var(--border-primary)]"
+                className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition border border-[var(--border-primary)] disabled:opacity-50"
                 aria-label="Block Doctor"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -450,8 +570,9 @@ const DoctorManagementPage = () => {
                   doctor,
                 })
               }
+              disabled={actionLoading}
               title="Delete Doctor"
-              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition border border-[var(--border-primary)]"
+              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition border border-[var(--border-primary)] disabled:opacity-50"
               aria-label="Delete Doctor"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -459,10 +580,11 @@ const DoctorManagementPage = () => {
               </svg>
             </button>
           </div>
-        ),
+          );
+        },
       },
     ],
-    [docLoading]
+    [docLoading, actionLoading]
   );
 
   return (
@@ -493,9 +615,10 @@ const DoctorManagementPage = () => {
           {[
             { id: 'all', label: 'All' },
             { id: 'pending', label: 'Pending' },
+            { id: 'under_review', label: 'Under Review' },
+            { id: 'more_documents_required', label: 'More Docs Needed' },
             { id: 'approved', label: 'Approved' },
             { id: 'rejected', label: 'Rejected' },
-            { id: 'under_review', label: 'Under Review' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -536,13 +659,26 @@ const DoctorManagementPage = () => {
         </div>
       </div>
 
-      {/* Error Banners */}
+      {/* Feedback & Error Banners */}
+      {successMessage && (
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm rounded-xl px-4 py-3 mb-6 flex items-center justify-between">
+          <span>{successMessage}</span>
+          <button onClick={() => setSuccessMessage(null)} className="font-bold">
+            ✕
+          </button>
+        </div>
+      )}
       {error && (
-        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm rounded-xl px-4 py-3 mb-6 flex items-center gap-2">
-          <svg className="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{error}</span>
+        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm rounded-xl px-4 py-3 mb-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <svg className="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{error}</span>
+          </div>
+          <button onClick={clearError} className="text-rose-500 hover:text-rose-700 font-bold">
+            ✕
+          </button>
         </div>
       )}
       {docError && (
@@ -596,38 +732,148 @@ const DoctorManagementPage = () => {
 
             <textarea
               value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
+              onChange={(e) => {
+                setRejectionReason(e.target.value);
+                setModalError(null);
+              }}
               placeholder="e.g. Medical registration certificate could not be verified with the council registry..."
               rows={4}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-muted)] text-xs text-[var(--text-primary)] outline-none focus:border-rose-500 focus:bg-[var(--bg-card)] resize-none mb-4 transition"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-muted)] text-xs text-[var(--text-primary)] outline-none focus:border-rose-500 focus:bg-[var(--bg-card)] resize-none mb-2 transition"
             />
+            {modalError && (
+              <p className="text-xs text-rose-500 mb-3">{modalError}</p>
+            )}
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex items-center justify-end gap-3 mt-2">
               <button
                 type="button"
+                disabled={actionLoading}
                 onClick={() => {
                   setRejectModal(false);
                   setRejectionReason('');
+                  setModalError(null);
                   setSelectedDoctor(null);
                 }}
-                className="px-4 py-2 rounded-xl border border-[var(--border-primary)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] transition"
+                className="px-4 py-2 rounded-xl border border-[var(--border-primary)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] transition disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={async () => {
-                  if (!rejectionReason.trim()) return;
-                  await verifyDoctor(selectedDoctor._id, 'reject', rejectionReason);
-                  setRejectModal(false);
-                  setRejectionReason('');
-                  setSelectedDoctor(null);
-                  getDoctors(page, limit);
+                  const trimmed = rejectionReason.trim();
+                  if (trimmed.length < 3) {
+                    setModalError('Rejection reason must be at least 3 characters.');
+                    return;
+                  }
+                  setSuccessMessage(null);
+                  clearError();
+                  try {
+                    await rejectDoctor(selectedDoctor._id, trimmed);
+                    setSuccessMessage(
+                      `Dr. ${selectedDoctor.fullName || selectedDoctor.name} has been rejected.`
+                    );
+                    setRejectModal(false);
+                    setRejectionReason('');
+                    setModalError(null);
+                    setSelectedDoctor(null);
+                    await getDoctors(page, limit).catch(() => undefined);
+                  } catch (err: unknown) {
+                    setModalError(
+                      typeof err === 'string' ? err : 'Failed to reject doctor.'
+                    );
+                  }
                 }}
-                disabled={!rejectionReason.trim()}
+                disabled={actionLoading || rejectionReason.trim().length < 3}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition disabled:opacity-50"
               >
-                Confirm Rejection
+                {actionLoading ? 'Submitting...' : 'Confirm Rejection'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Request Additional Documents Modal */}
+      {moreDocsModal && selectedDoctor && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
+          <div className="bg-[var(--bg-card)] rounded-2xl p-6 w-full max-w-md shadow-xl border border-[var(--border-primary)]">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold">
+                📄
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
+                  Request Additional Documents
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Doctor: {selectedDoctor.fullName || selectedDoctor.name}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[var(--text-secondary)] mb-3 leading-relaxed">
+              Specify which documents or clarifications are needed. The doctor will see these remarks and can resubmit updated documents.
+            </p>
+
+            <textarea
+              value={moreDocsRemarks}
+              onChange={(e) => {
+                setMoreDocsRemarks(e.target.value);
+                setModalError(null);
+              }}
+              placeholder="e.g. Please upload a clearer scan of your medical registration certificate..."
+              rows={4}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-muted)] text-xs text-[var(--text-primary)] outline-none focus:border-orange-500 focus:bg-[var(--bg-card)] resize-none mb-2 transition"
+            />
+            {modalError && (
+              <p className="text-xs text-rose-500 mb-3">{modalError}</p>
+            )}
+
+            <div className="flex items-center justify-end gap-3 mt-2">
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => {
+                  setMoreDocsModal(false);
+                  setMoreDocsRemarks('');
+                  setModalError(null);
+                  setSelectedDoctor(null);
+                }}
+                className="px-4 py-2 rounded-xl border border-[var(--border-primary)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const trimmed = moreDocsRemarks.trim();
+                  if (trimmed.length < 3) {
+                    setModalError('Please specify the required documents (at least 3 characters).');
+                    return;
+                  }
+                  setSuccessMessage(null);
+                  clearError();
+                  try {
+                    await verifyDoctor(selectedDoctor._id, 'more_documents_required', trimmed);
+                    setSuccessMessage(
+                      `Requested additional documents from Dr. ${selectedDoctor.fullName || selectedDoctor.name}.`
+                    );
+                    setMoreDocsModal(false);
+                    setMoreDocsRemarks('');
+                    setModalError(null);
+                    setSelectedDoctor(null);
+                    await getDoctors(page, limit).catch(() => undefined);
+                  } catch (err: unknown) {
+                    setModalError(
+                      typeof err === 'string' ? err : 'Failed to request additional documents.'
+                    );
+                  }
+                }}
+                disabled={actionLoading || moreDocsRemarks.trim().length < 3}
+                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-xs transition disabled:opacity-50"
+              >
+                {actionLoading ? 'Submitting...' : 'Send Request'}
               </button>
             </div>
           </div>
@@ -640,6 +886,8 @@ const DoctorManagementPage = () => {
         title={
           confirmModal.type === 'approve'
             ? 'Approve Doctor Application'
+            : confirmModal.type === 'under_review'
+            ? 'Mark Application Under Review'
             : confirmModal.type === 'block'
             ? 'Block Doctor Account'
             : confirmModal.type === 'unblock'
@@ -651,6 +899,10 @@ const DoctorManagementPage = () => {
             ? `Are you sure you want to approve Dr. ${
                 confirmModal.doctor?.fullName || confirmModal.doctor?.name
               }? Their account will be activated immediately for consultations.`
+            : confirmModal.type === 'under_review'
+            ? `Mark Dr. ${
+                confirmModal.doctor?.fullName || confirmModal.doctor?.name
+              }'s application as Under Review while verifying credentials?`
             : confirmModal.type === 'block'
             ? `Are you sure you want to block Dr. ${
                 confirmModal.doctor?.fullName || confirmModal.doctor?.name
@@ -659,11 +911,13 @@ const DoctorManagementPage = () => {
             ? `Are you sure you want to restore access for Dr. ${
                 confirmModal.doctor?.fullName || confirmModal.doctor?.name
               }?`
-            : `Are you sure you want to delete this doctor application? All uploaded certificates will be deleted.`
+            : `Are you sure you want to delete this doctor application? It will be archived and removed from active listings.`
         }
         confirmText={
           confirmModal.type === 'approve'
             ? 'Approve Application'
+            : confirmModal.type === 'under_review'
+            ? 'Mark Under Review'
             : confirmModal.type === 'block'
             ? 'Block Account'
             : confirmModal.type === 'unblock'
@@ -671,12 +925,15 @@ const DoctorManagementPage = () => {
             : 'Delete Doctor'
         }
         confirmVariant={
-          confirmModal.type === 'approve' || confirmModal.type === 'unblock'
+          confirmModal.type === 'approve' ||
+          confirmModal.type === 'unblock' ||
+          confirmModal.type === 'under_review'
             ? 'primary'
             : confirmModal.type === 'block'
             ? 'warning'
             : 'danger'
         }
+        isLoading={actionLoading}
         onConfirm={handleConfirmAction}
         onClose={() => setConfirmModal({ isOpen: false, type: 'block', doctor: null })}
       />
@@ -686,7 +943,8 @@ const DoctorManagementPage = () => {
         <DocumentViewerModal
           url={docModal.url}
           title={docModal.title}
-          onClose={() => setDocModal(null)}
+          mimeType={docModal.mimeType}
+          onClose={closeDocModal}
         />
       )}
     </AdminLayout>

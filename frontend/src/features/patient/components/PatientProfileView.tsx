@@ -6,12 +6,14 @@ interface PatientProfileViewProps {
   onOpenSwitchModal: () => void;
   onOpenSOSModal?: () => void;
   onOpenLmpModal?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   onOpenSwitchModal,
   onOpenSOSModal,
   onOpenLmpModal,
+  onOpenSettings,
 }) => {
   const { user, logoutUser } = useAuth();
 
@@ -103,17 +105,28 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
         )}
 
         {/* Account Actions */}
-        <div className="pt-2 flex justify-between items-center">
+        <div className="pt-2 flex flex-wrap justify-between items-center gap-3">
           <span className="text-xs text-[var(--text-muted)]">
             PregnaCare Health Platform
           </span>
-          <button
-            type="button"
-            onClick={logoutUser}
-            className="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer"
-          >
-            Log Out
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-4 py-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] hover:border-emerald-400 text-xs font-bold text-[var(--text-primary)] transition cursor-pointer"
+              >
+                Edit Profile &amp; Settings
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={logoutUser}
+              className="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer"
+            >
+              Log Out
+            </button>
+          </div>
         </div>
       </div>
     </div>

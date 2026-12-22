@@ -1,12 +1,17 @@
 import { ITestRequestDocument } from "../../../models/testRequest.model.js";
 import { TestRequestSummaryCountsDTO } from "../../../dtos/testRequest.dto.js";
-import { CreateTestRequestRepoData, ITestRequestRepository, MarkReportSubmittedRepoData, ReviewTestRequestRepoData, TestRequestPaginatedFilter } from "../interface/ITestRequest.repository.js";
+import { AdminTestRequestPaginatedFilter, CreateTestRequestRepoData, ITestRequestRepository, MarkReportSubmittedRepoData, ReviewTestRequestRepoData, TestRequestPaginatedFilter } from "../interface/ITestRequest.repository.js";
 export declare class TestRequestRepository implements ITestRequestRepository {
     createMany(data: CreateTestRequestRepoData[]): Promise<ITestRequestDocument[]>;
     findById(requestId: string): Promise<ITestRequestDocument | null>;
     findByIdempotencyKey(doctorId: string, patientId: string, idempotencyKey: string): Promise<ITestRequestDocument[]>;
     findActiveDuplicate(patientId: string, normalizedTestName: string, requestedDate: Date): Promise<ITestRequestDocument | null>;
     findPaginated(filter: TestRequestPaginatedFilter): Promise<{
+        items: ITestRequestDocument[];
+        total: number;
+        summary: TestRequestSummaryCountsDTO;
+    }>;
+    findPaginatedForAdmin(filter: AdminTestRequestPaginatedFilter): Promise<{
         items: ITestRequestDocument[];
         total: number;
         summary: TestRequestSummaryCountsDTO;

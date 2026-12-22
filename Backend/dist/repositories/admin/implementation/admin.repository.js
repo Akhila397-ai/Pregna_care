@@ -65,7 +65,10 @@ let AdminRepository = class AdminRepository extends BaseRepository {
     }
     async blockUser(id) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
-        await UserModel.findByIdAndUpdate(objectId, { $set: { isBlocked: true } });
+        await UserModel.findByIdAndUpdate(objectId, {
+            $set: { isBlocked: true },
+            $unset: { refreshTokenHash: "" },
+        });
     }
     async unblockUser(id) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
@@ -73,7 +76,10 @@ let AdminRepository = class AdminRepository extends BaseRepository {
     }
     async softDeleteUser(id) {
         const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
-        await UserModel.findByIdAndUpdate(objectId, { $set: { isDeleted: true } });
+        await UserModel.findByIdAndUpdate(objectId, {
+            $set: { isDeleted: true },
+            $unset: { refreshTokenHash: "" },
+        });
     }
     // Doctor Management
     async findAllDoctors(page, limit) {
@@ -121,21 +127,26 @@ let AdminRepository = class AdminRepository extends BaseRepository {
             : status === "reject"
                 ? "rejected"
                 : status;
+        const trimmedRemarks = remarks?.trim() ?? "";
         const updateFields = {
             status: mappedStatus,
             verifiedBy: new Types.ObjectId(adminId),
             verifiedAt: new Date(),
-            verificationRemarks: remarks ?? "",
+            verificationRemarks: trimmedRemarks,
         };
         if (mappedStatus === "approved") {
             updateFields.approvedBy = new Types.ObjectId(adminId);
             updateFields.approvedAt = new Date();
+            updateFields.rejectionReason = "";
         }
-        else if (mappedStatus === "rejected" && remarks) {
-            updateFields.rejectionReason = remarks;
+        else if (mappedStatus === "rejected") {
+            updateFields.rejectionReason = trimmedRemarks;
+        }
+        else {
+            updateFields.rejectionReason = "";
         }
         const app = await doctorApplicationModel
-            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }] }, {
+            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false }, {
             $set: updateFields,
         }, { new: true })
             .lean();
@@ -186,13 +197,20 @@ let AdminRepository = class AdminRepository extends BaseRepository {
             await UserModel.findByIdAndUpdate(app.userId, { $set: { role: "doctor", isVerified: true } });
         }
     }
-    async rejectDoctor(id, rejectionReason) {
+    async rejectDoctor(id, rejectionReason, adminId) {
         const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
-        const app = await doctorApplicationModel.findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }] }, {
-            $set: {
-                status: "rejected",
-                rejectionReason,
-            },
+        const trimmedReason = rejectionReason.trim();
+        const updateFields = {
+            status: "rejected",
+            rejectionReason: trimmedReason,
+            verificationRemarks: trimmedReason,
+            verifiedAt: new Date(),
+        };
+        if (adminId && Types.ObjectId.isValid(adminId)) {
+            updateFields.verifiedBy = new Types.ObjectId(adminId);
+        }
+        const app = await doctorApplicationModel.findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false }, {
+            $set: updateFields,
         }, { new: true });
         if (app) {
             await UserModel.findByIdAndUpdate(app.userId, { $set: { role: "user" } });
@@ -201,28 +219,58 @@ let AdminRepository = class AdminRepository extends BaseRepository {
     async blockDoctor(id) {
         const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
         const app = await doctorApplicationModel
-            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }] }, { $set: { isBlocked: true } }, { new: true })
+            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false }, { $set: { isBlocked: true } }, { new: true })
             .lean();
         if (app) {
-            await UserModel.findByIdAndUpdate(app.userId, { $set: { isBlocked: true } });
+            try {
+                await UserModel.findByIdAndUpdate(app.userId, {
+                    $set: { isBlocked: true },
+                    $unset: { refreshTokenHash: "" },
+                });
+            }
+            catch (err) {
+                await doctorApplicationModel.findByIdAndUpdate(app._id, {
+                    $set: { isBlocked: false },
+                });
+                throw err;
+            }
         }
     }
     async unblockDoctor(id) {
         const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
         const app = await doctorApplicationModel
-            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }] }, { $set: { isBlocked: false } }, { new: true })
+            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false }, { $set: { isBlocked: false } }, { new: true })
             .lean();
         if (app) {
-            await UserModel.findByIdAndUpdate(app.userId, { $set: { isBlocked: false } });
+            try {
+                await UserModel.findByIdAndUpdate(app.userId, { $set: { isBlocked: false } });
+            }
+            catch (err) {
+                await doctorApplicationModel.findByIdAndUpdate(app._id, {
+                    $set: { isBlocked: true },
+                });
+                throw err;
+            }
         }
     }
     async softDeleteDoctor(id) {
         const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
         const app = await doctorApplicationModel
-            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }] }, { $set: { isDeleted: true } }, { new: true })
+            .findOneAndUpdate({ $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false }, { $set: { isDeleted: true } }, { new: true })
             .lean();
         if (app) {
-            await UserModel.findByIdAndUpdate(app.userId, { $set: { isDeleted: true } });
+            try {
+                await UserModel.findByIdAndUpdate(app.userId, {
+                    $set: { isDeleted: true },
+                    $unset: { refreshTokenHash: "" },
+                });
+            }
+            catch (err) {
+                await doctorApplicationModel.findByIdAndUpdate(app._id, {
+                    $set: { isDeleted: false },
+                });
+                throw err;
+            }
         }
     }
 };

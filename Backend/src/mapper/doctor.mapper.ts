@@ -23,7 +23,10 @@ export const toDoctorApplicationDTO = (
     consultationFee: app.consultationFee,
     clinicName: app.clinicName,
     clinicAddress: app.clinicAddress,
-    profileImage: app.profileImage,
+    bio: app.bio,
+    profileImage:
+      presignedUrls.profileImage ||
+      (app.profileImage?.startsWith('http') ? app.profileImage : ''),
     availability: app.availability,
     degreeCertificateUrl:       presignedUrls.degreeCertificateUrl,
     registrationCertificateUrl: presignedUrls.registrationCertificateUrl,
@@ -71,7 +74,10 @@ export const toVerifiedDoctorDTO = (
   consultationFee: application.consultationFee,
   clinicName: application.clinicName,
   clinicAddress: application.clinicAddress,
-  profileImage: profileImageUrl || application.profileImage,
+  bio: application.bio,
+  profileImage:
+    profileImageUrl ||
+    (application.profileImage?.startsWith('http') ? application.profileImage : undefined),
   availability: application.availability,
   isVerified: true,
   phone: user.phone,
@@ -273,19 +279,70 @@ export const toPrimaryDoctorRelationshipDTO = (doc: any): any => {
   };
 };
 
-export const toDoctorReportDTO = (doc: any): any => ({
-  id: doc._id.toString(),
-  patientId: doc.patientId?._id ? doc.patientId._id.toString() : (doc.patientId?.toString() || ''),
-  doctorId: doc.doctorId?._id ? doc.doctorId._id.toString() : (doc.doctorId?.toString() || ''),
-  appointmentId: doc.appointmentId?._id ? doc.appointmentId._id.toString() : (doc.appointmentId?.toString() || undefined),
-  reason: doc.reason,
-  description: doc.description,
-  status: doc.status,
-  adminRemarks: doc.adminRemarks,
-  patientName: doc.patientId?.name || doc.patientId?.fullName,
-  doctorName: doc.doctorId?.name,
-  createdAt: doc.createdAt,
-});
+import type { DoctorReportDTO } from "../dtos/doctor.dto.js";
+import type { IDoctorReportDocument } from "../models/doctorReport.model.js";
+
+interface PopulatedUserRef {
+  _id?: unknown;
+  name?: string;
+  fullName?: string;
+  email?: string;
+}
+
+interface PopulatedAppointmentRef {
+  _id?: unknown;
+  appointmentDate?: Date | string;
+  timeSlot?: string;
+  status?: string;
+}
+
+const isPopulatedObject = (val: unknown): val is Record<string, unknown> =>
+  typeof val === 'object' && val !== null && '_id' in val;
+
+export const toDoctorReportDTO = (
+  doc: IDoctorReportDocument | (Record<string, unknown> & { _id: unknown })
+): DoctorReportDTO => {
+  const patientRef = isPopulatedObject(doc.patientId)
+    ? (doc.patientId as PopulatedUserRef)
+    : null;
+  const doctorRef = isPopulatedObject(doc.doctorId)
+    ? (doc.doctorId as PopulatedUserRef)
+    : null;
+  const appointmentRef = isPopulatedObject(doc.appointmentId)
+    ? (doc.appointmentId as PopulatedAppointmentRef)
+    : null;
+
+  const rawAppointmentDate = appointmentRef?.appointmentDate;
+  const formattedAppointmentDate = rawAppointmentDate
+    ? new Date(rawAppointmentDate).toISOString().slice(0, 10)
+    : undefined;
+
+  return {
+    id: String(doc._id),
+    patientId: patientRef ? String(patientRef._id) : String(doc.patientId ?? ''),
+    doctorId: doctorRef ? String(doctorRef._id) : String(doc.doctorId ?? ''),
+    appointmentId: appointmentRef
+      ? String(appointmentRef._id)
+      : doc.appointmentId
+        ? String(doc.appointmentId)
+        : undefined,
+    reason: String(doc.reason ?? ''),
+    description: String(doc.description ?? ''),
+    status: doc.status as DoctorReportDTO['status'],
+    adminRemarks: typeof doc.adminRemarks === 'string' ? doc.adminRemarks : undefined,
+    patientName: patientRef?.fullName || patientRef?.name,
+    patientEmail: patientRef?.email,
+    doctorName: doctorRef?.fullName || doctorRef?.name,
+    doctorEmail: doctorRef?.email,
+    appointmentDate: formattedAppointmentDate,
+    appointmentTimeSlot: appointmentRef?.timeSlot,
+    appointmentStatus: appointmentRef?.status,
+    resolvedAt: doc.resolvedAt ? new Date(doc.resolvedAt as Date | string) : undefined,
+    resolvedBy: doc.resolvedBy ? String(doc.resolvedBy) : undefined,
+    createdAt: new Date(doc.createdAt as Date | string),
+    updatedAt: doc.updatedAt ? new Date(doc.updatedAt as Date | string) : undefined,
+  };
+};
 
 
 

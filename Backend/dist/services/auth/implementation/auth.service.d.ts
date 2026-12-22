@@ -5,7 +5,7 @@ import type { IDoctorRepository } from "../../../repositories/doctor/interface/I
 import type { IEmailService } from "../../email/interface/IEmail.service.js";
 import { IAUthService } from "../interface/IAuth.service.js";
 import { AuthResponseDTO, MessageResponseDTO, OTPResponseDTO, VerifyOtpResponseDTO, LoginDTO } from "../../../dtos/auth.dto.js";
-import { UserAuthDTO, PregnancyDetailsDTO, CycleDetailsDTO, EmergencyContactDTO, AddEmergencyContactDTO, UpdateEmergencyContactDTO } from "../../../dtos/user.dto.js";
+import { UserAuthDTO, UpdateProfileDTO, ChangePasswordDTO, PregnancyDetailsDTO, CycleDetailsDTO, EmergencyContactDTO, AddEmergencyContactDTO, UpdateEmergencyContactDTO } from "../../../dtos/user.dto.js";
 import { onboardingType } from "../../../types/user.js";
 export declare class AuthService implements IAUthService {
     private userRepository;
@@ -20,11 +20,13 @@ export declare class AuthService implements IAUthService {
     googleLogin(idToken: string): Promise<AuthResponseDTO>;
     private _getPortalErrorMessage;
     forgotPassword(email: string): Promise<OTPResponseDTO>;
-    resetPassword(userId: string, newPassword: string): Promise<MessageResponseDTO>;
+    resetPassword(userId: string, newPassword: string, resetTokenHash?: string): Promise<MessageResponseDTO>;
     resendOtp(email: string, purpose: string): Promise<OTPResponseDTO>;
     refreshToken(refreshTokenValue: string): Promise<AuthResponseDTO>;
     setOnboarding(userId: string, onboardingType: onboardingType): Promise<MessageResponseDTO>;
     getMe(userId: string): Promise<UserAuthDTO>;
+    updateProfile(userId: string, data: UpdateProfileDTO): Promise<UserAuthDTO>;
+    changePassword(userId: string, data: ChangePasswordDTO): Promise<MessageResponseDTO>;
     setPregnancyLMP(userId: string, lmpDateStr: string): Promise<PregnancyDetailsDTO>;
     getPregnancyDetails(userId: string): Promise<PregnancyDetailsDTO | null>;
     setCycleInfo(userId: string, periodStartDateStr: string, cycleLength?: number, periodLength?: number): Promise<CycleDetailsDTO>;

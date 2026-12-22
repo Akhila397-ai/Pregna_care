@@ -26,8 +26,9 @@ function validateEnv() {
         "MONGO_URI",
         "JWT_SECRET",
         "JWT_REFRESH_SECRET",
+        "JWT_RESET_SECRET",
     ];
-    const missing = requiredVars.filter((v) => !process.env[v]);
+    const missing = requiredVars.filter((v) => !process.env[v]?.trim());
     if (missing.length > 0 && isProduction) {
         throw new Error(`[EnvConfig] Missing critical environment variables: ${missing.join(", ")}`);
     }
@@ -35,9 +36,9 @@ function validateEnv() {
         NODE_ENV: process.env.NODE_ENV || "development",
         PORT: parseInt(process.env.PORT || "5000", 10),
         MONGO_URI: process.env.MONGO_URI || "mongodb://localhost:27017/pregnacare",
-        JWT_SECRET: process.env.JWT_SECRET || "default_jwt_secret_dev_only",
-        JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || "default_refresh_secret_dev_only",
-        JWT_RESET_SECRET: process.env.JWT_RESET_SECRET || process.env.JWT_SECRET || "default_reset_secret_dev_only",
+        JWT_SECRET: process.env.JWT_SECRET?.trim() || (isProduction ? "" : "default_jwt_secret_dev_only"),
+        JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET?.trim() || (isProduction ? "" : "default_refresh_secret_dev_only"),
+        JWT_RESET_SECRET: process.env.JWT_RESET_SECRET?.trim() || (isProduction ? "" : "default_reset_secret_dev_only"),
         FRONT_URL: process.env.FRONT_URL || "http://localhost:5173",
         EMAIL_USER: process.env.EMAIL_USER?.trim(),
         EMAIL_PASS: process.env.EMAIL_PASS?.replace(/\s+/g, ""),

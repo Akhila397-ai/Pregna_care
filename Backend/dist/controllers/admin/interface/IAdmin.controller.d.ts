@@ -12,6 +12,10 @@ export interface IAdminController {
     unblockDoctor(req: Request, res: Response): Promise<void>;
     deleteDoctor(req: Request, res: Response): Promise<void>;
     getDoctorDocumentUrl(req: Request, res: Response): Promise<void>;
+    getDoctorDocumentFile(req: Request, res: Response): Promise<void>;
     getDashboardStats(req: Request, res: Response): Promise<void>;
+    getTestRequests(req: Request, res: Response): Promise<void>;
+    getTestRequestById(req: Request, res: Response): Promise<void>;
+    getTestRequestReportFile(req: Request, res: Response): Promise<void>;
 }
 //# sourceMappingURL=IAdmin.controller.d.ts.map

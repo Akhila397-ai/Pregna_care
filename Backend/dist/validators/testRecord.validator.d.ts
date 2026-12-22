@@ -6,8 +6,8 @@ export declare const createTestRecordSchema: z.ZodObject<{
     testType: z.ZodEnum<{
         other: "other";
         blood_test: "blood_test";
-        urine_test: "urine_test";
         ultrasound_scan: "ultrasound_scan";
+        urine_test: "urine_test";
         nt_scan: "nt_scan";
         anomaly_scan: "anomaly_scan";
         growth_scan: "growth_scan";
@@ -38,8 +38,8 @@ export declare const updateTestRecordSchema: z.ZodObject<{
     testType: z.ZodOptional<z.ZodEnum<{
         other: "other";
         blood_test: "blood_test";
-        urine_test: "urine_test";
         ultrasound_scan: "ultrasound_scan";
+        urine_test: "urine_test";
         nt_scan: "nt_scan";
         anomaly_scan: "anomaly_scan";
         growth_scan: "growth_scan";
@@ -85,8 +85,8 @@ export declare const testListQuerySchema: z.ZodObject<{
     testType: z.ZodOptional<z.ZodEnum<{
         other: "other";
         blood_test: "blood_test";
-        urine_test: "urine_test";
         ultrasound_scan: "ultrasound_scan";
+        urine_test: "urine_test";
         nt_scan: "nt_scan";
         anomaly_scan: "anomaly_scan";
         growth_scan: "growth_scan";

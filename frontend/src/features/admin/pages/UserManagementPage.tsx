@@ -11,16 +11,19 @@ const UserManagementPage = () => {
     totalUsers,
     totalPages,
     loading,
+    actionLoading,
     error,
     getUsers,
     blockUser,
     unblockUser,
     deleteUser,
+    clearError,
   } = useAdmin();
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'blocked' | 'verified'>('all');
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Confirmation Modal state
   const [confirmModal, setConfirmModal] = useState<{
@@ -36,9 +39,8 @@ const UserManagementPage = () => {
   const limit = 10;
 
   useEffect(() => {
-    getUsers(page, limit);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+    void getUsers(page, limit).catch(() => undefined);
+  }, [getUsers, page]);
 
   const filtered = useMemo(() => {
     return users.filter((u) => {
@@ -57,19 +59,28 @@ const UserManagementPage = () => {
   }, [users, search, statusFilter]);
 
   const handleConfirmAction = async () => {
-    if (!confirmModal.user) return;
+    if (!confirmModal.user || actionLoading) return;
     const userId = confirmModal.user._id;
+    const userName = confirmModal.user.name;
+    setSuccessMessage(null);
+    clearError();
 
-    if (confirmModal.type === 'block') {
-      await blockUser(userId);
-    } else if (confirmModal.type === 'unblock') {
-      await unblockUser(userId);
-    } else if (confirmModal.type === 'delete') {
-      await deleteUser(userId);
+    try {
+      if (confirmModal.type === 'block') {
+        await blockUser(userId);
+        setSuccessMessage(`${userName} has been blocked.`);
+      } else if (confirmModal.type === 'unblock') {
+        await unblockUser(userId);
+        setSuccessMessage(`${userName} has been unblocked.`);
+      } else if (confirmModal.type === 'delete') {
+        await deleteUser(userId);
+        setSuccessMessage(`${userName}'s account has been deleted.`);
+      }
+      setConfirmModal({ isOpen: false, type: 'block', user: null });
+      await getUsers(page, limit).catch(() => undefined);
+    } catch {
+      setConfirmModal({ isOpen: false, type: 'block', user: null });
     }
-
-    setConfirmModal({ isOpen: false, type: 'block', user: null });
-    getUsers(page, limit);
   };
 
   const columns: TableColumn<IUserMappedData>[] = useMemo(
@@ -279,13 +290,26 @@ const UserManagementPage = () => {
         </div>
       </div>
 
-      {/* Error Banner */}
+      {/* Feedback Banners */}
+      {successMessage && (
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm rounded-xl px-4 py-3 mb-6 flex items-center justify-between">
+          <span>{successMessage}</span>
+          <button onClick={() => setSuccessMessage(null)} className="font-bold">
+            ✕
+          </button>
+        </div>
+      )}
       {error && (
-        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm rounded-xl px-4 py-3 mb-6 flex items-center gap-2">
-          <svg className="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{error}</span>
+        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm rounded-xl px-4 py-3 mb-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <svg className="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{error}</span>
+          </div>
+          <button onClick={clearError} className="text-rose-500 hover:text-rose-700 font-bold">
+            ✕
+          </button>
         </div>
       )}
 
@@ -335,6 +359,7 @@ const UserManagementPage = () => {
             ? 'warning'
             : 'danger'
         }
+        isLoading={actionLoading}
         onConfirm={handleConfirmAction}
         onClose={() => setConfirmModal({ isOpen: false, type: 'block', user: null })}
       />

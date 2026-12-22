@@ -4,13 +4,16 @@ import { TYPES } from "../container/types.js";
 import { authenticate, authorizeRoles, isDoctor, isUser } from "../middleware/auth.middleware.js";
 import { validateBody, validateParams } from "../middleware/validate.middleware.js";
 import { ROUTES } from "../constants/routes.js";
-import { doctorDocumentUpload, handleMulterError } from "../middleware/upload.middleware.js";
-import { appointmentIdParamSchema, bookAppointmentSchema, requestAppointmentSchema, doctorScheduleAppointmentSchema, respondAppointmentRequestSchema, rescheduleAppointmentSchema, completeAppointmentSchema, cancelAppointmentSchema, patientIdParamSchema, primaryRequestIdParamSchema, respondPrimaryDoctorRequestSchema, submitDoctorReportSchema, } from "../validators/doctor.validator.js";
+import { doctorDocumentUpload, doctorProfileImageUpload, handleMulterError, } from "../middleware/upload.middleware.js";
+import { appointmentIdParamSchema, bookAppointmentSchema, requestAppointmentSchema, doctorScheduleAppointmentSchema, respondAppointmentRequestSchema, rescheduleAppointmentSchema, completeAppointmentSchema, cancelAppointmentSchema, patientIdParamSchema, primaryRequestIdParamSchema, respondPrimaryDoctorRequestSchema, submitDoctorReportSchema, doctorDocumentTypeParamSchema, } from "../validators/doctor.validator.js";
 const router = Router();
 const doctorController = container.get(TYPES.DoctorController);
-router.post(ROUTES.DOCTOR.APPLY, authenticate, doctorDocumentUpload, handleMulterError, doctorController.apply);
+router.post(ROUTES.DOCTOR.APPLY, isUser, doctorDocumentUpload, handleMulterError, doctorController.apply);
+router.patch(ROUTES.DOCTOR.RESUBMIT_DOCUMENTS, isUser, doctorDocumentUpload, handleMulterError, doctorController.resubmitDocuments);
 router.get(ROUTES.DOCTOR.MY_STATUS, authenticate, doctorController.getMyStatus);
-router.get(ROUTES.DOCTOR.MY_DASHBOARD, authenticate, doctorController.getMyDashboard);
+router.get(ROUTES.DOCTOR.MY_DOCUMENT_FILE, authenticate, validateParams(doctorDocumentTypeParamSchema), doctorController.getMyDocumentFile);
+router.get(ROUTES.DOCTOR.MY_DASHBOARD, isDoctor, doctorController.getMyDashboard);
+router.patch(ROUTES.DOCTOR.MY_PROFILE, isDoctor, doctorProfileImageUpload, handleMulterError, doctorController.updateMyProfile);
 router.get(ROUTES.DOCTOR.VERIFIED_DOCTORS, authenticate, doctorController.getVerifiedDoctors);
 // ── Appointments (Free healthcare core — no subscription gate) ──
 router.post(ROUTES.DOCTOR.BOOK_APPOINTMENT, isUser, validateBody(bookAppointmentSchema), doctorController.bookAppointment);
@@ -19,7 +22,7 @@ router.post(ROUTES.DOCTOR.DOCTOR_SCHEDULE_APPOINTMENT, isDoctor, validateBody(do
 router.get(ROUTES.DOCTOR.PATIENT_APPOINTMENTS, isUser, doctorController.getPatientAppointments);
 router.get(ROUTES.DOCTOR.DOCTOR_APPOINTMENTS, isDoctor, doctorController.getDoctorAppointments);
 router.patch(ROUTES.DOCTOR.RESPOND_APPOINTMENT, isDoctor, validateParams(appointmentIdParamSchema), validateBody(respondAppointmentRequestSchema), doctorController.respondToAppointmentRequest);
-router.patch(ROUTES.DOCTOR.RESCHEDULE_APPOINTMENT, isDoctor, validateParams(appointmentIdParamSchema), validateBody(rescheduleAppointmentSchema), doctorController.rescheduleAppointment);
+router.patch(ROUTES.DOCTOR.RESCHEDULE_APPOINTMENT, authenticate, authorizeRoles("user", "doctor"), validateParams(appointmentIdParamSchema), validateBody(rescheduleAppointmentSchema), doctorController.rescheduleAppointment);
 router.patch(ROUTES.DOCTOR.COMPLETE_APPOINTMENT, isDoctor, validateParams(appointmentIdParamSchema), validateBody(completeAppointmentSchema), doctorController.completeAppointment);
 router.patch(ROUTES.DOCTOR.CANCEL_APPOINTMENT, authenticate, authorizeRoles("user", "doctor"), validateParams(appointmentIdParamSchema), validateBody(cancelAppointmentSchema), doctorController.cancelAppointment);
 // ── Primary Doctor Requests (Doctor Side) ──

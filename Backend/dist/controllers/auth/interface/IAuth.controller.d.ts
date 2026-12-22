@@ -10,6 +10,8 @@ export interface IAuthController {
     refreshToken(req: Request, res: Response): Promise<void>;
     setOnboarding(req: Request, res: Response): Promise<void>;
     getMe(req: Request, res: Response): Promise<void>;
+    updateProfile(req: Request, res: Response): Promise<void>;
+    changePassword(req: Request, res: Response): Promise<void>;
     setPregnancyLMP(req: Request, res: Response): Promise<void>;
     getPregnancyDetails(req: Request, res: Response): Promise<void>;
     setCycleInfo(req: Request, res: Response): Promise<void>;

@@ -4,6 +4,7 @@ import { useAdmin } from '../hooks/useAdmin';
 import { AdminLayout } from '../components/AdminLayout';
 import { StatCard } from '../components/StatCard';
 import { AdminTestsMonitorSection } from '@/features/tests/components/AdminTestsMonitorSection';
+import { AdminDoctorReportsSection } from '../components/AdminDoctorReportsSection';
 
 const AdminDashboardPage = () => {
   const {
@@ -173,9 +174,10 @@ const AdminDashboardPage = () => {
             </span>
           </Link>
         </div>
-
-        <AdminTestsMonitorSection />
       </div>
+
+      <AdminTestsMonitorSection />
+      <AdminDoctorReportsSection />
     </AdminLayout>
   );
 };

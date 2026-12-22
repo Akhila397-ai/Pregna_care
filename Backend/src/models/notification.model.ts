@@ -9,6 +9,8 @@ export const NOTIFICATION_TYPES = [
   "APPOINTMENT_UPDATED",
   "CONSULTATION_SHARED",
   "PRESCRIPTION_SHARED",
+  "FOLLOW_UP_RECOMMENDED",
+  "PRIMARY_DOCTOR_REQUEST",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -26,6 +28,7 @@ export interface INotificationDocument extends Document {
     prescriptionId?: string;
     patientId?: string;
     doctorId?: string;
+    primaryRequestId?: string;
   };
   isRead: boolean;
   readAt?: Date | null;
@@ -70,6 +73,7 @@ const NotificationSchema = new Schema<INotificationDocument>(
       prescriptionId: { type: String, trim: true },
       patientId: { type: String, trim: true },
       doctorId: { type: String, trim: true },
+      primaryRequestId: { type: String, trim: true },
     },
     isRead: {
       type: Boolean,

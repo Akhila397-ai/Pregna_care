@@ -37,6 +37,7 @@ export interface DoctorApplicationResponse {
   specialization: string;
   qualification: string;
   experience: number;
+  bio?: string;
   registrationNumber: string;
   consultationFee: number;
   clinicName: string;
@@ -93,6 +94,13 @@ export interface DoctorStatusResponse {
   verificationRemarks?: string;
 }
 
+export interface DoctorResubmitDocumentsFormData {
+  profileImage?: File | null;
+  degreeCertificate?: File | null;
+  registrationCertificate?: File | null;
+  governmentId?: File | null;
+}
+
 export interface DoctorApplyFormData {
   fullName: string;
   specialization: string;
@@ -117,6 +125,7 @@ export interface VerifiedDoctor {
   specialization: string;
   qualification: string;
   experience: number;
+  bio?: string;
   registrationNumber: string;
   consultationFee: number;
   clinicName: string;
@@ -130,6 +139,35 @@ export interface VerifiedDoctor {
 export interface GetVerifiedDoctorsResponse {
   doctors: VerifiedDoctor[];
   total: number;
+}
+
+export interface UpdateDoctorProfilePayload {
+  fullName: string;
+  specialization: string;
+  qualification: string;
+  experience: number;
+  bio?: string;
+  consultationFee: number;
+  clinicName: string;
+  clinicAddress: string;
+  phone?: string;
+  availability: Availability;
+  profileImage?: File | null;
+}
+
+export interface AvailabilityConflictItem {
+  appointmentId: string;
+  patientName?: string;
+  appointmentDate: string;
+  timeSlot: string;
+  status: AppointmentStatus;
+}
+
+export interface UpdateDoctorProfileResponse {
+  success: boolean;
+  message: string;
+  data: DoctorDashboardResponse;
+  conflictingAppointments: AvailabilityConflictItem[];
 }
 
 // ── Appointments ─────────────────────────────

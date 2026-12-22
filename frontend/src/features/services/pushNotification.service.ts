@@ -19,6 +19,12 @@ class PushNotificationService {
     );
   }
 
+  async sendTestNotification() {
+    return axiosInstance.post<{ success: boolean; message: string }>(
+      "/schedule/push/test"
+    );
+  }
+
   async getPermission() {
     return Notification.permission;
   }

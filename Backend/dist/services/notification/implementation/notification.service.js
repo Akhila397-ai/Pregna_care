@@ -14,7 +14,8 @@ import "reflect-metadata";
 import { injectable, inject, optional } from "inversify";
 import { TYPES } from "../../../container/types.js";
 import { logger } from "../../../shared/logger/logger.js";
-import { NotFoundError } from "../../../shared/errors/AppError.js";
+import { HttpResponse } from "../../../constants/messages.constant.js";
+import { ForbiddenError, NotFoundError } from "../../../shared/errors/AppError.js";
 const toNotificationDTO = (doc) => ({
     id: doc._id.toString(),
     userId: doc.userId.toString(),
@@ -30,9 +31,33 @@ const toNotificationDTO = (doc) => ({
 let NotificationService = class NotificationService {
     notificationRepository;
     pushSubscriptionService;
-    constructor(notificationRepository, pushSubscriptionService) {
+    userRepository;
+    doctorRepository;
+    constructor(notificationRepository, pushSubscriptionService, userRepository, doctorRepository) {
         this.notificationRepository = notificationRepository;
         this.pushSubscriptionService = pushSubscriptionService;
+        this.userRepository = userRepository;
+        this.doctorRepository = doctorRepository;
+    }
+    async _assertActiveRecipientAccess(userId) {
+        if (!this.userRepository)
+            return;
+        const user = await this.userRepository.findById(userId);
+        if (!user || user.isDeleted) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        if (user.isBlocked) {
+            throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+        }
+        if (user.role === "doctor" && this.doctorRepository) {
+            const doctorApp = await this.doctorRepository.findApplicationByUserId(userId);
+            if (!doctorApp ||
+                doctorApp.application.isDeleted ||
+                doctorApp.application.isBlocked ||
+                doctorApp.application.status !== "approved") {
+                throw new ForbiddenError(HttpResponse.USER_BLOCKED);
+            }
+        }
     }
     async notifyUser(input) {
         let savedDto = null;
@@ -56,7 +81,21 @@ let NotificationService = class NotificationService {
                 error: error instanceof Error ? error.message : String(error),
             });
         }
-        if (input.sendPush !== false && this.pushSubscriptionService) {
+        let pushAllowedByUserPreference = true;
+        if (this.userRepository) {
+            try {
+                const targetUser = await this.userRepository.findById(input.userId);
+                if (targetUser && targetUser.pushNotificationsEnabled === false) {
+                    pushAllowedByUserPreference = false;
+                }
+            }
+            catch {
+                // Fallback to attempting delivery if preference lookup fails transiently
+            }
+        }
+        if (input.sendPush !== false &&
+            pushAllowedByUserPreference &&
+            this.pushSubscriptionService) {
             try {
                 await this.pushSubscriptionService.sendNotification(input.userId, {
                     title: input.pushTitle || input.title,
@@ -75,12 +114,14 @@ let NotificationService = class NotificationService {
         return { notification: savedDto, pushDelivered };
     }
     async getUserNotifications(userId) {
+        await this._assertActiveRecipientAccess(userId);
         const docs = await this.notificationRepository.findByUser(userId, 40);
         const items = docs.map(toNotificationDTO);
         const unreadCount = items.filter((n) => !n.isRead).length;
         return { items, unreadCount };
     }
     async markAsRead(userId, notificationId) {
+        await this._assertActiveRecipientAccess(userId);
         const updated = await this.notificationRepository.markAsRead(notificationId, userId);
         if (!updated) {
             throw new NotFoundError("Notification could not be found.");
@@ -88,8 +129,35 @@ let NotificationService = class NotificationService {
         return toNotificationDTO(updated);
     }
     async markAllAsRead(userId) {
+        await this._assertActiveRecipientAccess(userId);
         const updatedCount = await this.notificationRepository.markAllAsRead(userId);
         return { updatedCount };
+    }
+    async getNotificationPreferences(userId) {
+        if (!this.userRepository) {
+            return { pushNotificationsEnabled: true };
+        }
+        await this._assertActiveRecipientAccess(userId);
+        const user = await this.userRepository.findById(userId);
+        if (!user || user.isDeleted) {
+            throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+        }
+        return {
+            pushNotificationsEnabled: user.pushNotificationsEnabled !== false,
+        };
+    }
+    async updateNotificationPreferences(userId, pushNotificationsEnabled) {
+        if (!this.userRepository) {
+            return { pushNotificationsEnabled };
+        }
+        await this._assertActiveRecipientAccess(userId);
+        if (typeof this.userRepository.updatePushNotificationPreference === "function") {
+            const updated = await this.userRepository.updatePushNotificationPreference(userId, pushNotificationsEnabled);
+            if (!updated) {
+                throw new NotFoundError(HttpResponse.USER_NOT_FOUND);
+            }
+        }
+        return { pushNotificationsEnabled };
     }
 };
 NotificationService = __decorate([
@@ -97,7 +165,11 @@ NotificationService = __decorate([
     __param(0, inject(TYPES.NotificationRepository)),
     __param(1, inject(TYPES.PushSubscriptionService)),
     __param(1, optional()),
-    __metadata("design:paramtypes", [Object, Object])
+    __param(2, inject(TYPES.UserRepository)),
+    __param(2, optional()),
+    __param(3, inject(TYPES.DoctorRepository)),
+    __param(3, optional()),
+    __metadata("design:paramtypes", [Object, Object, Object, Object])
 ], NotificationService);
 export { NotificationService };
 //# sourceMappingURL=notification.service.js.map
