@@ -14,7 +14,19 @@ import {
   verifyDoctorThunk,
   clearAdminData,
   getDashboardStatsThunk,
+  getAdminTestRequestsThunk,
+  getAdminTestRequestByIdThunk,
+  clearSelectedTestRequest,
+  getAdminDoctorReportsThunk,
+  getAdminDoctorReportByIdThunk,
+  resolveDoctorReportThunk,
+  clearSelectedDoctorReport,
 } from '@/app/store/slices/admin.slice';
+import type {
+  AdminDoctorReportQuery,
+  AdminTestRequestQuery,
+  ResolveDoctorReportPayload,
+} from '@/features/admin/types/admin.types';
 import { useCallback } from 'react';
 
 export const useAdmin = () => {
@@ -22,6 +34,7 @@ export const useAdmin = () => {
 
   const {
     loading,
+    actionLoading,
     error,
     users,
     totalUsers,
@@ -32,72 +45,125 @@ export const useAdmin = () => {
     dashboardStats,
     statsError,
     statsLoading,
+    testRequests,
+    testRequestsPagination,
+    testRequestsSummary,
+    testRequestsLoading,
+    testRequestsError,
+    selectedTestRequest,
+    selectedTestRequestLoading,
+    selectedTestRequestError,
+    doctorReports,
+    doctorReportsPagination,
+    doctorReportsSummary,
+    doctorReportsLoading,
+    doctorReportsError,
+    selectedDoctorReport,
+    selectedDoctorReportLoading,
+    selectedDoctorReportError,
   } = useAppSelector((state) => state.admin);
 
   const { user } = useAppSelector((state) => state.auth);
 
   // ── User Management ───────────────────────────
   const getUsers = useCallback(
-    (page = 1, limit = 10)=> {
-      dispatch(getUsersThunk({page,limit}))
+    (page = 1, limit = 10) => {
+      return dispatch(getUsersThunk({ page, limit })).unwrap();
     },
     [dispatch]
   );
+
   const blockUser = (userId: string) => {
-    dispatch(blockUserThunk(userId));
+    return dispatch(blockUserThunk(userId)).unwrap();
   };
 
   const unblockUser = (userId: string) => {
-    dispatch(unblockUserThunk(userId));
+    return dispatch(unblockUserThunk(userId)).unwrap();
   };
 
   const deleteUser = (userId: string) => {
-    dispatch(deleteUserThunk(userId));
+    return dispatch(deleteUserThunk(userId)).unwrap();
   };
 
   // ── Doctor Management ─────────────────────────
   const getDoctors = useCallback(
-    (page=1, limit = 10) => {
-      dispatch(getDoctorsThunk({page,limit}))
+    (page = 1, limit = 10) => {
+      return dispatch(getDoctorsThunk({ page, limit })).unwrap();
     },
     [dispatch]
   );
 
   const getDashboardStats = useCallback(() => {
-    dispatch(getDashboardStatsThunk())
-  }, [dispatch])
+    return dispatch(getDashboardStatsThunk()).unwrap();
+  }, [dispatch]);
 
   const verifyDoctor = (
     doctorId: string,
     action: 'approve' | 'reject' | 'more_documents_required' | 'under_review',
     remarks?: string
   ) => {
-    dispatch(verifyDoctorThunk({ doctorId, action, remarks }));
+    return dispatch(verifyDoctorThunk({ doctorId, action, remarks })).unwrap();
   };
 
   const approveDoctor = (doctorId: string) => {
-    dispatch(approveDoctorThunk(doctorId));
+    return dispatch(approveDoctorThunk(doctorId)).unwrap();
   };
 
   const rejectDoctor = (doctorId: string, rejectionReason: string) => {
-    dispatch(rejectDoctorThunk({ doctorId, rejectionReason }));
+    return dispatch(rejectDoctorThunk({ doctorId, rejectionReason })).unwrap();
   };
 
   const blockDoctor = (doctorId: string) => {
-    dispatch(blockDoctorThunk(doctorId));
+    return dispatch(blockDoctorThunk(doctorId)).unwrap();
   };
 
   const unblockDoctor = (doctorId: string) => {
-    dispatch(unblockDoctorThunk(doctorId));
+    return dispatch(unblockDoctorThunk(doctorId)).unwrap();
   };
 
   const deleteDoctor = (doctorId: string) => {
-    dispatch(deleteDoctorThunk(doctorId));
+    return dispatch(deleteDoctorThunk(doctorId)).unwrap();
   };
+
+  const getTestRequests = useCallback(
+    (query: AdminTestRequestQuery) => {
+      return dispatch(getAdminTestRequestsThunk(query)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const getTestRequestById = useCallback(
+    (requestId: string) => {
+      return dispatch(getAdminTestRequestByIdThunk(requestId)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const getDoctorReports = useCallback(
+    (query: AdminDoctorReportQuery) => {
+      return dispatch(getAdminDoctorReportsThunk(query)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const getDoctorReportById = useCallback(
+    (reportId: string) => {
+      return dispatch(getAdminDoctorReportByIdThunk(reportId)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const resolveDoctorReport = useCallback(
+    (payload: ResolveDoctorReportPayload) => {
+      return dispatch(resolveDoctorReportThunk(payload)).unwrap();
+    },
+    [dispatch]
+  );
 
   return {
     admin: user,
     loading,
+    actionLoading,
     error,
     users,
     totalUsers,
@@ -115,6 +181,29 @@ export const useAdmin = () => {
     statsError,
     statsLoading,
     getDashboardStats,
+    testRequests,
+    testRequestsPagination,
+    testRequestsSummary,
+    testRequestsLoading,
+    testRequestsError,
+    selectedTestRequest,
+    selectedTestRequestLoading,
+    selectedTestRequestError,
+    getTestRequests,
+    getTestRequestById,
+    clearSelectedTestRequest: () => dispatch(clearSelectedTestRequest()),
+    doctorReports,
+    doctorReportsPagination,
+    doctorReportsSummary,
+    doctorReportsLoading,
+    doctorReportsError,
+    selectedDoctorReport,
+    selectedDoctorReportLoading,
+    selectedDoctorReportError,
+    getDoctorReports,
+    getDoctorReportById,
+    resolveDoctorReport,
+    clearSelectedDoctorReport: () => dispatch(clearSelectedDoctorReport()),
     approveDoctor,
     rejectDoctor,
     blockDoctor,

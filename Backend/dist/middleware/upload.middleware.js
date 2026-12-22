@@ -22,6 +22,7 @@ export const doctorDocumentUpload = uploadMIddleware.fields([
     { name: 'registrationCertificate', maxCount: 1 },
     { name: 'governmentId', maxCount: 1 }
 ]);
+export const doctorProfileImageUpload = uploadMIddleware.single('profileImage');
 export const handleMulterError = (err, req, res, next) => {
     if (err) {
         console.log(`[multer] error:`, err.message, '| field:', err.field);

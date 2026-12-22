@@ -10,7 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { injectable, inject } from "inversify";
+import { injectable, inject, optional } from "inversify";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const webpush = require("web-push");
@@ -33,9 +33,13 @@ const getErrorMessage = (error) => {
 };
 let PushSubscriptionService = class PushSubscriptionService {
     pushSubscriptionRepository;
+    userRepository;
+    doctorRepository;
     vapidConfigured = false;
-    constructor(pushSubscriptionRepository) {
+    constructor(pushSubscriptionRepository, userRepository, doctorRepository) {
         this.pushSubscriptionRepository = pushSubscriptionRepository;
+        this.userRepository = userRepository;
+        this.doctorRepository = doctorRepository;
         const configured = this.tryConfigureVapid();
         if (!configured && env.NODE_ENV === "production") {
             throw new Error("Missing VAPID environment variables.");
@@ -71,6 +75,21 @@ let PushSubscriptionService = class PushSubscriptionService {
             !data.keys?.auth) {
             throw new Error("Invalid browser push subscription");
         }
+        if (this.userRepository) {
+            const user = await this.userRepository.findById(data.userId);
+            if (!user || user.isDeleted || user.isBlocked) {
+                throw new Error("Blocked or deleted accounts cannot register push subscriptions.");
+            }
+            if (user.role === "doctor" && this.doctorRepository) {
+                const docApp = await this.doctorRepository.findApplicationByUserId(data.userId);
+                if (!docApp ||
+                    docApp.application.isDeleted ||
+                    docApp.application.isBlocked ||
+                    docApp.application.status !== "approved") {
+                    throw new Error("Only active verified doctors can register push subscriptions.");
+                }
+            }
+        }
         await this.pushSubscriptionRepository.save(data);
     }
     async getSubscriptions(userId) {
@@ -84,6 +103,15 @@ let PushSubscriptionService = class PushSubscriptionService {
     }
     async sendNotification(userId, payload) {
         this.ensureVapidConfigured();
+        if (this.userRepository) {
+            const targetUser = await this.userRepository.findById(userId);
+            if (!targetUser || targetUser.isDeleted || targetUser.isBlocked) {
+                throw new Error("Push notifications are blocked for this account.");
+            }
+            if (targetUser.pushNotificationsEnabled === false) {
+                throw new Error("Push notifications are disabled in user preferences.");
+            }
+        }
         const subscriptions = await this.getSubscriptions(userId);
         if (subscriptions.length === 0) {
             throw new Error("No push subscriptions found for this user.");
@@ -143,7 +171,11 @@ let PushSubscriptionService = class PushSubscriptionService {
 PushSubscriptionService = __decorate([
     injectable(),
     __param(0, inject(TYPES.PushSubscriptionRepository)),
-    __metadata("design:paramtypes", [Object])
+    __param(1, inject(TYPES.UserRepository)),
+    __param(1, optional()),
+    __param(2, inject(TYPES.DoctorRepository)),
+    __param(2, optional()),
+    __metadata("design:paramtypes", [Object, Object, Object])
 ], PushSubscriptionService);
 export { PushSubscriptionService };
 //# sourceMappingURL=pushSubscription.service.js.map

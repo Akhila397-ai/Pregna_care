@@ -23,16 +23,30 @@ export interface UpdateEmergencyContactDTO {
 export interface UserAuthDTO {
     id: string;
     name: string;
+    fullName?: string;
+    phone?: string;
     email: string;
     role: string;
     isBlocked: boolean;
     isVerified: boolean;
     isOnboarded: boolean;
+    isGoogleAccount?: boolean;
+    pushNotificationsEnabled?: boolean;
     onboardingType: onboardingType;
     lmpDate?: Date;
     periodStartDate?: Date;
     cycleLength?: number;
     emergencyContacts?: EmergencyContactDTO[];
+}
+
+export interface UpdateProfileDTO {
+    name: string;
+    phone?: string;
+}
+
+export interface ChangePasswordDTO {
+    currentPassword: string;
+    newPassword: string;
 }
 
 export interface UserProfileDTO extends UserAuthDTO {

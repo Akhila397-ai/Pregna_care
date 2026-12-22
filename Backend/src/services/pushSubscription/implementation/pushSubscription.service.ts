@@ -1,5 +1,5 @@
 
-import { injectable, inject } from "inversify";
+import { injectable, inject, optional } from "inversify";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -13,6 +13,8 @@ import type {
   IPushSubscriptionRepository,
   SavePushSubscriptionData,
 } from "../../../repositories/pushSubscription/interface/IPushSubscription.repository.js";
+import type { IUserRepository } from "../../../repositories/auth/interface/IUser.repository.js";
+import type { IDoctorRepository } from "../../../repositories/doctor/interface/IDoctor.repository.js";
 
 import type {
   IPushSubscriptionService,
@@ -48,7 +50,15 @@ export class PushSubscriptionService
 
   constructor(
     @inject(TYPES.PushSubscriptionRepository)
-    private pushSubscriptionRepository: IPushSubscriptionRepository
+    private pushSubscriptionRepository: IPushSubscriptionRepository,
+
+    @inject(TYPES.UserRepository)
+    @optional()
+    private userRepository?: IUserRepository,
+
+    @inject(TYPES.DoctorRepository)
+    @optional()
+    private doctorRepository?: IDoctorRepository
   ) {
     const configured = this.tryConfigureVapid();
     if (!configured && env.NODE_ENV === "production") {
@@ -99,6 +109,24 @@ export class PushSubscriptionService
       throw new Error("Invalid browser push subscription");
     }
 
+    if (this.userRepository) {
+      const user = await this.userRepository.findById(data.userId);
+      if (!user || user.isDeleted || user.isBlocked) {
+        throw new Error("Blocked or deleted accounts cannot register push subscriptions.");
+      }
+      if (user.role === "doctor" && this.doctorRepository) {
+        const docApp = await this.doctorRepository.findApplicationByUserId(data.userId);
+        if (
+          !docApp ||
+          docApp.application.isDeleted ||
+          docApp.application.isBlocked ||
+          docApp.application.status !== "approved"
+        ) {
+          throw new Error("Only active verified doctors can register push subscriptions.");
+        }
+      }
+    }
+
     await this.pushSubscriptionRepository.save(data);
   }
 
@@ -127,6 +155,16 @@ export class PushSubscriptionService
     payload: PushNotificationPayload
   ): Promise<PushDeliveryResult> {
     this.ensureVapidConfigured();
+
+    if (this.userRepository) {
+      const targetUser = await this.userRepository.findById(userId);
+      if (!targetUser || targetUser.isDeleted || targetUser.isBlocked) {
+        throw new Error("Push notifications are blocked for this account.");
+      }
+      if (targetUser.pushNotificationsEnabled === false) {
+        throw new Error("Push notifications are disabled in user preferences.");
+      }
+    }
 
     const subscriptions = await this.getSubscriptions(userId);
 

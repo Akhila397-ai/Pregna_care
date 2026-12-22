@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as http from "node:http";
+import express from "express";
 import { Types } from "mongoose";
 
 import { DoctorService } from "../src/services/doctor/implementation/doctor.service.js";
 import { ScheduleReminderService } from "../src/services/scheduleReminder/implementation/scheduleReminder.service.js";
 import {
+  appointmentIdParamSchema,
   doctorScheduleAppointmentSchema,
   requestAppointmentSchema,
   rescheduleAppointmentSchema,
@@ -29,6 +31,14 @@ import type { IStorageService } from "../src/services/storage/interface/IStorage
 import type { IScheduleRepository } from "../src/repositories/schedule/interface/ISchedule.repository.js";
 import type { IPushSubscriptionService } from "../src/services/pushSubscription/interface/IPushSubscription.service.js";
 import type { ISubscriptionRepository } from "../src/repositories/subscription/interface/ISubscription.repository.js";
+import type { ITestRecordRepository } from "../src/repositories/testRecord/interface/ITestRecord.repository.js";
+import type { IMedicalRecordRepository } from "../src/repositories/medicalRecord/interface/IMedicalRecord.repository.js";
+import type { ICareRepository } from "../src/repositories/care/interface/ICare.repository.js";
+import type { ITestRequestRepository } from "../src/repositories/testRequest/interface/ITestRequest.repository.js";
+import type { INotificationService } from "../src/services/notification/interface/INotification.service.js";
+import { authenticate, authorizeRoles } from "../src/middleware/auth.middleware.js";
+import { validateBody, validateParams } from "../src/middleware/validate.middleware.js";
+import { errorMiddleware } from "../src/middleware/error.middleware.js";
 import {
   ConflictError,
   ForbiddenError,
@@ -141,7 +151,11 @@ function makeHarness() {
           consultationFee: 700,
           clinicName: "CareWomb Clinic",
           clinicAddress: "12 MG Road",
-          availability: { days: ["Mon", "Wed", "Fri"], startTime: "09:00", endTime: "17:00" },
+          availability: {
+            days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            startTime: "09:00",
+            endTime: "18:00",
+          },
           status: "approved",
         },
       },
@@ -354,7 +368,9 @@ function makeHarness() {
       prescriptionVisibility
     ) => {
       const found = appointmentStore.find(
-        (a) => String(a._id) === appointmentId
+        (a) =>
+          String(a._id) === appointmentId &&
+          ["scheduled", "confirmed", "rescheduled"].includes(String(a.status))
       );
       if (!found) return null;
       found.status = "completed";
@@ -372,7 +388,9 @@ function makeHarness() {
 
     cancelAppointment: async (appointmentId, cancelReason, cancelledBy) => {
       const found = appointmentStore.find(
-        (a) => String(a._id) === appointmentId
+        (a) =>
+          String(a._id) === appointmentId &&
+          ["pending", "scheduled", "confirmed", "rescheduled"].includes(String(a.status))
       );
       if (!found) return null;
       found.status = "cancelled";
@@ -434,13 +452,39 @@ function makeHarness() {
         : null,
   } as unknown as ISubscriptionRepository;
 
+  const notifications: Array<{
+    userId: string;
+    type: string;
+    title: string;
+    message: string;
+    url: string;
+  }> = [];
+
+  const notificationService = {
+    notifyUser: async (input: {
+      userId: string;
+      type: string;
+      title: string;
+      message: string;
+      url: string;
+    }) => {
+      notifications.push(input);
+      return null;
+    },
+  } as unknown as INotificationService;
+
   const doctorService = new DoctorService(
     doctorRepository,
     userRepository,
     appointmentRepository,
     primaryDoctorRepository,
     {} as IDoctorReportRepository,
-    {} as IStorageService
+    {} as IStorageService,
+    undefined as unknown as ITestRecordRepository,
+    undefined as unknown as IMedicalRecordRepository,
+    undefined as unknown as ICareRepository,
+    undefined as unknown as ITestRequestRepository,
+    notificationService
   );
 
   return {
@@ -451,6 +495,8 @@ function makeHarness() {
     doctorBId,
     appointmentStore,
     activePremiumUsers,
+    notifications,
+    doctorApps,
     doctorService,
     subscriptionRepository,
   };
@@ -866,4 +912,548 @@ test("Validators reject invalid appointment types, empty request reasons, and in
     timeSlot: "",
   });
   assert.equal(badReschedule.success, false);
+});
+
+test("Patient-initiated appointment rescheduling enforces ownership, preserves clinical fields, detects conflicts, and works over HTTP", async () => {
+  const prevJwtSecret = process.env.JWT_ACCESS_SECRET;
+  process.env.JWT_ACCESS_SECRET =
+    prevJwtSecret || "test-access-secret-for-unit-tests";
+
+  const h = makeHarness();
+
+  // Schedule a doctor-created appointment with clinical instructions for freePatient
+  const created = await h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+    patientId: h.freePatientId,
+    appointmentDate: futureDateYmd(5),
+    timeSlot: "10:00 AM",
+    appointmentType: "routine_antenatal_checkup",
+    consultationMode: "in_person",
+    reason: "Antenatal follow-up",
+    followUpInstructions: "Bring fasting blood sugar log.",
+    additionalNotes: "Private doctor note",
+  });
+
+  // Another confirmed appointment occupies 02:00 PM on target day for doctorA
+  await h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+    patientId: h.premiumPatientId,
+    appointmentDate: futureDateYmd(7),
+    timeSlot: "02:00 PM",
+    appointmentType: "pregnancy_follow_up",
+  });
+
+  // Unrelated patient cannot reschedule freePatient's appointment
+  await assert.rejects(
+    () =>
+      h.doctorService.rescheduleAppointment(
+        h.unrelatedPatientId,
+        created.id,
+        {
+          appointmentDate: futureDateYmd(7),
+          timeSlot: "04:30 PM",
+          reason: "Unauthorized attempt",
+        },
+        "patient"
+      ),
+    ForbiddenError
+  );
+
+  // Conflict check against doctor's calendar (doctorA, 02:00 PM already booked)
+  await assert.rejects(
+    () =>
+      h.doctorService.rescheduleAppointment(
+        h.freePatientId,
+        created.id,
+        {
+          appointmentDate: futureDateYmd(7),
+          timeSlot: "02:00 PM",
+          reason: "Conflicting time slot",
+        },
+        "patient"
+      ),
+    ConflictError
+  );
+
+  // Patient reschedules cleanly; doctor clinical fields remain intact and masked
+  const rescheduled = await h.doctorService.rescheduleAppointment(
+    h.freePatientId,
+    created.id,
+    {
+      appointmentDate: futureDateYmd(7),
+      timeSlot: "04:30 PM",
+      consultationMode: "online",
+      reason: "Need evening online slot",
+      followUpInstructions: "Tampered instruction",
+      additionalNotes: "Tampered note",
+    },
+    "patient"
+  );
+
+  assert.equal(rescheduled.status, "rescheduled");
+  assert.equal(rescheduled.timeSlot, "04:30 PM");
+  assert.equal(rescheduled.consultationMode, "online");
+  assert.equal(rescheduled.followUpInstructions, "Bring fasting blood sugar log.");
+  assert.equal(rescheduled.additionalNotes, undefined);
+  assert.equal(rescheduled.rescheduleHistory?.length, 1);
+  assert.equal(rescheduled.rescheduleHistory?.[0].changedBy, "patient");
+  assert.equal(rescheduled.rescheduleHistory?.[0].previousTimeSlot, "10:00 AM");
+  assert.ok(
+    h.notifications.some(
+      (n) => n.userId === h.doctorAId && n.type === "APPOINTMENT_UPDATED"
+    )
+  );
+
+  // Test HTTP PATCH /api/doctor/appointments/:appointmentId/reschedule as patient
+  const controller = new DoctorController(h.doctorService);
+  const testApp = express();
+  testApp.use(express.json());
+  testApp.patch(
+    "/api/doctor/appointments/:appointmentId/reschedule",
+    authenticate,
+    authorizeRoles("user", "doctor"),
+    validateParams(appointmentIdParamSchema),
+    validateBody(rescheduleAppointmentSchema),
+    controller.rescheduleAppointment
+  );
+  testApp.use(errorMiddleware);
+
+  const server = http.createServer(testApp);
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== "string");
+  const base = `http://127.0.0.1:${addr.port}/api`;
+
+  try {
+    const freeToken = generateAccessToken(h.freePatientId, "user");
+    const otherToken = generateAccessToken(h.unrelatedPatientId, "user");
+
+    const unauthRes = await fetch(
+      `${base}/doctor/appointments/${created.id}/reschedule`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          appointmentDate: futureDateYmd(8),
+          timeSlot: "05:30 PM",
+        }),
+      }
+    );
+    assert.equal(unauthRes.status, 401);
+
+    const invalidBodyRes = await fetch(
+      `${base}/doctor/appointments/${created.id}/reschedule`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${freeToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          appointmentDate: "",
+          timeSlot: "",
+        }),
+      }
+    );
+    assert.equal(invalidBodyRes.status, 400);
+
+    const forbiddenRes = await fetch(
+      `${base}/doctor/appointments/${created.id}/reschedule`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${otherToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          appointmentDate: futureDateYmd(8),
+          timeSlot: "05:30 PM",
+        }),
+      }
+    );
+    assert.equal(forbiddenRes.status, 403);
+
+    const httpOk = await fetch(
+      `${base}/doctor/appointments/${created.id}/reschedule`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${freeToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          appointmentDate: futureDateYmd(8),
+          timeSlot: "05:30 PM",
+          consultationMode: "in_person",
+          reason: "Confirmed follow-up window",
+        }),
+      }
+    );
+    assert.equal(httpOk.status, 200);
+    const body = (await httpOk.json()) as {
+      success: boolean;
+      data?: { status: string; timeSlot: string; rescheduleHistory?: Array<{ changedBy: string }> };
+    };
+    assert.equal(body.success, true);
+    assert.equal(body.data?.status, "rescheduled");
+    assert.equal(body.data?.timeSlot, "05:30 PM");
+    assert.equal(body.data?.rescheduleHistory?.length, 2);
+
+    // Completed appointment cannot be rescheduled
+    await h.doctorService.completeAppointment(h.doctorAId, created.id, {});
+    await assert.rejects(
+      () =>
+        h.doctorService.rescheduleAppointment(
+          h.freePatientId,
+          created.id,
+          { appointmentDate: futureDateYmd(10), timeSlot: "09:00 AM" },
+          "patient"
+        ),
+      ValidationError
+    );
+  } finally {
+    process.env.JWT_ACCESS_SECRET = prevJwtSecret;
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+  }
+});
+
+test("Doctor Workflow Step 2 (1-13): Lifecycle transitions, availability validation, concurrency slot lock, RBAC, and patient notifications", async () => {
+  const prevJwtSecret = process.env.JWT_ACCESS_SECRET;
+  process.env.JWT_ACCESS_SECRET =
+    prevJwtSecret || "test-access-secret-for-unit-tests";
+
+  const h = makeHarness();
+
+  // Helper to find the next upcoming date matching a given UTC weekday (0=Sun..6=Sat)
+  const nextWeekdayYmd = (targetDay: number, minDaysAhead = 2): string => {
+    for (let offset = minDaysAhead; offset <= 14; offset++) {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() + offset);
+      if (d.getUTCDay() === targetDay) {
+        return d.toISOString().slice(0, 10);
+      }
+    }
+    return futureDateYmd(minDaysAhead);
+  };
+
+  // Restrict doctorA availability to Mondays & Wednesdays, 09:00 - 17:00
+  const docAApp = h.doctorApps.get(h.doctorAId)!.application;
+  docAApp.availability = {
+    days: ["Monday", "Wednesday"],
+    startTime: "09:00",
+    endTime: "17:00",
+  };
+
+  const mondayDate = nextWeekdayYmd(1, 2);
+  const tuesdayDate = nextWeekdayYmd(2, 2);
+  const wednesdayDate = nextWeekdayYmd(3, 2);
+
+  // 1 & 13: Doctor accepts pending request and patient receives confirmation notification
+  const reqPending = await h.doctorService.requestAppointment(h.freePatientId, {
+    appointmentDate: mondayDate,
+    timeSlot: "10:00 AM",
+    reason: "First trimester check",
+  });
+  const accepted = await h.doctorService.respondToAppointmentRequest(
+    h.doctorAId,
+    reqPending.id,
+    { action: "accept" }
+  );
+  assert.equal(accepted.status, "confirmed");
+  assert.ok(
+    h.notifications.some(
+      (n) =>
+        n.userId === h.freePatientId &&
+        n.type === "APPOINTMENT_UPDATED" &&
+        n.title.includes("Confirmed")
+    )
+  );
+
+  // 9: Cannot accept/reject already confirmed appointment
+  await assert.rejects(
+    () =>
+      h.doctorService.respondToAppointmentRequest(h.doctorAId, reqPending.id, {
+        action: "reject",
+        rejectionReason: "Too late",
+      }),
+    ConflictError
+  );
+
+  // 2 & 13: Doctor rejects a pending request with optional reason and notifies patient
+  const reqToReject = await h.doctorService.requestAppointment(h.premiumPatientId, {
+    appointmentDate: wednesdayDate,
+    timeSlot: "11:00 AM",
+    reason: "Evening request",
+  });
+  const rejected = await h.doctorService.respondToAppointmentRequest(
+    h.doctorAId,
+    reqToReject.id,
+    { action: "reject", rejectionReason: "Clinic reserved for emergencies at 11 AM." }
+  );
+  assert.equal(rejected.status, "rejected");
+  assert.ok(
+    h.notifications.some(
+      (n) =>
+        n.userId === h.premiumPatientId &&
+        n.title.includes("Declined") &&
+        n.message.includes("emergencies")
+    )
+  );
+
+  // 7: Another doctor (doctorB) cannot accept/reschedule/complete/cancel doctorA's appointment
+  await assert.rejects(
+    () =>
+      h.doctorService.respondToAppointmentRequest(h.doctorBId, reqPending.id, {
+        action: "accept",
+      }),
+    ForbiddenError
+  );
+  await assert.rejects(
+    () =>
+      h.doctorService.rescheduleAppointment(h.doctorBId, reqPending.id, {
+        appointmentDate: wednesdayDate,
+        timeSlot: "02:00 PM",
+      }),
+    ForbiddenError
+  );
+  await assert.rejects(
+    () => h.doctorService.completeAppointment(h.doctorBId, reqPending.id, {}),
+    ForbiddenError
+  );
+  await assert.rejects(
+    () => h.doctorService.cancelAppointment(h.doctorBId, reqPending.id, {}, "doctor"),
+    ForbiddenError
+  );
+
+  // 10: Past dates and unavailable slots (Tuesday or 07:30 PM outside 09:00-17:00) rejected
+  await assert.rejects(
+    () =>
+      h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+        patientId: h.freePatientId,
+        appointmentDate: "2020-05-01",
+        timeSlot: "10:00 AM",
+        appointmentType: "pregnancy_follow_up",
+      }),
+    ValidationError
+  );
+  await assert.rejects(
+    () =>
+      h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+        patientId: h.freePatientId,
+        appointmentDate: tuesdayDate,
+        timeSlot: "10:00 AM",
+        appointmentType: "pregnancy_follow_up",
+      }),
+    ValidationError
+  );
+  await assert.rejects(
+    () =>
+      h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+        patientId: h.freePatientId,
+        appointmentDate: wednesdayDate,
+        timeSlot: "07:30 PM",
+        appointmentType: "pregnancy_follow_up",
+      }),
+    ValidationError
+  );
+
+  // 3, 11, 12: Concurrent scheduling attempts for exact same available slot -> only ONE succeeds!
+  const concurrentResults = await Promise.allSettled([
+    h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+      patientId: h.freePatientId,
+      appointmentDate: wednesdayDate,
+      timeSlot: "02:00 PM",
+      appointmentType: "routine_antenatal_checkup",
+      reason: "Concurrent slot 1",
+    }),
+    h.doctorService.scheduleDoctorAppointment(h.doctorAId, {
+      patientId: h.premiumPatientId,
+      appointmentDate: wednesdayDate,
+      timeSlot: "02:00 PM",
+      appointmentType: "routine_antenatal_checkup",
+      reason: "Concurrent slot 2",
+    }),
+  ]);
+  const fulfilledCount = concurrentResults.filter(
+    (r) => r.status === "fulfilled"
+  ).length;
+  const rejectedCount = concurrentResults.filter(
+    (r) => r.status === "rejected"
+  ).length;
+  assert.equal(fulfilledCount, 1);
+  assert.equal(rejectedCount, 1);
+  const loser = concurrentResults.find((r) => r.status === "rejected") as PromiseRejectedResult;
+  assert.ok(loser.reason instanceof ConflictError);
+
+  const scheduledOk = (
+    concurrentResults.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<
+      Awaited<ReturnType<typeof h.doctorService.scheduleDoctorAppointment>>
+    >
+  ).value;
+
+  // 4 & 10 & 13: Reschedule rejects unavailable slot (Tuesday) and accepts valid Wednesday 03:30 PM
+  await assert.rejects(
+    () =>
+      h.doctorService.rescheduleAppointment(h.doctorAId, reqPending.id, {
+        appointmentDate: tuesdayDate,
+        timeSlot: "03:30 PM",
+      }),
+    ValidationError
+  );
+  const rescheduledOk = await h.doctorService.rescheduleAppointment(
+    h.doctorAId,
+    reqPending.id,
+    {
+      appointmentDate: wednesdayDate,
+      timeSlot: "03:30 PM",
+      reason: "Moved to afternoon slot",
+    },
+    "doctor"
+  );
+  assert.equal(rescheduledOk.status, "rescheduled");
+  assert.equal(rescheduledOk.rescheduleHistory?.length, 1);
+
+  // 5, 6, 9, 13: Complete an appointment (blocks double-complete and blocks completing pending/cancelled)
+  const completedOk = await h.doctorService.completeAppointment(
+    h.doctorAId,
+    rescheduledOk.id,
+    { consultationNotes: "Normal fetal heart rate." }
+  );
+  assert.equal(completedOk.status, "completed");
+  assert.ok(
+    h.notifications.some(
+      (n) =>
+        n.userId === h.freePatientId &&
+        n.title.includes("Consultation Completed")
+    )
+  );
+
+  // Double-complete & cancelling already-completed rejected
+  await assert.rejects(
+    () => h.doctorService.completeAppointment(h.doctorAId, completedOk.id, {}),
+    ConflictError
+  );
+  await assert.rejects(
+    () =>
+      h.doctorService.cancelAppointment(
+        h.doctorAId,
+        completedOk.id,
+        { cancelReason: "Too late" },
+        "doctor"
+      ),
+    ValidationError
+  );
+
+  // Cannot complete a pending request directly
+  const stillPending = await h.doctorService.requestAppointment(h.freePatientId, {
+    appointmentDate: mondayDate,
+    timeSlot: "04:00 PM",
+    reason: "Pending request check",
+  });
+  await assert.rejects(
+    () => h.doctorService.completeAppointment(h.doctorAId, stillPending.id, {}),
+    ValidationError
+  );
+
+  // 6 & 13: Cancel eligible appointment notifies patient, and double-cancel rejected
+  const cancelledApt = await h.doctorService.cancelAppointment(
+    h.doctorAId,
+    scheduledOk.id,
+    { cancelReason: "Doctor called for emergency" },
+    "doctor"
+  );
+  assert.equal(cancelledApt.status, "cancelled");
+  assert.ok(
+    h.notifications.some(
+      (n) => n.userId === scheduledOk.patientId && n.title.includes("Appointment Cancelled")
+    )
+  );
+  await assert.rejects(
+    () => h.doctorService.cancelAppointment(h.doctorAId, scheduledOk.id, {}, "doctor"),
+    ValidationError
+  );
+
+  // 8: HTTP route rejects patient token calling doctor-only endpoints (403)
+  const controller = new DoctorController(h.doctorService);
+  const testApp = express();
+  testApp.use(express.json());
+  testApp.patch(
+    "/api/doctor/appointments/:appointmentId/respond",
+    authenticate,
+    authorizeRoles("doctor"),
+    validateParams(appointmentIdParamSchema),
+    validateBody(respondAppointmentRequestSchema),
+    controller.respondToAppointmentRequest
+  );
+  testApp.post(
+    "/api/doctor/appointments/doctor-schedule",
+    authenticate,
+    authorizeRoles("doctor"),
+    validateBody(doctorScheduleAppointmentSchema),
+    controller.scheduleDoctorAppointment
+  );
+  testApp.patch(
+    "/api/doctor/appointments/:appointmentId/complete",
+    authenticate,
+    authorizeRoles("doctor"),
+    validateParams(appointmentIdParamSchema),
+    controller.completeAppointment
+  );
+  testApp.use(errorMiddleware);
+
+  const server = http.createServer(testApp);
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === "object");
+  const base = `http://127.0.0.1:${addr.port}/api`;
+
+  try {
+    const patientToken = generateAccessToken(h.freePatientId, "user");
+
+    const r1 = await fetch(
+      `${base}/doctor/appointments/${stillPending.id}/respond`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${patientToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "accept" }),
+      }
+    );
+    assert.equal(r1.status, 403);
+
+    const r2 = await fetch(`${base}/doctor/appointments/doctor-schedule`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${patientToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        patientId: h.freePatientId,
+        appointmentDate: mondayDate,
+        timeSlot: "09:00 AM",
+        appointmentType: "pregnancy_follow_up",
+      }),
+    });
+    assert.equal(r2.status, 403);
+
+    const r3 = await fetch(
+      `${base}/doctor/appointments/${stillPending.id}/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${patientToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      }
+    );
+    assert.equal(r3.status, 403);
+  } finally {
+    process.env.JWT_ACCESS_SECRET = prevJwtSecret;
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+  }
 });

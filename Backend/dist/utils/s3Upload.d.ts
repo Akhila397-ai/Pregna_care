@@ -23,6 +23,7 @@ export declare const validateMedicalRecordFile: (file?: {
 };
 export declare const generateMedicalRecordStorageKey: (patientId: string, mimetype: string) => string;
 export declare const resolvePrivateLocalPath: (key: string) => string;
+export declare const resolvePublicLocalPath: (key: string) => string;
 export declare const uploadPrivateObject: (buffer: Buffer, key: string, mimetype: string) => Promise<StorageProvider>;
 export declare const getPrivateObjectStream: (key: string, provider: StorageProvider) => Promise<{
     stream: Readable;
@@ -41,6 +42,17 @@ export declare const getPresignedUrl: (key: string, expiresIn?: number) => Promi
 export declare const deleteFromS3: (key: string) => Promise<void>;
 export declare const validateFile: (mimetype: string, size: number, allowedTypes: AllowedMimeType[]) => {
     valid: boolean;
+    error?: string;
+};
+export declare const validateDoctorUploadFile: (file: {
+    buffer?: Buffer;
+    mimetype?: string;
+    size?: number;
+    originalname?: string;
+}, allowedTypes: AllowedMimeType[]) => {
+    valid: boolean;
+    normalizedMimeType?: "application/pdf" | "image/jpeg" | "image/png";
+    sanitizedFileName?: string;
     error?: string;
 };
 //# sourceMappingURL=s3Upload.d.ts.map

@@ -8,7 +8,13 @@ export type InAppNotificationType =
   | 'APPOINTMENT_SCHEDULED'
   | 'APPOINTMENT_UPDATED'
   | 'CONSULTATION_SHARED'
-  | 'PRESCRIPTION_SHARED';
+  | 'PRESCRIPTION_SHARED'
+  | 'FOLLOW_UP_RECOMMENDED'
+  | 'PRIMARY_DOCTOR_REQUEST';
+
+export interface NotificationPreferences {
+  pushNotificationsEnabled: boolean;
+}
 
 export interface InAppNotification {
   id: string;
@@ -24,6 +30,7 @@ export interface InAppNotification {
     prescriptionId?: string;
     patientId?: string;
     doctorId?: string;
+    primaryRequestId?: string;
   };
   isRead: boolean;
   readAt?: string | null;
@@ -55,6 +62,24 @@ export const notificationApi = {
       success: boolean;
       data: { updatedCount: number };
     }>('/notifications/read-all');
+    return res.data.data;
+  },
+
+  getPreferences: async (): Promise<NotificationPreferences> => {
+    const res = await axiosInstance.get<{
+      success: boolean;
+      data: NotificationPreferences;
+    }>('/notifications/preferences');
+    return res.data.data;
+  },
+
+  updatePreferences: async (
+    pushNotificationsEnabled: boolean
+  ): Promise<NotificationPreferences> => {
+    const res = await axiosInstance.patch<{
+      success: boolean;
+      data: NotificationPreferences;
+    }>('/notifications/preferences', { pushNotificationsEnabled });
     return res.data.data;
   },
 };

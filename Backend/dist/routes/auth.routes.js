@@ -5,7 +5,7 @@ import { ROUTES } from "../constants/routes.js";
 import { verifyResetJWT } from "../middleware/verifyResetJWT.middleware.js";
 import { authenticate, isUser } from "../middleware/auth.middleware.js";
 import { validateBody, validateParams } from "../middleware/validate.middleware.js";
-import { registerSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema, resendOtpSchema, onboardingSchema, pregnancyLmpSchema, cycleInfoSchema, emergencyContactSchema, googleLoginSchema, emergencyContactParamSchema, } from "../validators/auth.validator.js";
+import { registerSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema, resendOtpSchema, onboardingSchema, pregnancyLmpSchema, cycleInfoSchema, emergencyContactSchema, googleLoginSchema, emergencyContactParamSchema, updateProfileSchema, changePasswordSchema, } from "../validators/auth.validator.js";
 import { requestPrimaryDoctorSchema, updatePrimaryDoctorConsentSchema, } from "../validators/doctor.validator.js";
 const router = Router();
 const authController = container.get(TYPES.AuthController);
@@ -23,6 +23,8 @@ router.route(ROUTES.AUTH.RESEND_OTP).post(validateBody(resendOtpSchema), authCon
 router.route(ROUTES.AUTH.REFRESH_TOKEN).post(authController.refreshToken);
 router.route(ROUTES.AUTH.SET_ONBOARDING).post(authenticate, validateBody(onboardingSchema), authController.setOnboarding);
 router.route(ROUTES.AUTH.ME).get(authenticate, authController.getMe);
+router.route(ROUTES.AUTH.PROFILE).patch(authenticate, validateBody(updateProfileSchema), authController.updateProfile);
+router.route(ROUTES.AUTH.CHANGE_PASSWORD).patch(authenticate, validateBody(changePasswordSchema), authController.changePassword);
 router.route(ROUTES.AUTH.PREGNANCY_LMP).post(authenticate, validateBody(pregnancyLmpSchema), authController.setPregnancyLMP);
 router.route(ROUTES.AUTH.PREGNANCY_DETAILS).get(authenticate, authController.getPregnancyDetails);
 router.route(ROUTES.AUTH.CYCLE_SETUP).post(authenticate, validateBody(cycleInfoSchema), authController.setCycleInfo);

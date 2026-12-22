@@ -37,6 +37,14 @@ const UserSchema = new Schema<IUserDocument>(
   type: String,
   select: false,
 },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
      role:       {
       type:    String,
       enum:    ['user', 'admin', 'doctor'],
@@ -53,6 +61,10 @@ const UserSchema = new Schema<IUserDocument>(
     isDeleted: {
       type: Boolean,
       default: false
+    },
+    pushNotificationsEnabled: {
+      type: Boolean,
+      default: true,
     },
     imageUrl: {
       type: String

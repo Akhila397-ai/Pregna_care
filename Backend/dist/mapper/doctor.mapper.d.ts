@@ -14,6 +14,10 @@ export declare const toAppointmentDTO: (doc: any, options?: {
     forPatient?: boolean;
 }) => any;
 export declare const toPrimaryDoctorRelationshipDTO: (doc: any) => any;
-export declare const toDoctorReportDTO: (doc: any) => any;
+import type { DoctorReportDTO } from "../dtos/doctor.dto.js";
+import type { IDoctorReportDocument } from "../models/doctorReport.model.js";
+export declare const toDoctorReportDTO: (doc: IDoctorReportDocument | (Record<string, unknown> & {
+    _id: unknown;
+})) => DoctorReportDTO;
 export {};
 //# sourceMappingURL=doctor.mapper.d.ts.map

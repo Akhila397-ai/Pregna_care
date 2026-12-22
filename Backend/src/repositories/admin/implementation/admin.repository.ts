@@ -75,7 +75,10 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
 
   async blockUser(id: string): Promise<void> {
     const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
-    await UserModel.findByIdAndUpdate(objectId, { $set: { isBlocked: true } });
+    await UserModel.findByIdAndUpdate(objectId, {
+      $set: { isBlocked: true },
+      $unset: { refreshTokenHash: "" },
+    });
   }
 
   async unblockUser(id: string): Promise<void> {
@@ -85,7 +88,10 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
 
   async softDeleteUser(id: string): Promise<void> {
     const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
-    await UserModel.findByIdAndUpdate(objectId, { $set: { isDeleted: true } });
+    await UserModel.findByIdAndUpdate(objectId, {
+      $set: { isDeleted: true },
+      $unset: { refreshTokenHash: "" },
+    });
   }
 
   // Doctor Management
@@ -143,23 +149,27 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
         ? "rejected"
         : status;
 
-    const updateFields: any = {
+    const trimmedRemarks = remarks?.trim() ?? "";
+    const updateFields: Record<string, unknown> = {
       status: mappedStatus,
       verifiedBy: new Types.ObjectId(adminId),
       verifiedAt: new Date(),
-      verificationRemarks: remarks ?? "",
+      verificationRemarks: trimmedRemarks,
     };
 
     if (mappedStatus === "approved") {
       updateFields.approvedBy = new Types.ObjectId(adminId);
       updateFields.approvedAt = new Date();
-    } else if (mappedStatus === "rejected" && remarks) {
-      updateFields.rejectionReason = remarks;
+      updateFields.rejectionReason = "";
+    } else if (mappedStatus === "rejected") {
+      updateFields.rejectionReason = trimmedRemarks;
+    } else {
+      updateFields.rejectionReason = "";
     }
 
     const app = await doctorApplicationModel
       .findOneAndUpdate(
-        { $or: [{ _id: docObjectId }, { userId: docObjectId }] },
+        { $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false },
         {
           $set: updateFields,
         },
@@ -222,15 +232,23 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
     }
   }
 
-  async rejectDoctor(id: string, rejectionReason: string): Promise<void> {
+  async rejectDoctor(id: string, rejectionReason: string, adminId?: string): Promise<void> {
     const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
+    const trimmedReason = rejectionReason.trim();
+    const updateFields: Record<string, unknown> = {
+      status: "rejected",
+      rejectionReason: trimmedReason,
+      verificationRemarks: trimmedReason,
+      verifiedAt: new Date(),
+    };
+    if (adminId && Types.ObjectId.isValid(adminId)) {
+      updateFields.verifiedBy = new Types.ObjectId(adminId);
+    }
+
     const app = await doctorApplicationModel.findOneAndUpdate(
-      { $or: [{ _id: docObjectId }, { userId: docObjectId }] },
+      { $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false },
       {
-        $set: {
-          status: "rejected",
-          rejectionReason,
-        },
+        $set: updateFields,
       },
       { new: true }
     );
@@ -243,14 +261,24 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
     const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
     const app = await doctorApplicationModel
       .findOneAndUpdate(
-        { $or: [{ _id: docObjectId }, { userId: docObjectId }] },
+        { $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false },
         { $set: { isBlocked: true } },
         { new: true }
       )
       .lean();
 
     if (app) {
-      await UserModel.findByIdAndUpdate(app.userId, { $set: { isBlocked: true } });
+      try {
+        await UserModel.findByIdAndUpdate(app.userId, {
+          $set: { isBlocked: true },
+          $unset: { refreshTokenHash: "" },
+        });
+      } catch (err) {
+        await doctorApplicationModel.findByIdAndUpdate(app._id, {
+          $set: { isBlocked: false },
+        });
+        throw err;
+      }
     }
   }
 
@@ -258,14 +286,21 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
     const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
     const app = await doctorApplicationModel
       .findOneAndUpdate(
-        { $or: [{ _id: docObjectId }, { userId: docObjectId }] },
+        { $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false },
         { $set: { isBlocked: false } },
         { new: true }
       )
       .lean();
 
     if (app) {
-      await UserModel.findByIdAndUpdate(app.userId, { $set: { isBlocked: false } });
+      try {
+        await UserModel.findByIdAndUpdate(app.userId, { $set: { isBlocked: false } });
+      } catch (err) {
+        await doctorApplicationModel.findByIdAndUpdate(app._id, {
+          $set: { isBlocked: true },
+        });
+        throw err;
+      }
     }
   }
 
@@ -273,14 +308,24 @@ export class AdminRepository extends BaseRepository<userData> implements IAdminR
     const docObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
     const app = await doctorApplicationModel
       .findOneAndUpdate(
-        { $or: [{ _id: docObjectId }, { userId: docObjectId }] },
+        { $or: [{ _id: docObjectId }, { userId: docObjectId }], isDeleted: false },
         { $set: { isDeleted: true } },
         { new: true }
       )
       .lean();
 
     if (app) {
-      await UserModel.findByIdAndUpdate(app.userId, { $set: { isDeleted: true } });
+      try {
+        await UserModel.findByIdAndUpdate(app.userId, {
+          $set: { isDeleted: true },
+          $unset: { refreshTokenHash: "" },
+        });
+      } catch (err) {
+        await doctorApplicationModel.findByIdAndUpdate(app._id, {
+          $set: { isDeleted: false },
+        });
+        throw err;
+      }
     }
   }
 }

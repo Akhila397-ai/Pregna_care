@@ -9,6 +9,7 @@ import { HttpResponse } from "../../../constants/messages.constant.js";
 import { DocumentType } from "../../../services/admin/interface/IAdmin.service.js";
 import { logger } from "../../../shared/logger/logger.js";
 import { AppError, ValidationError } from "../../../shared/errors/AppError.js";
+import { adminTestRequestQuerySchema } from "../../../validators/admin.validator.js";
 
 @injectable()
 export class AdminController implements IAdminController {
@@ -139,9 +140,12 @@ export class AdminController implements IAdminController {
     try {
       const doctorId = req.params.doctorId || req.params.id;
       const adminId = req.user!.userId;
-      const { rejectionReason, reason } = req.body;
-      const finalReason = rejectionReason || reason;
-      const result = await this.adminService.rejectDoctor(doctorId as string, adminId as string, finalReason);
+      const { rejectionReason } = req.body as { rejectionReason?: string };
+      const result = await this.adminService.rejectDoctor(
+        doctorId as string,
+        adminId as string,
+        rejectionReason
+      );
       res.status(HttpStatus.OK).json(result);
     } catch (error: unknown) {
       logger.error("AdminController.rejectDoctor error:", error);
@@ -207,6 +211,49 @@ export class AdminController implements IAdminController {
     }
   };
 
+  getDoctorDocumentFile = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const doctorId = (Array.isArray(req.params.doctorId) ? req.params.doctorId[0] : req.params.doctorId) as string;
+      const documentType = (Array.isArray(req.params.documentType) ? req.params.documentType[0] : req.params.documentType) as string;
+
+      const validTypes: DocumentType[] = [
+        "degreeCertificate",
+        "registrationCertificate",
+        "governmentId",
+      ];
+      if (!validTypes.includes(documentType as DocumentType)) {
+        throw new ValidationError("Invalid document type requested.");
+      }
+
+      const file = await this.adminService.getDoctorDocumentFile(
+        doctorId,
+        documentType as DocumentType
+      );
+
+      res.setHeader("Content-Type", file.mimeType);
+      res.setHeader("Content-Disposition", `inline; filename="${file.fileName}"`);
+      if (file.fileSize !== undefined) {
+        res.setHeader("Content-Length", String(file.fileSize));
+      }
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+
+      file.stream.on("error", (streamErr: unknown) => {
+        logger.error("AdminController.getDoctorDocumentFile stream error:", streamErr);
+        if (!res.headersSent) {
+          this.handleError(streamErr, req, res, "Failed to stream verification document.");
+        } else {
+          res.end();
+        }
+      });
+
+      file.stream.pipe(res);
+    } catch (error: unknown) {
+      logger.error("AdminController.getDoctorDocumentFile error:", error);
+      this.handleError(error, req, res, "Failed to retrieve verification document.");
+    }
+  };
+
   getDashboardStats = async (req: Request, res: Response): Promise<void> => {
     try {
       const stats = await this.adminService.getDashboardStats();
@@ -219,6 +266,95 @@ export class AdminController implements IAdminController {
     } catch (error: unknown) {
       this.handleError(error,req,res,"failed to fetch dashhboard stats")
     }
-    
-  }
+  };
+
+  getTestRequests = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const query = adminTestRequestQuerySchema.parse(req.query);
+      const data = await this.adminService.getTestRequests(query);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data,
+      });
+    } catch (error: unknown) {
+      logger.error("AdminController.getTestRequests error:", error);
+      this.handleError(error, req, res, "Failed to fetch test requests.");
+    }
+  };
+
+  getTestRequestById = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const requestId = (
+        Array.isArray(req.params.requestId)
+          ? req.params.requestId[0]
+          : req.params.requestId
+      ) as string;
+      const data = await this.adminService.getTestRequestById(requestId);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data,
+      });
+    } catch (error: unknown) {
+      logger.error("AdminController.getTestRequestById error:", error);
+      this.handleError(error, req, res, "Failed to fetch test request details.");
+    }
+  };
+
+  getTestRequestReportFile = async (
+    req: Request,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const requestId = (
+        Array.isArray(req.params.requestId)
+          ? req.params.requestId[0]
+          : req.params.requestId
+      ) as string;
+      const recordId = (
+        Array.isArray(req.params.recordId)
+          ? req.params.recordId[0]
+          : req.params.recordId
+      ) as string;
+
+      const file = await this.adminService.getTestRequestReportFile(
+        requestId,
+        recordId
+      );
+
+      res.setHeader("Content-Type", file.mimeType);
+      res.setHeader("Content-Disposition", `inline; filename="${file.fileName}"`);
+      if (file.fileSize !== undefined) {
+        res.setHeader("Content-Length", String(file.fileSize));
+      }
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+
+      file.stream.on("error", (streamErr: unknown) => {
+        logger.error(
+          "AdminController.getTestRequestReportFile stream error:",
+          streamErr
+        );
+        if (!res.headersSent) {
+          this.handleError(
+            streamErr,
+            req,
+            res,
+            "Failed to stream test request report."
+          );
+        } else {
+          res.end();
+        }
+      });
+
+      file.stream.pipe(res);
+    } catch (error: unknown) {
+      logger.error("AdminController.getTestRequestReportFile error:", error);
+      this.handleError(
+        error,
+        req,
+        res,
+        "Failed to retrieve test request report."
+      );
+    }
+  };
 }

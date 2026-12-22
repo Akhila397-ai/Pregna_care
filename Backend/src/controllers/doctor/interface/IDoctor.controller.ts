@@ -2,8 +2,11 @@ import { Request, Response } from "express";
 
 export interface IDoctorController {
     apply(req: Request, res: Response): Promise<void>;
+    resubmitDocuments(req: Request, res: Response): Promise<void>;
     getMyStatus(req: Request, res: Response): Promise<void>;
+    getMyDocumentFile(req: Request, res: Response): Promise<void>;
     getMyDashboard(req: Request, res: Response): Promise<void>;
+    updateMyProfile(req: Request, res: Response): Promise<void>;
     getVerifiedDoctors(req: Request, res: Response): Promise<void>;
 
     // Appointments
@@ -37,5 +40,6 @@ export interface IDoctorController {
     // Reporting
     submitDoctorReport(req: Request, res: Response): Promise<void>;
     getDoctorReports(req: Request, res: Response): Promise<void>;
+    getDoctorReportById(req: Request, res: Response): Promise<void>;
     resolveDoctorReport(req: Request, res: Response): Promise<void>;
 }

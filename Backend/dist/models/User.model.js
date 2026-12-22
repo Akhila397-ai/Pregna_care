@@ -31,6 +31,14 @@ const UserSchema = new Schema({
         type: String,
         select: false,
     },
+    passwordResetTokenHash: {
+        type: String,
+        select: false,
+    },
+    passwordResetExpiresAt: {
+        type: Date,
+        select: false,
+    },
     role: {
         type: String,
         enum: ['user', 'admin', 'doctor'],
@@ -47,6 +55,10 @@ const UserSchema = new Schema({
     isDeleted: {
         type: Boolean,
         default: false
+    },
+    pushNotificationsEnabled: {
+        type: Boolean,
+        default: true,
     },
     imageUrl: {
         type: String

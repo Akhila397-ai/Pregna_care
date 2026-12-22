@@ -144,7 +144,12 @@ export class AuthController implements IAuthController {
         return;
       }
 
-      const result = await this.authService.resetPassword(userId, newPassword);
+      const result = await this.authService.resetPassword(
+        userId,
+        newPassword,
+        req.resetTokenHash
+      );
+      res.clearCookie("refreshToken", CLEAR_COOKIE_OPTIONS);
       res.status(HttpStatus.OK).json(result);
     } catch (error: unknown) {
       logger.error("AuthController.resetPassword error:", error);
@@ -209,6 +214,36 @@ export class AuthController implements IAuthController {
     } catch (error: unknown) {
       logger.error("AuthController.getMe error:", error);
       this.handleError(error, req, res, "Failed to retrieve user information.");
+    }
+  };
+
+  updateProfile = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const { name, phone } = req.body;
+      const user = await this.authService.updateProfile(userId, { name, phone });
+      res.status(HttpStatus.OK).json({
+        message: "Profile updated successfully.",
+        user,
+      });
+    } catch (error: unknown) {
+      logger.error("AuthController.updateProfile error:", error);
+      this.handleError(error, req, res, "Failed to update profile.");
+    }
+  };
+
+  changePassword = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const { currentPassword, newPassword } = req.body;
+      const result = await this.authService.changePassword(userId, {
+        currentPassword,
+        newPassword,
+      });
+      res.status(HttpStatus.OK).json(result);
+    } catch (error: unknown) {
+      logger.error("AuthController.changePassword error:", error);
+      this.handleError(error, req, res, "Failed to update password.");
     }
   };
 

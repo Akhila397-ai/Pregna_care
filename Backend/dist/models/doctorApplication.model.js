@@ -41,6 +41,11 @@ const DoctorApplicationSchema = new Schema({
         type: String,
         required: true
     },
+    bio: {
+        type: String,
+        trim: true,
+        maxlength: 1000,
+    },
     experience: {
         type: Number,
         required: true,
@@ -49,6 +54,10 @@ const DoctorApplicationSchema = new Schema({
     profileImage: {
         type: String,
         required: true
+    },
+    profileImageProvider: {
+        type: String,
+        enum: ['b2', 's3', 'local'],
     },
     availability: {
         type: AvailabilitySchema,
@@ -87,13 +96,25 @@ const DoctorApplicationSchema = new Schema({
         type: String,
         required: true
     },
+    degreeCertificateProvider: {
+        type: String,
+        enum: ['b2', 's3', 'local'],
+    },
     registrationCertificateUrl: {
         type: String,
         required: true
     },
+    registrationCertificateProvider: {
+        type: String,
+        enum: ['b2', 's3', 'local'],
+    },
     governmentIdUrl: {
         type: String,
         required: true
+    },
+    governmentIdProvider: {
+        type: String,
+        enum: ['b2', 's3', 'local'],
     },
 }, { timestamps: true });
 export default mongoose.models.DoctorApplication ||

@@ -19,6 +19,12 @@ export interface IAdminController {
     unblockDoctor(req: Request, res: Response):  Promise<void>;
     deleteDoctor(req: Request, res: Response):   Promise<void>;
     getDoctorDocumentUrl(req: Request, res: Response): Promise<void>;
+    getDoctorDocumentFile(req: Request, res: Response): Promise<void>;
     getDashboardStats(req: Request, res: Response): Promise<void>;
+
+    // TestRequest monitoring
+    getTestRequests(req: Request, res: Response): Promise<void>;
+    getTestRequestById(req: Request, res: Response): Promise<void>;
+    getTestRequestReportFile(req: Request, res: Response): Promise<void>;
 
 }

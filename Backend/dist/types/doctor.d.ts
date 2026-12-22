@@ -1,4 +1,6 @@
 import { Types } from "mongoose";
+import type { UserRole } from "./roles.js";
+import type { StorageProvider } from "../utils/s3Upload.js";
 export type DoctorStatus = "pending" | "under_review" | "approved" | "rejected" | "more_documents_required";
 export interface Availability {
     days: string[];
@@ -15,11 +17,16 @@ export interface doctorApplicationData {
     consultationFee: number;
     clinicName: string;
     clinicAddress: string;
+    bio?: string;
     availability: Availability;
     profileImage: string;
+    profileImageProvider?: StorageProvider;
     degreeCertificateUrl: string;
+    degreeCertificateProvider?: StorageProvider;
     registrationCertificateUrl: string;
+    registrationCertificateProvider?: StorageProvider;
     governmentIdUrl: string;
+    governmentIdProvider?: StorageProvider;
     status: DoctorStatus;
     verificationRemarks?: string;
     verifiedBy?: Types.ObjectId;
@@ -53,6 +60,7 @@ export interface DoctorApplicationWithUser {
         isBlocked: boolean;
         isVerified: boolean;
         isDeleted: boolean;
+        role?: UserRole;
     };
 }
 export interface doctorProfileData {

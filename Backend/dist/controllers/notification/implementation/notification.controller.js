@@ -81,6 +81,35 @@ let NotificationController = class NotificationController {
             this._handleError(res, error, requestId);
         }
     };
+    getPreferences = async (req, res) => {
+        const requestId = req.id || "N/A";
+        try {
+            const prefs = await this.notificationService.getNotificationPreferences(req.user.userId);
+            res.status(HttpStatus.OK).json({
+                success: true,
+                data: prefs,
+            });
+        }
+        catch (error) {
+            logger.error("NotificationController.getPreferences error:", error);
+            this._handleError(res, error, requestId);
+        }
+    };
+    updatePreferences = async (req, res) => {
+        const requestId = req.id || "N/A";
+        try {
+            const { pushNotificationsEnabled } = req.body;
+            const prefs = await this.notificationService.updateNotificationPreferences(req.user.userId, pushNotificationsEnabled);
+            res.status(HttpStatus.OK).json({
+                success: true,
+                data: prefs,
+            });
+        }
+        catch (error) {
+            logger.error("NotificationController.updatePreferences error:", error);
+            this._handleError(res, error, requestId);
+        }
+    };
 };
 NotificationController = __decorate([
     injectable(),

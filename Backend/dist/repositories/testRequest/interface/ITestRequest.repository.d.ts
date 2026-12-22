@@ -1,5 +1,6 @@
 import { ITestRequestDocument, ITestRequestReviewData, ITestRequestReviewHistoryEntry, ITestRequestSubmittedReport, TestRequestCategory, TestRequestPriority, TestRequestStatus } from "../../../models/testRequest.model.js";
 import { TestRequestSortOrder, TestRequestSummaryCountsDTO } from "../../../dtos/testRequest.dto.js";
+import type { AdminTestRequestReportFilter } from "../../../dtos/admin.dto.js";
 export interface CreateTestRequestRepoData {
     patientId: string;
     doctorId: string;
@@ -28,6 +29,14 @@ export interface TestRequestPaginatedFilter {
     status?: TestRequestStatus;
     sort: TestRequestSortOrder;
 }
+export interface AdminTestRequestPaginatedFilter {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: TestRequestStatus;
+    reportStatus?: AdminTestRequestReportFilter;
+    sort: TestRequestSortOrder;
+}
 export interface MarkReportSubmittedRepoData {
     medicalRecordId: string;
     medicalRecordIds: string[];
@@ -46,6 +55,11 @@ export interface ITestRequestRepository {
     findByIdempotencyKey(doctorId: string, patientId: string, idempotencyKey: string): Promise<ITestRequestDocument[]>;
     findActiveDuplicate(patientId: string, normalizedTestName: string, requestedDate: Date): Promise<ITestRequestDocument | null>;
     findPaginated(filter: TestRequestPaginatedFilter): Promise<{
+        items: ITestRequestDocument[];
+        total: number;
+        summary: TestRequestSummaryCountsDTO;
+    }>;
+    findPaginatedForAdmin?(filter: AdminTestRequestPaginatedFilter): Promise<{
         items: ITestRequestDocument[];
         total: number;
         summary: TestRequestSummaryCountsDTO;

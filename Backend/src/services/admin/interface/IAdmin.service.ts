@@ -1,13 +1,27 @@
-import { GetMappedDoctorsResponse, GetMappedUsersResponse } from "../../../dtos/admin.dto.js";
+import { Readable } from "node:stream";
+import {
+  AdminDashboardStatsDTO,
+  AdminTestRequestDetailDTO,
+  AdminTestRequestFilterQueryDTO,
+  DocumentPresignedUrlDTO,
+  GetMappedDoctorsResponse,
+  GetMappedUsersResponse,
+  PaginatedAdminTestRequestsDTO,
+  VerifyDoctorDTO,
+} from "../../../dtos/admin.dto.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
-import { VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
-import { DocumentPresignedUrlDTO } from "../../../dtos/admin.dto.js";
-import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
 
 export type DocumentType =
   | "degreeCertificate"
   | "registrationCertificate"
   | "governmentId";
+
+export interface AdminDocumentStreamDTO {
+  stream: Readable;
+  mimeType: string;
+  fileName: string;
+  fileSize?: number;
+}
 
 export interface IAdminService {
   // User Management
@@ -28,6 +42,20 @@ export interface IAdminService {
     doctorId: string,
     documentType: DocumentType
   ): Promise<DocumentPresignedUrlDTO>;
+  getDoctorDocumentFile(
+    doctorId: string,
+    documentType: DocumentType
+  ): Promise<AdminDocumentStreamDTO>;
 
   getDashboardStats(): Promise<AdminDashboardStatsDTO>;
+
+  // TestRequest Monitoring (Read-Only)
+  getTestRequests(
+    query: AdminTestRequestFilterQueryDTO
+  ): Promise<PaginatedAdminTestRequestsDTO>;
+  getTestRequestById(requestId: string): Promise<AdminTestRequestDetailDTO>;
+  getTestRequestReportFile(
+    requestId: string,
+    recordId: string
+  ): Promise<AdminDocumentStreamDTO>;
 }

@@ -4,8 +4,8 @@ export declare const testRequestItemSchema: z.ZodObject<{
     category: z.ZodEnum<{
         other: "other";
         blood_test: "blood_test";
-        urine_test: "urine_test";
         ultrasound_scan: "ultrasound_scan";
+        urine_test: "urine_test";
     }>;
     priority: z.ZodDefault<z.ZodEnum<{
         urgent: "urgent";
@@ -25,8 +25,8 @@ export declare const createTestRequestOrderSchema: z.ZodObject<{
         category: z.ZodEnum<{
             other: "other";
             blood_test: "blood_test";
-            urine_test: "urine_test";
             ultrasound_scan: "ultrasound_scan";
+            urine_test: "urine_test";
         }>;
         priority: z.ZodDefault<z.ZodEnum<{
             urgent: "urgent";
@@ -70,8 +70,8 @@ export declare const testRequestListQuerySchema: z.ZodObject<{
     category: z.ZodOptional<z.ZodEnum<{
         other: "other";
         blood_test: "blood_test";
-        urine_test: "urine_test";
         ultrasound_scan: "ultrasound_scan";
+        urine_test: "urine_test";
     }>>;
     priority: z.ZodOptional<z.ZodEnum<{
         urgent: "urgent";

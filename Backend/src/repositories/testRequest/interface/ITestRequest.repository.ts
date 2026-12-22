@@ -11,6 +11,7 @@ import {
   TestRequestSortOrder,
   TestRequestSummaryCountsDTO,
 } from "../../../dtos/testRequest.dto.js";
+import type { AdminTestRequestReportFilter } from "../../../dtos/admin.dto.js";
 
 export interface CreateTestRequestRepoData {
   patientId: string;
@@ -42,6 +43,15 @@ export interface TestRequestPaginatedFilter {
   sort: TestRequestSortOrder;
 }
 
+export interface AdminTestRequestPaginatedFilter {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: TestRequestStatus;
+  reportStatus?: AdminTestRequestReportFilter;
+  sort: TestRequestSortOrder;
+}
+
 export interface MarkReportSubmittedRepoData {
   medicalRecordId: string;
   medicalRecordIds: string[];
@@ -70,6 +80,11 @@ export interface ITestRequestRepository {
     requestedDate: Date
   ): Promise<ITestRequestDocument | null>;
   findPaginated(filter: TestRequestPaginatedFilter): Promise<{
+    items: ITestRequestDocument[];
+    total: number;
+    summary: TestRequestSummaryCountsDTO;
+  }>;
+  findPaginatedForAdmin?(filter: AdminTestRequestPaginatedFilter): Promise<{
     items: ITestRequestDocument[];
     total: number;
     summary: TestRequestSummaryCountsDTO;

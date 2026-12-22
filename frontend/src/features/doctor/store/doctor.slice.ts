@@ -4,8 +4,11 @@ import {
   DoctorApplyFormData,
   DoctorApplicationResponse,
   DoctorDashboardResponse,
+  DoctorResubmitDocumentsFormData,
   DoctorStatus,
+  UpdateDoctorProfilePayload,
 } from '../types/doctor.types';
+import { getAuthErrorMessage } from '@/app/store/slices/auth.slice';
 import { RootState } from '@/app/store';
 import { AxiosError } from 'axios';
 
@@ -15,6 +18,7 @@ interface DoctorState {
   status: DoctorStatus | null;
   name: string | null;
   loading: boolean;
+  updatingProfile: boolean;
   error: string | null;
 }
 
@@ -24,6 +28,7 @@ const initialState: DoctorState = {
   status: null,
   name: null,
   loading: false,
+  updatingProfile: false,
   error: null,
 };
 
@@ -36,7 +41,23 @@ export const doctorApplyThunk = createAsyncThunk(
       return await doctorApi.apply(data);
     } catch (error: unknown) {
       const err = error as AxiosError<{ error?: string }>;
-      return rejectWithValue(err.response?.data?.error || 'Application failed.');
+      return rejectWithValue(
+        err.response?.data?.error ||
+          getAuthErrorMessage(error, 'Application failed.')
+      );
+    }
+  }
+);
+
+export const resubmitDoctorDocumentsThunk = createAsyncThunk(
+  'doctor/resubmitDocuments',
+  async (data: DoctorResubmitDocumentsFormData, { rejectWithValue }) => {
+    try {
+      return await doctorApi.resubmitDocuments(data);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        getAuthErrorMessage(error, 'Failed to resubmit verification documents.')
+      );
     }
   }
 );
@@ -71,6 +92,19 @@ export const getMyDashboardThunk = createAsyncThunk(
     } catch (error: unknown) {
       const err = error as AxiosError<{ error?: string }>;
       return rejectWithValue(err.response?.data?.error || 'Failed to fetch dashboard.');
+    }
+  }
+);
+
+export const updateMyProfileThunk = createAsyncThunk(
+  'doctor/updateMyProfile',
+  async (data: UpdateDoctorProfilePayload, { rejectWithValue }) => {
+    try {
+      return await doctorApi.updateMyProfile(data);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        getAuthErrorMessage(error, 'Failed to update profile and availability.')
+      );
     }
   }
 );
@@ -138,6 +172,40 @@ const doctorSlice = createSlice({
       })
       .addCase(getMyDashboardThunk.rejected, (state, action) => {
         state.loading = false;
+        state.error = action.payload as string;
+      });
+
+    // ── Resubmit Documents ─────────────────────
+    builder
+      .addCase(resubmitDoctorDocumentsThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(resubmitDoctorDocumentsThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.status = action.payload.status;
+        state.application = action.payload.application;
+        state.name = action.payload.name;
+      })
+      .addCase(resubmitDoctorDocumentsThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      });
+
+    // ── Update Profile & Availability ──────────
+    builder
+      .addCase(updateMyProfileThunk.pending, (state) => {
+        state.updatingProfile = true;
+        state.error = null;
+      })
+      .addCase(updateMyProfileThunk.fulfilled, (state, action) => {
+        state.updatingProfile = false;
+        state.dashboard = action.payload.data;
+        state.application = action.payload.data.application;
+        state.name = action.payload.data.name;
+      })
+      .addCase(updateMyProfileThunk.rejected, (state, action) => {
+        state.updatingProfile = false;
         state.error = action.payload as string;
       });
   },

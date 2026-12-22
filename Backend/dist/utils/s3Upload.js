@@ -127,6 +127,17 @@ export const resolvePrivateLocalPath = (key) => {
     }
     return resolved;
 };
+export const resolvePublicLocalPath = (key) => {
+    if (!key || key.includes("..") || path.isAbsolute(key)) {
+        throw new Error("Invalid storage key.");
+    }
+    const root = path.resolve(process.cwd(), "uploads");
+    const resolved = path.resolve(root, key);
+    if (!resolved.startsWith(`${root}${path.sep}`)) {
+        throw new Error("Storage key escapes public storage root.");
+    }
+    return resolved;
+};
 export const uploadPrivateObject = async (buffer, key, mimetype) => {
     if (isB2Configured()) {
         const client = getB2Client();
@@ -323,5 +334,45 @@ export const validateFile = (mimetype, size, allowedTypes) => {
         return { valid: false, error: "File exceeds 5MB limit." };
     }
     return { valid: true };
+};
+export const validateDoctorUploadFile = (file, allowedTypes) => {
+    if (!file || !file.buffer || !file.size || file.size <= 0 || file.buffer.length === 0) {
+        return { valid: false, error: "Please select a non-empty file to upload." };
+    }
+    if (file.size > MAX_FILE_SIZE) {
+        return { valid: false, error: "File exceeds 5MB limit." };
+    }
+    const declaredMime = (file.mimetype || "").toLowerCase();
+    if (!allowedTypes.includes(declaredMime)) {
+        return {
+            valid: false,
+            error: `Invalid type "${file.mimetype || "unknown"}". Allowed: ${allowedTypes.join(", ")}`,
+        };
+    }
+    const normalizedDeclared = declaredMime === "image/jpg"
+        ? "image/jpeg"
+        : declaredMime;
+    if (file.originalname) {
+        const ext = path.extname(file.originalname).toLowerCase();
+        const expectedExts = ALLOWED_EXTENSIONS_BY_MIME[normalizedDeclared];
+        if (!ext || !expectedExts.includes(ext)) {
+            return {
+                valid: false,
+                error: `File extension does not match declared type (${expectedExts.join(", ")}).`,
+            };
+        }
+    }
+    const detectedSignature = detectFileSignature(file.buffer);
+    if (!detectedSignature || detectedSignature !== normalizedDeclared) {
+        return {
+            valid: false,
+            error: "File signature does not match its declared file type.",
+        };
+    }
+    return {
+        valid: true,
+        normalizedMimeType: normalizedDeclared,
+        sanitizedFileName: sanitizeFileName(file.originalname || "document"),
+    };
 };
 //# sourceMappingURL=s3Upload.js.map

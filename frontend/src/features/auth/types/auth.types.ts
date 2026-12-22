@@ -110,14 +110,32 @@ export interface EmergencyContactsResponse {
   emergencyContacts: EmergencyContact[];
 }
 
+export interface UpdateProfileRequest {
+    name: string;
+    phone?: string;
+}
+
+export interface UpdateProfileResponse {
+    message: string;
+    user: UserAuthResponse;
+}
+
+export interface ChangePasswordRequest {
+    currentPassword: string;
+    newPassword: string;
+}
+
 export interface UserAuthResponse {
     id: string;
     name: string;
+    fullName?: string;
+    phone?: string;
     email: string;
     role: string;
     isBlocked: boolean;
     isVerified: boolean;
     isOnboarded: boolean;
+    isGoogleAccount?: boolean;
     onboardingType: OnboardingType;
     lmpDate?: string;
     periodStartDate?: string;

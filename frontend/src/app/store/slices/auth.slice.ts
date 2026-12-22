@@ -7,6 +7,7 @@ import {
   ForgotPasswordRequest,
   UserAuthResponse,
   SetOnboardingRequest,
+  UpdateProfileRequest,
 } from '@/features/auth/types/auth.types';
 
 
@@ -41,7 +42,7 @@ const isRecord = (value:unknown): value is UnknownRecord => {
   return typeof value === 'object' && value !== null;
 }
 
-const getAuthErrorMessage = (
+export const getAuthErrorMessage = (
   error: unknown,
   fallback: string
 ): string => {
@@ -239,6 +240,19 @@ export const getMeThunk = createAsyncThunk('auth/getMe', async (_, { rejectWithV
     );
   }
 });
+
+export const updateProfileThunk = createAsyncThunk(
+  'auth/updateProfile',
+  async (data: UpdateProfileRequest, { rejectWithValue }) => {
+    try {
+      return await authApi.updateProfile(data);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        getAuthErrorMessage(error, 'Failed to update profile details.')
+      );
+    }
+  }
+);
 
 // ── Slice ─────────────────────────────────────
 const authSlice = createSlice({
@@ -444,6 +458,12 @@ const authSlice = createSlice({
         state.user = null;
         state.token = null;
         sessionStorage.removeItem('accessToken');
+      });
+
+    // ── Update Profile ────────────────────────
+    builder
+      .addCase(updateProfileThunk.fulfilled, (state, action) => {
+        state.user = action.payload.user;
       });
   },
 });

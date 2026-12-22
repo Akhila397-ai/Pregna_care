@@ -187,4 +187,27 @@ export const emergencyContactParamSchema = z.object({
         .min(1, 'Contact ID is required.')
         .regex(/^[0-9a-fA-F]{24}$/, 'Invalid emergency contact ID.'),
 });
+export const updateProfileSchema = z.object({
+    name: z
+        .string()
+        .trim()
+        .min(2, 'Full name must contain at least 2 characters.')
+        .max(100, 'Full name cannot exceed 100 characters.'),
+    phone: z
+        .string()
+        .trim()
+        .max(25, 'Phone number cannot exceed 25 characters.')
+        .refine((val) => val.length === 0 || (val.length >= 6 && /^[0-9+\s()-]+$/.test(val)), 'Please enter a valid phone number.')
+        .optional(),
+});
+export const changePasswordSchema = z.object({
+    currentPassword: z
+        .string()
+        .min(1, 'Please enter your current password.'),
+    newPassword: z
+        .string()
+        .min(8, 'New password must contain at least 8 characters.')
+        .max(128, 'Password cannot exceed 128 characters.')
+        .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, 'New password must contain at least one uppercase letter, one lowercase letter, and one number.'),
+});
 //# sourceMappingURL=auth.validator.js.map

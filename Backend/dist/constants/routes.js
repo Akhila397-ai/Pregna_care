@@ -10,6 +10,8 @@ export const ROUTES = {
         RESET_PASSWORD: '/reset-password',
         REFRESH_TOKEN: '/refresh-token',
         ME: '/me',
+        PROFILE: '/profile',
+        CHANGE_PASSWORD: '/change-password',
         SET_ONBOARDING: '/set-onboarding',
         PREGNANCY_LMP: '/pregnancy/lmp',
         PREGNANCY_DETAILS: '/pregnancy/details',
@@ -35,6 +37,7 @@ export const ROUTES = {
         // ── Doctor Management ──────────────────────
         DOCTORS: '/doctors',
         GETDOCTORDOCUMENT: '/doctors/:doctorId/document/:documentType',
+        GETDOCTORDOCUMENT_FILE: '/doctors/:doctorId/document/:documentType/file',
         VERIFY_DOCTOR: '/doctors/:doctorId/verify',
         APPROVE_DOCTOR: '/doctors/:doctorId/approve',
         REJECT_DOCTOR: '/doctors/:doctorId/reject',
@@ -42,15 +45,21 @@ export const ROUTES = {
         UNBLOCK_DOCTOR: '/doctors/:doctorId/unblock',
         DELETE_DOCTOR: '/doctors/:doctorId',
         DOCTOR_REPORTS: '/doctor-reports',
+        DOCTOR_REPORT_DETAIL: '/doctor-reports/:reportId',
         RESOLVE_DOCTOR_REPORT: '/doctor-reports/:reportId/resolve',
+        TEST_REQUESTS: '/test-requests',
+        TEST_REQUEST_DETAIL: '/test-requests/:requestId',
+        TEST_REQUEST_REPORT_FILE: '/test-requests/:requestId/reports/:recordId/file',
     },
     DOCTOR: {
         BASE: '/api/doctor',
         APPLY: '/apply',
+        RESUBMIT_DOCUMENTS: '/resubmit-documents',
         MY_APPLICATION: '/my-application', // GET  — check application status
         MY_PROFILE: '/my-profile',
         MY_STATUS: '/my-status',
         MY_DASHBOARD: '/my-dashboard',
+        MY_DOCUMENT_FILE: '/my-documents/:documentType/file',
         VERIFIED_DOCTORS: '/verified',
         // ── Appointments ───────────────────────────
         BOOK_APPOINTMENT: '/appointments/book',
@@ -134,6 +143,7 @@ export const ROUTES = {
         LIST: "/",
         READ_ALL: "/read-all",
         READ_ONE: "/:notificationId/read",
+        PREFERENCES: "/preferences",
     },
     PATIENT_CARE: {
         BASE: "/api/patient/care-overview",

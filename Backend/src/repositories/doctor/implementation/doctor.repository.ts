@@ -44,6 +44,7 @@ export class DoctorRepository extends BaseRepository<doctorApplicationData> impl
         isBlocked: user.isBlocked,
         isVerified: user.isVerified,
         isDeleted: user.isDeleted,
+        role: user.role,
       },
     };
   }

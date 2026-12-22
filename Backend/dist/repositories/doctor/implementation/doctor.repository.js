@@ -46,6 +46,7 @@ let DoctorRepository = class DoctorRepository extends BaseRepository {
                 isBlocked: user.isBlocked,
                 isVerified: user.isVerified,
                 isDeleted: user.isDeleted,
+                role: user.role,
             },
         };
     }

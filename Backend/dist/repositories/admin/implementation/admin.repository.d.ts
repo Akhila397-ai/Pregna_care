@@ -30,7 +30,7 @@ export declare class AdminRepository extends BaseRepository<userData> implements
     verifyDoctor(id: string, status: DoctorStatus, adminId: string, remarks?: string): Promise<void>;
     findDoctorById(id: string): Promise<DoctorApplicationWithUser | null>;
     approveDoctor(id: string, adminId: string): Promise<void>;
-    rejectDoctor(id: string, rejectionReason: string): Promise<void>;
+    rejectDoctor(id: string, rejectionReason: string, adminId?: string): Promise<void>;
     blockDoctor(id: string): Promise<void>;
     unblockDoctor(id: string): Promise<void>;
     softDeleteDoctor(id: string): Promise<void>;

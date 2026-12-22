@@ -7,7 +7,10 @@ export declare class DoctorController implements IDoctorController {
     constructor(doctorService: IDoctorService);
     apply: (req: Request, res: Response) => Promise<void>;
     getMyStatus: (req: Request, res: Response) => Promise<void>;
+    getMyDocumentFile: (req: Request, res: Response) => Promise<void>;
+    resubmitDocuments: (req: Request, res: Response) => Promise<void>;
     getMyDashboard: (req: Request, res: Response) => Promise<void>;
+    updateMyProfile: (req: Request, res: Response) => Promise<void>;
     getVerifiedDoctors: (req: Request, res: Response) => Promise<void>;
     bookAppointment: (req: Request, res: Response) => Promise<void>;
     requestAppointment: (req: Request, res: Response) => Promise<void>;
@@ -33,6 +36,7 @@ export declare class DoctorController implements IDoctorController {
     getMyPatientCareTimeline: (req: Request, res: Response) => Promise<void>;
     submitDoctorReport: (req: Request, res: Response) => Promise<void>;
     getDoctorReports: (req: Request, res: Response) => Promise<void>;
+    getDoctorReportById: (req: Request, res: Response) => Promise<void>;
     resolveDoctorReport: (req: Request, res: Response) => Promise<void>;
     private _handleError;
 }

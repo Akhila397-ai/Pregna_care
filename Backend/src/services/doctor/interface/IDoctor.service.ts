@@ -1,8 +1,11 @@
+import { Readable } from "node:stream";
 import {
   DoctorApplyDTO,
   DoctorApplyResponseDTO,
   DoctorStatusResponseDTO,
   DoctorDashboardDTO,
+  UpdateDoctorProfileDTO,
+  UpdateDoctorProfileResponseDTO,
   GetVerifiedDoctorsResponseDTO,
   BookAppointmentDTO,
   DoctorScheduleAppointmentDTO,
@@ -17,6 +20,8 @@ import {
   RespondPrimaryDoctorRequestDTO,
   SubmitDoctorReportDTO,
   DoctorReportDTO,
+  AdminDoctorReportFilterQueryDTO,
+  PaginatedDoctorReportsDTO,
   UpdatePrimaryDoctorConsentDTO,
   DoctorPatientsQueryDTO,
   PaginatedDoctorPatientsDTO,
@@ -27,11 +32,29 @@ import {
 } from "../../../dtos/doctor.dto.js";
 import type { MedicalRecordFilterQueryDTO } from "../../../dtos/medicalRecord.dto.js";
 import { UploadFiles } from "../implementation/doctor.service.js";
+import type { DoctorVerificationDocumentType } from "../implementation/doctor.service.js";
+
+export interface DoctorVerificationDocumentStreamDTO {
+  stream: Readable;
+  mimeType: string;
+  fileName: string;
+  fileSize?: number;
+}
 
 export interface IDoctorService {
   apply(userId: string, data: DoctorApplyDTO, files: UploadFiles): Promise<DoctorApplyResponseDTO>;
+  resubmitDocuments(userId: string, files: UploadFiles): Promise<DoctorStatusResponseDTO>;
   getMyStatus(userId: string): Promise<DoctorStatusResponseDTO>;
+  getMyVerificationDocumentFile(
+    userId: string,
+    documentType: DoctorVerificationDocumentType
+  ): Promise<DoctorVerificationDocumentStreamDTO>;
   getMyDashboard(userId: string): Promise<DoctorDashboardDTO>;
+  updateMyProfile(
+    doctorId: string,
+    data: UpdateDoctorProfileDTO,
+    profileImageFile?: Express.Multer.File
+  ): Promise<UpdateDoctorProfileResponseDTO>;
   getVerifiedDoctors(): Promise<GetVerifiedDoctorsResponseDTO>;
 
   // ── Appointments ───────────────────────────
@@ -41,7 +64,12 @@ export interface IDoctorService {
   getPatientAppointments(patientId: string): Promise<AppointmentDTO[]>;
   getDoctorAppointments(doctorId: string): Promise<AppointmentDTO[]>;
   respondToAppointmentRequest(doctorId: string, appointmentId: string, data: RespondAppointmentRequestDTO): Promise<AppointmentDTO>;
-  rescheduleAppointment(doctorId: string, appointmentId: string, data: RescheduleAppointmentDTO): Promise<AppointmentDTO>;
+  rescheduleAppointment(
+    actorId: string,
+    appointmentId: string,
+    data: RescheduleAppointmentDTO,
+    rescheduledBy?: 'patient' | 'doctor'
+  ): Promise<AppointmentDTO>;
   completeAppointment(doctorId: string, appointmentId: string, data: CompleteAppointmentDTO): Promise<AppointmentDTO>;
   cancelAppointment(
     userId: string,
@@ -95,8 +123,14 @@ export interface IDoctorService {
 
   // ── Reporting ──────────────────────────────
   submitDoctorReport(patientId: string, data: SubmitDoctorReportDTO): Promise<DoctorReportDTO>;
-  getDoctorReports(status?: string): Promise<DoctorReportDTO[]>;
-  resolveDoctorReport(reportId: string, adminRemarks: string, adminUserId: string): Promise<DoctorReportDTO>;
+  getDoctorReports(query: AdminDoctorReportFilterQueryDTO): Promise<PaginatedDoctorReportsDTO>;
+  getDoctorReportById(reportId: string): Promise<DoctorReportDTO>;
+  resolveDoctorReport(
+    reportId: string,
+    adminRemarks: string,
+    adminUserId: string,
+    status?: 'under_investigation' | 'resolved'
+  ): Promise<DoctorReportDTO>;
 }
 
 

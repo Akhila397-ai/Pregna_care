@@ -4,6 +4,7 @@ export interface JWTPayload {
     userId: string;
     role?: UserRole;
     purpose?: string;
+    jti?: string;
     iat?: number;
     exp?: number;
 }

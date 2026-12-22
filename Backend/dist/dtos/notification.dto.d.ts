@@ -13,6 +13,7 @@ export interface NotificationDTO {
         prescriptionId?: string;
         patientId?: string;
         doctorId?: string;
+        primaryRequestId?: string;
     };
     isRead: boolean;
     readAt?: string | null;
@@ -31,6 +32,7 @@ export interface CreateNotificationInput {
         prescriptionId?: string;
         patientId?: string;
         doctorId?: string;
+        primaryRequestId?: string;
     };
     sendPush?: boolean;
     pushTitle?: string;

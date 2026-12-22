@@ -19,7 +19,13 @@ export interface PatientPregnancyContext {
 }
 
 interface DoctorScheduleAppointmentModalProps {
-  patient: PatientPregnancyContext;
+  patient?: PatientPregnancyContext | null;
+  patientOptions?: PatientPregnancyContext[];
+  doctorAvailability?: {
+    days?: string[];
+    startTime?: string;
+    endTime?: string;
+  };
   reschedulingAppointment?: Appointment | null;
   saving?: boolean;
   serverError?: string | null;
@@ -81,7 +87,9 @@ const getInformationalTimingNote = (week?: number): string => {
 export const DoctorScheduleAppointmentModal: React.FC<
   DoctorScheduleAppointmentModalProps
 > = ({
-  patient,
+  patient = null,
+  patientOptions = [],
+  doctorAvailability,
   reschedulingAppointment = null,
   saving = false,
   serverError = null,
@@ -91,6 +99,20 @@ export const DoctorScheduleAppointmentModal: React.FC<
 }) => {
   const isReschedule = Boolean(reschedulingAppointment);
   const todayStr = new Date().toISOString().slice(0, 10);
+
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(
+    patient?.patientId || patientOptions[0]?.patientId || ''
+  );
+  const activePatient: PatientPregnancyContext =
+    patient ||
+    patientOptions.find((p) => p.patientId === selectedPatientId) || {
+      patientId: reschedulingAppointment?.patientId || selectedPatientId,
+      patientName: reschedulingAppointment?.patientName || 'Patient',
+      sharePregnancyDetails:
+        reschedulingAppointment?.patientPregnancyWeek !== undefined,
+      pregnancyWeek: reschedulingAppointment?.patientPregnancyWeek,
+      trimester: reschedulingAppointment?.patientTrimester,
+    };
 
   const [appointmentType, setAppointmentType] = useState<AppointmentType>(
     reschedulingAppointment?.appointmentType || 'routine_antenatal_checkup'
@@ -131,6 +153,10 @@ export const DoctorScheduleAppointmentModal: React.FC<
     e.preventDefault();
     setLocalError(null);
 
+    if (!isReschedule && !activePatient.patientId) {
+      setLocalError('Please select a primary care patient.');
+      return;
+    }
     if (!appointmentDate) {
       setLocalError('Please select an appointment date.');
       return;
@@ -155,7 +181,7 @@ export const DoctorScheduleAppointmentModal: React.FC<
     }
 
     await onSchedule({
-      patientId: patient.patientId,
+      patientId: activePatient.patientId,
       appointmentDate,
       timeSlot: timeSlot.trim(),
       appointmentType,
@@ -179,8 +205,17 @@ export const DoctorScheduleAppointmentModal: React.FC<
                 : 'Schedule Appointment / Follow-up'}
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Patient: <strong className="text-[var(--text-primary)]">{patient.patientName}</strong>
+              Patient:{' '}
+              <strong className="text-[var(--text-primary)]">
+                {activePatient.patientName}
+              </strong>
             </p>
+            {doctorAvailability?.days && doctorAvailability.days.length > 0 && (
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
+                Clinic Hours: {doctorAvailability.days.join(', ')} •{' '}
+                {doctorAvailability.startTime} – {doctorAvailability.endTime}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -201,32 +236,60 @@ export const DoctorScheduleAppointmentModal: React.FC<
               Doctor judgement determines visit date
             </span>
           </div>
-          {patient.sharePregnancyDetails ? (
+          {!patient && !isReschedule && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[var(--text-primary)]">
+                Select Patient *
+              </label>
+              {patientOptions.length === 0 ? (
+                <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
+                  You need an accepted primary care patient before scheduling a doctor-initiated appointment.
+                </p>
+              ) : (
+                <select
+                  value={selectedPatientId}
+                  onChange={(e) => setSelectedPatientId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)]"
+                >
+                  {patientOptions.map((opt) => (
+                    <option key={opt.patientId} value={opt.patientId}>
+                      {opt.patientName}
+                      {opt.sharePregnancyDetails && opt.pregnancyWeek !== undefined
+                        ? ` (Week ${opt.pregnancyWeek})`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          {activePatient.sharePregnancyDetails ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] p-2.5">
                 <span className="block text-[10px] text-[var(--text-muted)]">Gestational Age</span>
                 <span className="font-bold text-[var(--text-primary)]">
-                  {patient.pregnancyWeek !== undefined
-                    ? `${patient.pregnancyWeek}w${patient.pregnancyDay !== undefined ? ` ${patient.pregnancyDay}d` : ''}`
+                  {activePatient.pregnancyWeek !== undefined
+                    ? `${activePatient.pregnancyWeek}w${activePatient.pregnancyDay !== undefined ? ` ${activePatient.pregnancyDay}d` : ''}`
                     : 'Not set'}
                 </span>
               </div>
               <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] p-2.5">
                 <span className="block text-[10px] text-[var(--text-muted)]">Trimester</span>
                 <span className="font-bold text-[var(--text-primary)]">
-                  {patient.trimester ? `Trimester ${patient.trimester}` : 'Not set'}
+                  {activePatient.trimester ? `Trimester ${activePatient.trimester}` : 'Not set'}
                 </span>
               </div>
               <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] p-2.5">
                 <span className="block text-[10px] text-[var(--text-muted)]">LMP</span>
                 <span className="font-bold text-[var(--text-primary)]">
-                  {formatDisplayDate(patient.lmpDate)}
+                  {formatDisplayDate(activePatient.lmpDate)}
                 </span>
               </div>
               <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] p-2.5">
                 <span className="block text-[10px] text-[var(--text-muted)]">EDD</span>
                 <span className="font-bold text-[var(--text-primary)]">
-                  {formatDisplayDate(patient.edd)}
+                  {formatDisplayDate(activePatient.edd)}
                 </span>
               </div>
             </div>
@@ -237,7 +300,7 @@ export const DoctorScheduleAppointmentModal: React.FC<
           )}
           <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
             {getInformationalTimingNote(
-              patient.sharePregnancyDetails ? patient.pregnancyWeek : undefined
+              activePatient.sharePregnancyDetails ? activePatient.pregnancyWeek : undefined
             )}
           </p>
         </div>

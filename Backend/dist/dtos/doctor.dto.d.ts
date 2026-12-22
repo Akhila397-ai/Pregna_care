@@ -28,6 +28,7 @@ export interface DoctorApplicationDTO {
     consultationFee: number;
     clinicName: string;
     clinicAddress: string;
+    bio?: string;
     profileImage: string;
     availability: Availability;
     degreeCertificateUrl?: string;
@@ -41,6 +42,29 @@ export interface DoctorApplicationDTO {
 }
 export interface RejectDoctorDTO {
     rejectionReason: string;
+}
+export interface UpdateDoctorProfileDTO {
+    fullName: string;
+    specialization: string;
+    qualification: string;
+    experience: number;
+    bio?: string;
+    consultationFee: number;
+    clinicName: string;
+    clinicAddress: string;
+    phone?: string;
+    availability: Availability;
+}
+export interface AvailabilityConflictItemDTO {
+    appointmentId: string;
+    patientName?: string;
+    appointmentDate: Date;
+    timeSlot: string;
+    status: AppointmentStatus;
+}
+export interface UpdateDoctorProfileResponseDTO {
+    dashboard: DoctorDashboardDTO;
+    conflictingAppointments: AvailabilityConflictItemDTO[];
 }
 export interface DoctorDashboardDTO {
     application: DoctorApplicationDTO;
@@ -91,6 +115,7 @@ export interface VerifiedDoctorDTO {
     consultationFee: number;
     clinicName: string;
     clinicAddress: string;
+    bio?: string;
     profileImage?: string;
     availability: Availability;
     isVerified: boolean;
@@ -281,8 +306,42 @@ export interface DoctorReportDTO {
     status: 'submitted' | 'under_investigation' | 'resolved';
     adminRemarks?: string;
     patientName?: string;
+    patientEmail?: string;
     doctorName?: string;
+    doctorEmail?: string;
+    appointmentDate?: string;
+    appointmentTimeSlot?: string;
+    appointmentStatus?: string;
+    resolvedAt?: Date;
+    resolvedBy?: string;
     createdAt: Date;
+    updatedAt?: Date;
+}
+export interface AdminDoctorReportFilterQueryDTO {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: 'submitted' | 'under_investigation' | 'resolved';
+    reason?: 'unprofessional_behavior' | 'missed_appointment' | 'incorrect_prescription' | 'billing_issue' | 'other';
+    sort: 'newest' | 'oldest';
+}
+export interface AdminDoctorReportSummaryCountsDTO {
+    total: number;
+    submitted: number;
+    underInvestigation: number;
+    resolved: number;
+}
+export interface PaginatedDoctorReportsDTO {
+    items: DoctorReportDTO[];
+    pagination: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+        hasNextPage: boolean;
+        hasPrevPage: boolean;
+    };
+    summary: AdminDoctorReportSummaryCountsDTO;
 }
 export type DoctorPatientLatestReportStatus = 'none' | 'consent_required' | 'pending_review' | 'results_available' | 'uploaded';
 export interface DoctorPatientSummaryDTO {

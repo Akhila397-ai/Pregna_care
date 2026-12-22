@@ -195,6 +195,18 @@ export const resolvePrivateLocalPath = (key: string): string => {
   return resolved;
 };
 
+export const resolvePublicLocalPath = (key: string): string => {
+  if (!key || key.includes("..") || path.isAbsolute(key)) {
+    throw new Error("Invalid storage key.");
+  }
+  const root = path.resolve(process.cwd(), "uploads");
+  const resolved = path.resolve(root, key);
+  if (!resolved.startsWith(`${root}${path.sep}`)) {
+    throw new Error("Storage key escapes public storage root.");
+  }
+  return resolved;
+};
+
 export const uploadPrivateObject = async (
   buffer: Buffer,
   key: string,
@@ -453,4 +465,65 @@ export const validateFile = (
     return { valid: false, error: "File exceeds 5MB limit." };
   }
   return { valid: true };
+};
+
+export const validateDoctorUploadFile = (
+  file: {
+    buffer?: Buffer;
+    mimetype?: string;
+    size?: number;
+    originalname?: string;
+  },
+  allowedTypes: AllowedMimeType[]
+): {
+  valid: boolean;
+  normalizedMimeType?: "application/pdf" | "image/jpeg" | "image/png";
+  sanitizedFileName?: string;
+  error?: string;
+} => {
+  if (!file || !file.buffer || !file.size || file.size <= 0 || file.buffer.length === 0) {
+    return { valid: false, error: "Please select a non-empty file to upload." };
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return { valid: false, error: "File exceeds 5MB limit." };
+  }
+
+  const declaredMime = (file.mimetype || "").toLowerCase();
+  if (!allowedTypes.includes(declaredMime as AllowedMimeType)) {
+    return {
+      valid: false,
+      error: `Invalid type "${file.mimetype || "unknown"}". Allowed: ${allowedTypes.join(", ")}`,
+    };
+  }
+
+  const normalizedDeclared: "application/pdf" | "image/jpeg" | "image/png" =
+    declaredMime === "image/jpg"
+      ? "image/jpeg"
+      : (declaredMime as "application/pdf" | "image/jpeg" | "image/png");
+
+  if (file.originalname) {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const expectedExts = ALLOWED_EXTENSIONS_BY_MIME[normalizedDeclared];
+    if (!ext || !expectedExts.includes(ext)) {
+      return {
+        valid: false,
+        error: `File extension does not match declared type (${expectedExts.join(", ")}).`,
+      };
+    }
+  }
+
+  const detectedSignature = detectFileSignature(file.buffer);
+  if (!detectedSignature || detectedSignature !== normalizedDeclared) {
+    return {
+      valid: false,
+      error: "File signature does not match its declared file type.",
+    };
+  }
+
+  return {
+    valid: true,
+    normalizedMimeType: normalizedDeclared,
+    sanitizedFileName: sanitizeFileName(file.originalname || "document"),
+  };
 };

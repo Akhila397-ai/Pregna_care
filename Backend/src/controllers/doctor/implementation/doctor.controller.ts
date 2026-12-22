@@ -10,8 +10,11 @@ import { HttpResponse } from '../../../constants/messages.constant.js';
 import { logger } from '../../../shared/logger/logger.js';
 import {
   applyDoctorSchema,
+  doctorDocumentTypeParamSchema,
   doctorPatientsQuerySchema,
+  updateDoctorProfileSchema,
 } from '../../../validators/doctor.validator.js';
+import type { DoctorVerificationDocumentType } from '../../../services/doctor/implementation/doctor.service.js';
 import { medicalRecordQuerySchema } from '../../../validators/medicalRecord.validator.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 
@@ -148,30 +151,63 @@ export class DoctorController implements IDoctorController {
       res.status(HttpStatus.OK).json(result);
     } catch (error: unknown) {
       logger.error('DoctorController.getMyStatus error:', error);
-      if (error instanceof AppError) {
-        res.status(error.statusCode).json({
-          success: false,
-          message: error.message,
-          error: error.message,
-          requestId,
-        });
-        return;
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  getMyDocumentFile = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const userId = req.user!.userId;
+      const { documentType } = doctorDocumentTypeParamSchema.parse({
+        documentType: req.params.documentType,
+      });
+
+      const file = await this.doctorService.getMyVerificationDocumentFile(
+        userId,
+        documentType as DoctorVerificationDocumentType
+      );
+
+      res.setHeader('Content-Type', file.mimeType);
+      res.setHeader('Content-Disposition', `inline; filename="${file.fileName}"`);
+      if (file.fileSize !== undefined) {
+        res.setHeader('Content-Length', String(file.fileSize));
       }
-      if (error instanceof Error) {
-        res.status(HttpStatus.BAD_REQUEST).json({
-          success: false,
-          message: error.message,
-          error: error.message,
-          requestId,
-        });
-      } else {
-        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-          success: false,
-          message: HttpResponse.SERVER_ERROR,
-          error: HttpResponse.SERVER_ERROR,
-          requestId,
-        });
-      }
+      res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      file.stream.on('error', (streamErr: unknown) => {
+        logger.error('DoctorController.getMyDocumentFile stream error:', streamErr);
+        if (!res.headersSent) {
+          this._handleError(res, streamErr, requestId);
+        } else {
+          res.end();
+        }
+      });
+
+      file.stream.pipe(res);
+    } catch (error: unknown) {
+      logger.error('DoctorController.getMyDocumentFile error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  resubmitDocuments = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const userId = req.user!.userId;
+      const files = (req.files || {}) as {
+        [fieldname: string]: Express.Multer.File[];
+      };
+      const result = await this.doctorService.resubmitDocuments(userId, files);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: 'Updated documents submitted successfully for admin review.',
+        ...result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.resubmitDocuments error:', error);
+      this._handleError(res, error, requestId);
     }
   };
 
@@ -183,30 +219,63 @@ export class DoctorController implements IDoctorController {
       res.status(HttpStatus.OK).json(result);
     } catch (error: unknown) {
       logger.error('DoctorController.getMyDashboard error:', error);
-      if (error instanceof AppError) {
-        res.status(error.statusCode).json({
+      this._handleError(res, error, requestId);
+    }
+  };
+
+  updateMyProfile = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const userId = req.user!.userId;
+
+      let availability;
+      try {
+        availability =
+          typeof req.body.availability === 'string'
+            ? JSON.parse(req.body.availability)
+            : req.body.availability;
+      } catch {
+        res.status(HttpStatus.BAD_REQUEST).json({
           success: false,
-          message: error.message,
-          error: error.message,
+          message: 'Invalid schedule availability format.',
+          error: 'Invalid schedule availability format.',
           requestId,
         });
         return;
       }
-      if (error instanceof Error) {
-        res.status(HttpStatus.BAD_REQUEST).json({
-          success: false,
-          message: error.message,
-          error: error.message,
-          requestId,
-        });
-      } else {
-        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-          success: false,
-          message: HttpResponse.SERVER_ERROR,
-          error: HttpResponse.SERVER_ERROR,
-          requestId,
-        });
-      }
+
+      const validatedBody = updateDoctorProfileSchema.parse({
+        fullName: req.body.fullName,
+        specialization: req.body.specialization,
+        qualification: req.body.qualification,
+        experience:
+          req.body.experience !== undefined ? Number(req.body.experience) : undefined,
+        bio: req.body.bio,
+        consultationFee:
+          req.body.consultationFee !== undefined
+            ? Number(req.body.consultationFee)
+            : undefined,
+        clinicName: req.body.clinicName,
+        clinicAddress: req.body.clinicAddress,
+        phone: req.body.phone,
+        availability,
+      });
+
+      const result = await this.doctorService.updateMyProfile(
+        userId,
+        validatedBody,
+        req.file
+      );
+
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: 'Doctor profile and availability updated successfully.',
+        data: result.dashboard,
+        conflictingAppointments: result.conflictingAppointments,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.updateMyProfile error:', error);
+      this._handleError(res, error, requestId);
     }
   };
 
@@ -351,12 +420,14 @@ export class DoctorController implements IDoctorController {
   rescheduleAppointment = async (req: Request, res: Response): Promise<void> => {
     const requestId = req.id || 'N/A';
     try {
-      const doctorId = req.user!.userId;
+      const actorId = req.user!.userId;
+      const rescheduledBy = req.user?.role === 'doctor' ? 'doctor' : 'patient';
       const appointmentId = req.params.appointmentId as string;
       const result = await this.doctorService.rescheduleAppointment(
-        doctorId,
+        actorId,
         appointmentId,
-        req.body
+        req.body,
+        rescheduledBy
       );
       res.status(HttpStatus.OK).json({
         success: true,
@@ -654,8 +725,9 @@ export class DoctorController implements IDoctorController {
   getDoctorReports = async (req: Request, res: Response): Promise<void> => {
     const requestId = req.id || 'N/A';
     try {
-      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-      const result = await this.doctorService.getDoctorReports(status);
+      const { adminDoctorReportsQuerySchema } = await import('../../../validators/doctor.validator.js');
+      const query = adminDoctorReportsQuerySchema.parse(req.query);
+      const result = await this.doctorService.getDoctorReports(query);
       res.status(HttpStatus.OK).json({
         success: true,
         data: result,
@@ -666,16 +738,42 @@ export class DoctorController implements IDoctorController {
     }
   };
 
+  getDoctorReportById = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const reportId = (Array.isArray(req.params.reportId) ? req.params.reportId[0] : req.params.reportId) as string;
+      const result = await this.doctorService.getDoctorReportById(reportId);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getDoctorReportById error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
   resolveDoctorReport = async (req: Request, res: Response): Promise<void> => {
     const requestId = req.id || 'N/A';
     try {
       const adminUserId = req.user!.userId;
-      const reportId = req.params.reportId as string;
-      const { adminRemarks } = req.body;
-      const result = await this.doctorService.resolveDoctorReport(reportId, adminRemarks, adminUserId);
+      const reportId = (Array.isArray(req.params.reportId) ? req.params.reportId[0] : req.params.reportId) as string;
+      const { adminRemarks, status } = req.body as {
+        adminRemarks: string;
+        status?: 'under_investigation' | 'resolved';
+      };
+      const result = await this.doctorService.resolveDoctorReport(
+        reportId,
+        adminRemarks,
+        adminUserId,
+        status
+      );
       res.status(HttpStatus.OK).json({
         success: true,
-        message: 'Doctor report resolved successfully.',
+        message:
+          status === 'under_investigation'
+            ? 'Doctor report marked under investigation.'
+            : 'Doctor report resolved successfully.',
         data: result,
       });
     } catch (error: unknown) {

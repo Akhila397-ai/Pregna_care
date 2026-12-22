@@ -25,6 +25,7 @@ import { logger } from "../../../shared/logger/logger.js";
 import {
   generateS3Key,
   resolvePrivateLocalPath,
+  resolvePublicLocalPath,
   StorageProvider,
 } from "../../../utils/s3Upload.js";
 import type {
@@ -160,11 +161,28 @@ export class B2StorageService implements IStorageService {
   ): Promise<StoredObjectStream> {
     if (provider === "local") {
       const localFilePath = resolvePrivateLocalPath(key);
-      const stat = await fs.stat(localFilePath);
-      return {
-        stream: createReadStream(localFilePath),
-        contentLength: stat.size,
-      };
+      try {
+        const stat = await fs.stat(localFilePath);
+        return {
+          stream: createReadStream(localFilePath),
+          contentLength: stat.size,
+        };
+      } catch (err: unknown) {
+        const code =
+          typeof err === "object" && err !== null && "code" in err
+            ? (err as { code?: string }).code
+            : undefined;
+        // Compatibility fallback for pre-migration local doctor documents stored under uploads/
+        if (code === "ENOENT" && key.startsWith("doctor-documents/")) {
+          const legacyLocalPath = resolvePublicLocalPath(key);
+          const legacyStat = await fs.stat(legacyLocalPath);
+          return {
+            stream: createReadStream(legacyLocalPath),
+            contentLength: legacyStat.size,
+          };
+        }
+        throw err;
+      }
     }
 
     // Active cloud provider: Backblaze B2
@@ -221,8 +239,10 @@ export class B2StorageService implements IStorageService {
     if (!key) return "";
     const expiresIn = options?.expiresIn ?? 600;
 
-    if (provider === "local") {
-      return "";
+    if (provider === "local" || key.startsWith("doctor-documents/")) {
+      if (provider === "local" || !isB2Configured()) {
+        return "";
+      }
     }
 
     if (isB2Configured()) {
@@ -280,7 +300,7 @@ export class B2StorageService implements IStorageService {
           key,
           error: error instanceof Error ? error.message : String(error),
         });
-        return `/uploads/${key}`;
+        return key.startsWith("doctor-profiles/") ? `/uploads/${key}` : "";
       }
     }
 
@@ -300,40 +320,50 @@ export class B2StorageService implements IStorageService {
       });
     }
 
-    return `/uploads/${key}`;
+    return key.startsWith("doctor-profiles/") ? `/uploads/${key}` : "";
+  }
+
+  private async unlinkIfExists(filePath: string): Promise<boolean> {
+    try {
+      await fs.unlink(filePath);
+      return true;
+    } catch (error: unknown) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? (error as { code?: string }).code
+          : undefined;
+      if (code === "ENOENT") {
+        return false;
+      }
+      throw error;
+    }
   }
 
   async deleteObjectStrict(
     key: string,
-    provider: StorageProvider = "b2"
+    provider?: StorageProvider
   ): Promise<void> {
     if (!key) {
       throw new Error("Missing storage key for deletion.");
     }
 
-    if (provider === "local") {
-      const localFilePath = resolvePrivateLocalPath(key);
-      try {
-        await fs.unlink(localFilePath);
-      } catch (error: unknown) {
-        const code =
-          typeof error === "object" && error !== null && "code" in error
-            ? (error as { code?: string }).code
-            : undefined;
-        if (code === "ENOENT") {
-          logger.warn("[B2StorageService] Local file already missing on disk", {
-            key,
-          });
-          return;
-        }
-        throw error;
+    const effectiveProvider: StorageProvider =
+      provider ?? (isB2Configured() ? "b2" : "local");
+
+    if (effectiveProvider === "local") {
+      const removedPrivate = await this.unlinkIfExists(resolvePrivateLocalPath(key));
+      const removedPublic = await this.unlinkIfExists(resolvePublicLocalPath(key));
+      if (!removedPrivate && !removedPublic) {
+        logger.warn("[B2StorageService] Local file already missing on disk", {
+          key,
+        });
       }
       return;
     }
 
     // Never destructively delete legacy AWS S3 objects unless explicitly migrated;
     // for B2 records (and active storage), delete from Backblaze B2 strictly.
-    if (provider === "b2" || isB2Configured()) {
+    if (effectiveProvider === "b2" || isB2Configured()) {
       if (!isB2Configured()) {
         throw new Error("Backblaze B2 storage is not configured for deletion.");
       }

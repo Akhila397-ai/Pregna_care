@@ -7,6 +7,7 @@ import {
 import { doctorApi } from '@/features/doctor/api/doctor.api';
 import { ReportIssueModal } from './ReportIssueModal';
 import { BookAppointmentModal } from './BookAppointmentModal';
+import { RescheduleAppointmentModal } from './RescheduleAppointmentModal';
 import { NextDoctorVisitCard } from './NextDoctorVisitCard';
 
 interface PatientAppointmentsViewProps {
@@ -38,8 +39,9 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
   const [requestingDoctorId, setRequestingDoctorId] = useState<string | null>(null);
   const [primarySuccessMessage, setPrimarySuccessMessage] = useState<string | null>(null);
 
-  // Patient-initiated appointment request modal
+  // Patient-initiated appointment request & reschedule modals
   const [requestDoctorModal, setRequestDoctorModal] = useState<VerifiedDoctor | null>(null);
+  const [reschedulingAppointment, setReschedulingAppointment] = useState<Appointment | null>(null);
   const [appointmentSuccessMessage, setAppointmentSuccessMessage] = useState<string | null>(null);
 
   const fetchAppointments = useCallback(async () => {
@@ -436,20 +438,25 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
                   </div>
                 )}
 
-                {apt.rescheduleHistory && apt.rescheduleHistory.length > 0 && (
-                  <div className="p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/40 text-xs text-violet-800 dark:text-violet-300">
-                    <strong>Rescheduled:</strong> Previous visit was{' '}
-                    {formatDate(
-                      apt.rescheduleHistory[apt.rescheduleHistory.length - 1]
-                        .previousAppointmentDate
-                    )}{' '}
-                    at{' '}
-                    {
-                      apt.rescheduleHistory[apt.rescheduleHistory.length - 1]
-                        .previousTimeSlot
-                    }.
-                  </div>
-                )}
+                {apt.rescheduleHistory && apt.rescheduleHistory.length > 0 && (() => {
+                  const latestEntry =
+                    apt.rescheduleHistory[apt.rescheduleHistory.length - 1];
+                  return (
+                    <div className="p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/40 text-xs text-violet-800 dark:text-violet-300 space-y-0.5">
+                      <p>
+                        <strong>
+                          Rescheduled by{' '}
+                          {latestEntry.changedBy === 'patient' ? 'you' : 'doctor'}:
+                        </strong>{' '}
+                        Previous visit was {formatDate(latestEntry.previousAppointmentDate)}{' '}
+                        at {latestEntry.previousTimeSlot}.
+                      </p>
+                      {latestEntry.reason && (
+                        <p className="text-[11px] opacity-90">Note: {latestEntry.reason}</p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {apt.status === 'rejected' && apt.rejectionReason && (
                   <div className="p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-xs text-rose-700 dark:text-rose-300">
@@ -532,18 +539,27 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
                     <span>Report an Issue</span>
                   </button>
 
-                  {/* Cancel action for active / pending appointments */}
+                  {/* Reschedule / Cancel actions for active / pending appointments */}
                   {(apt.status === 'scheduled' ||
                     apt.status === 'pending' ||
                     apt.status === 'confirmed' ||
                     apt.status === 'rescheduled') && (
-                    <button
-                      type="button"
-                      onClick={() => setCancelingAppointment(apt)}
-                      className="text-xs text-[var(--text-muted)] hover:text-rose-500 font-bold transition cursor-pointer"
-                    >
-                      Cancel {apt.status === 'pending' ? 'Request' : 'Appointment'}
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setReschedulingAppointment(apt)}
+                        className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-bold transition cursor-pointer"
+                      >
+                        Reschedule
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCancelingAppointment(apt)}
+                        className="text-xs text-[var(--text-muted)] hover:text-rose-500 font-bold transition cursor-pointer"
+                      >
+                        Cancel {apt.status === 'pending' ? 'Request' : 'Appointment'}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -603,6 +619,24 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
               'Appointment request sent! Your doctor will review and confirm the consultation time.'
             );
             void fetchAppointments();
+            setTimeout(() => setAppointmentSuccessMessage(null), 6000);
+          }}
+        />
+      )}
+
+      {/* Reschedule Appointment Modal */}
+      {reschedulingAppointment && (
+        <RescheduleAppointmentModal
+          appointment={reschedulingAppointment}
+          onClose={() => setReschedulingAppointment(null)}
+          onSuccess={(updated) => {
+            setReschedulingAppointment(null);
+            setAppointments((prev) =>
+              prev.map((item) => (item.id === updated.id ? updated : item))
+            );
+            setAppointmentSuccessMessage(
+              `Appointment rescheduled to ${formatDate(updated.appointmentDate)} at ${updated.timeSlot}.`
+            );
             setTimeout(() => setAppointmentSuccessMessage(null), 6000);
           }}
         />

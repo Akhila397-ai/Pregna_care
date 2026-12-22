@@ -11,6 +11,21 @@ export declare class UserRepository extends BaseRepository<userData> implements 
         _id: Types.ObjectId;
     }) | null>;
     updatePassword(id: string, hash: string): Promise<void>;
+    setPasswordResetToken(id: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
+    getPasswordResetTokenState(id: string): Promise<{
+        tokenHash: string | null;
+        expiresAt: Date | null;
+    } | null>;
+    completePasswordResetAtomically(id: string, expectedTokenHash: string, newPasswordHash: string): Promise<boolean>;
+    clearRefreshTokenHash(id: string): Promise<void>;
+    updatePushNotificationPreference(id: string, enabled: boolean): Promise<boolean>;
+    updateProfile(id: string, data: {
+        name: string;
+        fullName: string;
+        phone?: string;
+    }): Promise<(userData & {
+        _id: Types.ObjectId;
+    }) | null>;
     markVerified(id: string): Promise<void>;
     updateRole(id: string, role: string): Promise<void>;
     setRefreshTokenHash(id: string, tokenHash: string): Promise<boolean>;

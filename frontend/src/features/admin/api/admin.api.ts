@@ -1,10 +1,17 @@
 import axiosInstance from '@/shared/api/axiosInstance';
 import {
   AdminDashboardStats,
+  AdminDoctorReportItem,
+  AdminDoctorReportQuery,
+  AdminTestRequestDetail,
+  AdminTestRequestQuery,
   DocumentPresignedUrl,
   DocumentType,
   GetMappedDoctorsResponse,
   getMappedUsersResponse,
+  PaginatedAdminDoctorReportsResponse,
+  PaginatedAdminTestRequestsResponse,
+  ResolveDoctorReportPayload,
 } from '../types/admin.types';
 
 export const adminApi = {
@@ -44,7 +51,7 @@ export const adminApi = {
 
   rejectDoctor: async (doctorId: string, rejectionReason: string): Promise<{ message: string }> => {
     const res = await axiosInstance.patch(`/admin/doctors/${doctorId}/reject`, {
-      rejectionReason,
+      rejectionReason: rejectionReason.trim(),
     });
     return res.data;
   },
@@ -57,14 +64,29 @@ export const adminApi = {
     return res.data;
   },
 
+  fetchDocumentBlob: async (
+    doctorId: string,
+    documentType: DocumentType
+  ): Promise<{ blob: Blob; contentType: string }> => {
+    const res = await axiosInstance.get<Blob>(
+      `/admin/doctors/${doctorId}/document/${documentType}/file`,
+      { responseType: 'blob' }
+    );
+    const contentType =
+      (res.headers['content-type'] as string | undefined) ||
+      res.data.type ||
+      'application/pdf';
+    return { blob: res.data, contentType };
+  },
+
   verifyDoctor: async (
     doctorId: string,
-    action: string,
+    action: 'approve' | 'reject' | 'more_documents_required' | 'under_review',
     remarks?: string
   ): Promise<{ message: string }> => {
     const res = await axiosInstance.patch(`/admin/doctors/${doctorId}/verify`, {
       action,
-      remarks,
+      remarks: remarks?.trim() || undefined,
     });
     return res.data;
   },
@@ -82,5 +104,85 @@ export const adminApi = {
   deleteDoctor: async (doctorId: string): Promise<{ message: string }> => {
     const res = await axiosInstance.delete(`/admin/doctors/${doctorId}`);
     return res.data;
+  },
+
+  getTestRequests: async (
+    params: AdminTestRequestQuery
+  ): Promise<PaginatedAdminTestRequestsResponse> => {
+    const cleanParams: Record<string, string | number> = {
+      page: params.page,
+      limit: params.limit,
+      sort: params.sort,
+    };
+    if (params.search?.trim()) cleanParams.search = params.search.trim();
+    if (params.status) cleanParams.status = params.status;
+    if (params.reportStatus) cleanParams.reportStatus = params.reportStatus;
+
+    const res = await axiosInstance.get('/admin/test-requests', {
+      params: cleanParams,
+    });
+    return res.data.data;
+  },
+
+  getTestRequestById: async (
+    requestId: string
+  ): Promise<AdminTestRequestDetail> => {
+    const res = await axiosInstance.get(`/admin/test-requests/${requestId}`);
+    return res.data.data;
+  },
+
+  fetchTestRequestReportBlob: async (
+    requestId: string,
+    recordId: string
+  ): Promise<{ blob: Blob; contentType: string }> => {
+    const res = await axiosInstance.get<Blob>(
+      `/admin/test-requests/${requestId}/reports/${recordId}/file`,
+      { responseType: 'blob' }
+    );
+    const contentType =
+      (res.headers['content-type'] as string | undefined) ||
+      res.data.type ||
+      'application/pdf';
+    return { blob: res.data, contentType };
+  },
+
+  getDoctorReports: async (
+    params: AdminDoctorReportQuery
+  ): Promise<PaginatedAdminDoctorReportsResponse> => {
+    const cleanParams: Record<string, string | number> = {
+      page: params.page,
+      limit: params.limit,
+      sort: params.sort,
+    };
+    if (params.search?.trim()) cleanParams.search = params.search.trim();
+    if (params.status) cleanParams.status = params.status;
+    if (params.reason) cleanParams.reason = params.reason;
+
+    const res = await axiosInstance.get('/admin/doctor-reports', {
+      params: cleanParams,
+    });
+    return res.data.data;
+  },
+
+  getDoctorReportById: async (
+    reportId: string
+  ): Promise<AdminDoctorReportItem> => {
+    const res = await axiosInstance.get(`/admin/doctor-reports/${reportId}`);
+    return res.data.data;
+  },
+
+  resolveDoctorReport: async ({
+    reportId,
+    adminRemarks,
+    status = 'resolved',
+  }: ResolveDoctorReportPayload): Promise<AdminDoctorReportItem> => {
+    const res = await axiosInstance.patch(
+      `/admin/doctor-reports/${reportId}/resolve`,
+      {
+        adminRemarks: adminRemarks.trim(),
+        status,
+      }
+    );
+    return res.data.data;
   },
 };

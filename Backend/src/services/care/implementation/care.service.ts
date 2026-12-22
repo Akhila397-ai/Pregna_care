@@ -193,7 +193,7 @@ export class CareService implements ICareService {
 
   private async sendCareNotification(params: {
     userId: string;
-    type: "CONSULTATION_SHARED" | "PRESCRIPTION_SHARED";
+    type: "CONSULTATION_SHARED" | "PRESCRIPTION_SHARED" | "FOLLOW_UP_RECOMMENDED";
     title: string;
     message: string;
     pushTitle: string;
@@ -761,7 +761,6 @@ export class CareService implements ICareService {
     if (!updated) {
       throw new NotFoundError(HttpResponse.CARE_FOLLOWUP_NOT_FOUND);
     }
-
     return toFollowUpRecommendationDTO(updated);
   }
 
@@ -813,7 +812,6 @@ export class CareService implements ICareService {
     if (!updated) {
       throw new NotFoundError(HttpResponse.CARE_FOLLOWUP_NOT_FOUND);
     }
-
     return toFollowUpRecommendationDTO(updated);
   }
 
@@ -1859,7 +1857,29 @@ export class CareService implements ICareService {
       reminder,
     });
 
-    return toFollowUpRecommendationDTO(created);
+    const mappedFollowUp = toFollowUpRecommendationDTO(created);
+    if (isShared) {
+      const { doctorName } = await this.getDoctorActorInfo(doctorId);
+      const dateSuffix = mappedFollowUp.recommendedDate
+        ? ` (Recommended date: ${mappedFollowUp.recommendedDate})`
+        : "";
+      await this.sendCareNotification({
+        userId: dto.patientId,
+        type: "FOLLOW_UP_RECOMMENDED",
+        title: "New Follow-Up Recommendation",
+        message: `${doctorName} shared a follow-up recommendation: ${mappedFollowUp.title}${dateSuffix}.`,
+        pushTitle: "New Follow-Up Recommendation",
+        pushBody: `${doctorName} recommended a follow-up: ${mappedFollowUp.title}.`,
+        metadata: {
+          appointmentId: dto.appointmentId,
+          consultationNoteId: dto.consultationNoteId,
+          patientId: dto.patientId,
+          doctorId,
+        },
+      });
+    }
+
+    return mappedFollowUp;
   }
 
   private async applyFollowUpUpdate(
@@ -1989,7 +2009,35 @@ export class CareService implements ICareService {
       throw new NotFoundError(HttpResponse.CARE_FOLLOWUP_NOT_FOUND);
     }
 
-    return toFollowUpRecommendationDTO(updated);
+    const mappedFollowUp = toFollowUpRecommendationDTO(updated);
+    if (nextVisibility === "shared_with_patient") {
+      const newlyShared = existing.visibility !== "shared_with_patient";
+      const { doctorName } = await this.getDoctorActorInfo(doctorId);
+      const dateSuffix = mappedFollowUp.recommendedDate
+        ? ` (Recommended date: ${mappedFollowUp.recommendedDate})`
+        : "";
+      await this.sendCareNotification({
+        userId: existing.patientId.toString(),
+        type: "FOLLOW_UP_RECOMMENDED",
+        title: newlyShared
+          ? "Follow-Up Recommendation Shared"
+          : "Follow-Up Recommendation Updated",
+        message: `${doctorName} ${newlyShared ? "shared" : "updated"} your follow-up: ${mappedFollowUp.title}${dateSuffix}.`,
+        pushTitle: newlyShared
+          ? "Follow-Up Recommendation Shared"
+          : "Follow-Up Recommendation Updated",
+        pushBody: `${doctorName}: ${mappedFollowUp.title}${dateSuffix}.`,
+        metadata: {
+          appointmentId: dto.appointmentId ?? existing.appointmentId?.toString(),
+          consultationNoteId:
+            dto.consultationNoteId ?? existing.consultationNoteId?.toString(),
+          patientId: existing.patientId.toString(),
+          doctorId,
+        },
+      });
+    }
+
+    return mappedFollowUp;
   }
 
   async updateFollowUp(

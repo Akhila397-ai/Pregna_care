@@ -17,6 +17,9 @@ import {
   AddEmergencyContactRequest,
   UpdateEmergencyContactRequest,
   EmergencyContactsResponse,
+  UpdateProfileRequest,
+  UpdateProfileResponse,
+  ChangePasswordRequest,
 } from '../types/auth.types';
 
 
@@ -126,6 +129,16 @@ export const authApi = {
 
   deleteEmergencyContact: async (contactId: string): Promise<EmergencyContactsResponse> => {
     const res = await axiosInstance.delete(`/auth/emergency-contacts/${contactId}`);
+    return res.data;
+  },
+
+  updateProfile: async (data: UpdateProfileRequest): Promise<UpdateProfileResponse> => {
+    const res = await axiosInstance.patch('/auth/profile', data);
+    return res.data;
+  },
+
+  changePassword: async (data: ChangePasswordRequest): Promise<MessageResponse> => {
+    const res = await axiosInstance.patch('/auth/change-password', data);
     return res.data;
   },
 };
