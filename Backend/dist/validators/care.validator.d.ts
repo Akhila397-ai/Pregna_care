@@ -4,11 +4,11 @@ export declare const createConsultationNoteSchema: z.ZodObject<{
     appointmentId: z.ZodOptional<z.ZodString>;
     consultationDate: z.ZodString;
     consultationType: z.ZodOptional<z.ZodEnum<{
-        follow_up: "follow_up";
         other: "other";
+        urgent: "urgent";
+        follow_up: "follow_up";
         report_review: "report_review";
         routine_antenatal: "routine_antenatal";
-        urgent: "urgent";
     }>>;
     pregnancyWeek: z.ZodOptional<z.ZodNumber>;
     trimester: z.ZodOptional<z.ZodNumber>;
@@ -41,11 +41,11 @@ export declare const updateConsultationNoteSchema: z.ZodObject<{
     appointmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     consultationDate: z.ZodOptional<z.ZodString>;
     consultationType: z.ZodOptional<z.ZodEnum<{
-        follow_up: "follow_up";
         other: "other";
+        urgent: "urgent";
+        follow_up: "follow_up";
         report_review: "report_review";
         routine_antenatal: "routine_antenatal";
-        urgent: "urgent";
     }>>;
     pregnancyWeek: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
     trimester: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;

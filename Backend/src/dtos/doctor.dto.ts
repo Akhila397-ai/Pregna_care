@@ -371,6 +371,22 @@ export interface AdminDoctorReportSummaryCountsDTO {
     resolved: number;
 }
 
+export interface AdminDoctorReportsOverviewDTO {
+    totalReports: number;
+    submittedCount: number;
+    underInvestigationCount: number;
+    resolvedCount: number;
+    byReason: Array<{
+        reason: string;
+        count: number;
+    }>;
+    trends: Array<{
+        dateKey: string;
+        label: string;
+        count: number;
+    }>;
+}
+
 export interface PaginatedDoctorReportsDTO {
     items: DoctorReportDTO[];
     pagination: {

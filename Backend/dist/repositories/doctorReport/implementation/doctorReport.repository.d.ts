@@ -1,5 +1,5 @@
 import { IDoctorReportDocument } from "../../../models/doctorReport.model.js";
-import type { AdminDoctorReportFilterQueryDTO, AdminDoctorReportSummaryCountsDTO } from "../../../dtos/doctor.dto.js";
+import type { AdminDoctorReportFilterQueryDTO, AdminDoctorReportSummaryCountsDTO, AdminDoctorReportsOverviewDTO } from "../../../dtos/doctor.dto.js";
 import { CreateDoctorReportData, IDoctorReportRepository } from "../interface/IDoctorReport.repository.js";
 export declare class DoctorReportRepository implements IDoctorReportRepository {
     createReport(data: CreateDoctorReportData): Promise<IDoctorReportDocument>;
@@ -12,5 +12,6 @@ export declare class DoctorReportRepository implements IDoctorReportRepository {
     findReportById(reportId: string): Promise<IDoctorReportDocument | null>;
     findReportsByPatientId(patientId: string): Promise<IDoctorReportDocument[]>;
     resolveReport(reportId: string, adminRemarks: string, adminUserId: string, status?: 'under_investigation' | 'resolved'): Promise<IDoctorReportDocument | null>;
+    getAdminOverviewStats(): Promise<AdminDoctorReportsOverviewDTO>;
 }
 //# sourceMappingURL=doctorReport.repository.d.ts.map

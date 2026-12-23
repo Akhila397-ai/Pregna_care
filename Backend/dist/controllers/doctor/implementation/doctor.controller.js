@@ -665,6 +665,20 @@ let DoctorController = class DoctorController {
             this._handleError(res, error, requestId);
         }
     };
+    getDoctorReportsOverview = async (req, res) => {
+        const requestId = req.id || 'N/A';
+        try {
+            const result = await this.doctorService.getDoctorReportsOverview();
+            res.status(HttpStatus.OK).json({
+                success: true,
+                data: result,
+            });
+        }
+        catch (error) {
+            logger.error('DoctorController.getDoctorReportsOverview error:', error);
+            this._handleError(res, error, requestId);
+        }
+    };
     getDoctorReports = async (req, res) => {
         const requestId = req.id || 'N/A';
         try {

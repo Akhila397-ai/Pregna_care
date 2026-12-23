@@ -59,6 +59,7 @@ import {
   SubmitDoctorReportDTO,
   DoctorReportDTO,
   AdminDoctorReportFilterQueryDTO,
+  AdminDoctorReportsOverviewDTO,
   PaginatedDoctorReportsDTO,
   UpdatePrimaryDoctorConsentDTO,
   DoctorPatientsQueryDTO,
@@ -2535,6 +2536,10 @@ export class DoctorService implements IDoctorService {
 
     const populated = await this.doctorReportRepository.findReportById(report._id.toString());
     return toDoctorReportDTO(populated || report);
+  }
+
+  async getDoctorReportsOverview(): Promise<AdminDoctorReportsOverviewDTO> {
+    return await this.doctorReportRepository.getAdminOverviewStats();
   }
 
   async getDoctorReports(

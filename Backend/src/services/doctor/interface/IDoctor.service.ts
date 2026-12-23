@@ -21,6 +21,7 @@ import {
   SubmitDoctorReportDTO,
   DoctorReportDTO,
   AdminDoctorReportFilterQueryDTO,
+  AdminDoctorReportsOverviewDTO,
   PaginatedDoctorReportsDTO,
   UpdatePrimaryDoctorConsentDTO,
   DoctorPatientsQueryDTO,
@@ -123,6 +124,7 @@ export interface IDoctorService {
 
   // ── Reporting ──────────────────────────────
   submitDoctorReport(patientId: string, data: SubmitDoctorReportDTO): Promise<DoctorReportDTO>;
+  getDoctorReportsOverview(): Promise<AdminDoctorReportsOverviewDTO>;
   getDoctorReports(query: AdminDoctorReportFilterQueryDTO): Promise<PaginatedDoctorReportsDTO>;
   getDoctorReportById(reportId: string): Promise<DoctorReportDTO>;
   resolveDoctorReport(

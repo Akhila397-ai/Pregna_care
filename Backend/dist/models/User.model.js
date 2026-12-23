@@ -128,5 +128,6 @@ const UserSchema = new Schema({
         select: false
     },
 }, { timestamps: true });
+UserSchema.index({ isDeleted: 1, role: 1, createdAt: 1 });
 export default mongoose.models.User || mongoose.model('User', UserSchema);
 //# sourceMappingURL=User.model.js.map

@@ -17,15 +17,26 @@ import {
   getAdminTestRequestsThunk,
   getAdminTestRequestByIdThunk,
   clearSelectedTestRequest,
+  getAdminDoctorReportsOverviewThunk,
   getAdminDoctorReportsThunk,
   getAdminDoctorReportByIdThunk,
   resolveDoctorReportThunk,
   clearSelectedDoctorReport,
+  getAdminPremiumOverviewThunk,
+  getAdminPlansThunk,
+  createAdminPlanThunk,
+  updateAdminPlanThunk,
+  getAdminSubscriptionsThunk,
+  getAdminUserGrowthThunk,
 } from '@/app/store/slices/admin.slice';
 import type {
   AdminDoctorReportQuery,
+  AdminSubscriptionsQuery,
   AdminTestRequestQuery,
+  CreateSubscriptionPlanPayload,
   ResolveDoctorReportPayload,
+  UpdateSubscriptionPlanPayload,
+  UserGrowthPeriod,
 } from '@/features/admin/types/admin.types';
 import { useCallback } from 'react';
 
@@ -61,6 +72,22 @@ export const useAdmin = () => {
     selectedDoctorReport,
     selectedDoctorReportLoading,
     selectedDoctorReportError,
+    doctorReportsOverview,
+    doctorReportsOverviewLoading,
+    doctorReportsOverviewError,
+    premiumOverview,
+    premiumOverviewLoading,
+    premiumOverviewError,
+    plans,
+    plansLoading,
+    plansError,
+    subscriptions,
+    subscriptionsPagination,
+    subscriptionsLoading,
+    subscriptionsError,
+    userGrowth,
+    userGrowthLoading,
+    userGrowthError,
   } = useAppSelector((state) => state.admin);
 
   const { user } = useAppSelector((state) => state.auth);
@@ -139,6 +166,10 @@ export const useAdmin = () => {
     [dispatch]
   );
 
+  const getDoctorReportsOverview = useCallback(() => {
+    return dispatch(getAdminDoctorReportsOverviewThunk()).unwrap();
+  }, [dispatch]);
+
   const getDoctorReports = useCallback(
     (query: AdminDoctorReportQuery) => {
       return dispatch(getAdminDoctorReportsThunk(query)).unwrap();
@@ -156,6 +187,42 @@ export const useAdmin = () => {
   const resolveDoctorReport = useCallback(
     (payload: ResolveDoctorReportPayload) => {
       return dispatch(resolveDoctorReportThunk(payload)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const getPremiumOverview = useCallback(() => {
+    return dispatch(getAdminPremiumOverviewThunk()).unwrap();
+  }, [dispatch]);
+
+  const getAllPlans = useCallback(() => {
+    return dispatch(getAdminPlansThunk()).unwrap();
+  }, [dispatch]);
+
+  const createPlan = useCallback(
+    (payload: CreateSubscriptionPlanPayload) => {
+      return dispatch(createAdminPlanThunk(payload)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const updatePlan = useCallback(
+    (planId: string, payload: UpdateSubscriptionPlanPayload) => {
+      return dispatch(updateAdminPlanThunk({ planId, payload })).unwrap();
+    },
+    [dispatch]
+  );
+
+  const getSubscriptions = useCallback(
+    (query: AdminSubscriptionsQuery) => {
+      return dispatch(getAdminSubscriptionsThunk(query)).unwrap();
+    },
+    [dispatch]
+  );
+
+  const getUserGrowthAnalytics = useCallback(
+    (period: UserGrowthPeriod) => {
+      return dispatch(getAdminUserGrowthThunk(period)).unwrap();
     },
     [dispatch]
   );
@@ -192,6 +259,10 @@ export const useAdmin = () => {
     getTestRequests,
     getTestRequestById,
     clearSelectedTestRequest: () => dispatch(clearSelectedTestRequest()),
+    doctorReportsOverview,
+    doctorReportsOverviewLoading,
+    doctorReportsOverviewError,
+    getDoctorReportsOverview,
     doctorReports,
     doctorReportsPagination,
     doctorReportsSummary,
@@ -204,6 +275,25 @@ export const useAdmin = () => {
     getDoctorReportById,
     resolveDoctorReport,
     clearSelectedDoctorReport: () => dispatch(clearSelectedDoctorReport()),
+    premiumOverview,
+    premiumOverviewLoading,
+    premiumOverviewError,
+    plans,
+    plansLoading,
+    plansError,
+    subscriptions,
+    subscriptionsPagination,
+    subscriptionsLoading,
+    subscriptionsError,
+    userGrowth,
+    userGrowthLoading,
+    userGrowthError,
+    getPremiumOverview,
+    getAllPlans,
+    createPlan,
+    updatePlan,
+    getSubscriptions,
+    getUserGrowthAnalytics,
     approveDoctor,
     rejectDoctor,
     blockDoctor,

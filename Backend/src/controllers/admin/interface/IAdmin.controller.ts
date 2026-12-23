@@ -27,4 +27,14 @@ export interface IAdminController {
     getTestRequestById(req: Request, res: Response): Promise<void>;
     getTestRequestReportFile(req: Request, res: Response): Promise<void>;
 
+    // Premium management
+    getPremiumOverview(req: Request, res: Response): Promise<void>;
+    getAllPlans(req: Request, res: Response): Promise<void>;
+    createPlan(req: Request, res: Response): Promise<void>;
+    updatePlan(req: Request, res: Response): Promise<void>;
+    getSubscriptions(req: Request, res: Response): Promise<void>;
+
+    // Analytics
+    getUserGrowthAnalytics(req: Request, res: Response): Promise<void>;
+
 }

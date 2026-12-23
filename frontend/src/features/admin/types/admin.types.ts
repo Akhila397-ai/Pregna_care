@@ -152,15 +152,6 @@ export interface AdminTestRequestQuery {
   sort: 'newest' | 'oldest';
 }
 
-export interface AdminTestRequestSubmittedReport {
-  medicalRecordId?: string;
-  originalFileName: string;
-  mimeType: 'application/pdf' | 'image/jpeg' | 'image/png';
-  fileSize: number;
-  reportDate: string;
-  uploadedAt: string;
-}
-
 export interface AdminTestRequestReviewSummary {
   reviewStatus: AdminTestRequestReviewStatus;
   additionalTestsRequired: boolean;
@@ -194,10 +185,6 @@ export interface AdminTestRequestItem {
 }
 
 export interface AdminTestRequestDetail extends AdminTestRequestItem {
-  fastingRequired: boolean;
-  instructions?: string;
-  notes?: string;
-  submittedReports: AdminTestRequestSubmittedReport[];
   review?: AdminTestRequestReviewSummary | null;
   reviewHistory: AdminTestRequestReviewSummary[];
   cancelReason?: string;
@@ -212,6 +199,7 @@ export interface AdminTestRequestSummaryCounts {
   reviewed: number;
   urgent: number;
   cancelled: number;
+  scanRequests?: number;
 }
 
 export interface PaginatedAdminTestRequestsResponse {
@@ -277,6 +265,22 @@ export interface AdminDoctorReportSummaryCounts {
   resolved: number;
 }
 
+export interface AdminDoctorReportsOverview {
+  totalReports: number;
+  submittedCount: number;
+  underInvestigationCount: number;
+  resolvedCount: number;
+  byReason: Array<{
+    reason: string;
+    count: number;
+  }>;
+  trends: Array<{
+    dateKey: string;
+    label: string;
+    count: number;
+  }>;
+}
+
 export interface PaginatedAdminDoctorReportsResponse {
   items: AdminDoctorReportItem[];
   pagination: {
@@ -294,4 +298,112 @@ export interface ResolveDoctorReportPayload {
   reportId: string;
   adminRemarks: string;
   status?: 'under_investigation' | 'resolved';
+}
+
+export interface AdminPremiumRevenueByCurrency {
+  currency: string;
+  amount: number;
+  paidCount: number;
+}
+
+export interface AdminPremiumOverview {
+  totalPlans: number;
+  activePlans: number;
+  totalSubscriptions: number;
+  activeSubscriptions: number;
+  expiredSubscriptions: number;
+  cancelledSubscriptions: number;
+  pendingSubscriptions: number;
+  premiumUsers: number;
+  verifiedRevenue: AdminPremiumRevenueByCurrency[];
+}
+
+export interface AdminSubscriptionPlan {
+  id: string;
+  name: string;
+  description?: string;
+  price: number;
+  currency: string;
+  durationDays: number;
+  features: string[];
+  isActive: boolean;
+}
+
+export interface CreateSubscriptionPlanPayload {
+  name: string;
+  description?: string;
+  price: number;
+  currency: string;
+  durationDays: number;
+  features: string[];
+  isActive?: boolean;
+}
+
+export type UpdateSubscriptionPlanPayload = Partial<CreateSubscriptionPlanPayload>;
+
+export type AdminSubscriptionStatus = 'pending' | 'active' | 'expired' | 'cancelled';
+export type AdminPaymentStatus = 'created' | 'paid' | 'failed' | 'none';
+
+export interface AdminSubscriptionItem {
+  id: string;
+  userId: string;
+  patientName?: string;
+  patientEmail?: string;
+  planId: string;
+  planName: string;
+  planPrice: number;
+  planCurrency: string;
+  durationDays: number;
+  status: AdminSubscriptionStatus;
+  startDate?: string | null;
+  endDate?: string | null;
+  cancelledAt?: string | null;
+  paymentStatus: AdminPaymentStatus;
+  paymentAmount?: number | null;
+  paymentCurrency?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
+export interface AdminSubscriptionsQuery {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: AdminSubscriptionStatus;
+  sort: 'newest' | 'oldest';
+}
+
+export interface PaginatedAdminSubscriptionsResponse {
+  items: AdminSubscriptionItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}
+
+export type UserGrowthPeriod = 'weekly' | 'monthly' | 'yearly';
+
+export interface UserGrowthPoint {
+  dateKey: string;
+  label: string;
+  total: number;
+  patients: number;
+  doctors: number;
+}
+
+export interface AdminUserGrowthData {
+  period: UserGrowthPeriod;
+  startDate: string;
+  endDate: string;
+  totalRegisteredUsers: number;
+  totalPatients: number;
+  totalDoctors: number;
+  periodNewRegistrations: number;
+  periodNewPatients: number;
+  periodNewDoctors: number;
+  series: UserGrowthPoint[];
 }

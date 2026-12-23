@@ -299,6 +299,11 @@ let TestRequestRepository = class TestRequestRepository {
                         cancelled: {
                             $sum: { $cond: [{ $eq: ["$status", "CANCELLED"] }, 1, 0] },
                         },
+                        scanRequests: {
+                            $sum: {
+                                $cond: [{ $eq: ["$category", "ultrasound_scan"] }, 1, 0],
+                            },
+                        },
                     },
                 },
             ]),
@@ -314,6 +319,7 @@ let TestRequestRepository = class TestRequestRepository {
             reviewed: 0,
             urgent: 0,
             cancelled: 0,
+            scanRequests: 0,
         };
         return {
             items,
@@ -326,6 +332,7 @@ let TestRequestRepository = class TestRequestRepository {
                 reviewed: rawSummary.reviewed,
                 urgent: rawSummary.urgent,
                 cancelled: rawSummary.cancelled,
+                scanRequests: rawSummary.scanRequests,
             },
         };
     }

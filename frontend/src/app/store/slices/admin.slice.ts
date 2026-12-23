@@ -12,8 +12,18 @@ import {
   AdminDoctorReportItem,
   AdminDoctorReportQuery,
   AdminDoctorReportSummaryCounts,
+  AdminDoctorReportsOverview,
   PaginatedAdminDoctorReportsResponse,
   ResolveDoctorReportPayload,
+  AdminPremiumOverview,
+  AdminSubscriptionPlan,
+  CreateSubscriptionPlanPayload,
+  UpdateSubscriptionPlanPayload,
+  AdminSubscriptionItem,
+  AdminSubscriptionsQuery,
+  PaginatedAdminSubscriptionsResponse,
+  AdminUserGrowthData,
+  UserGrowthPeriod,
 } from '@/features/admin/types/admin.types';
 import { AxiosError } from 'axios';
 
@@ -46,9 +56,30 @@ interface AdminState {
   doctorReportsLoading: boolean;
   doctorReportsError: string | null;
 
+  doctorReportsOverview: AdminDoctorReportsOverview | null;
+  doctorReportsOverviewLoading: boolean;
+  doctorReportsOverviewError: string | null;
+
   selectedDoctorReport: AdminDoctorReportItem | null;
   selectedDoctorReportLoading: boolean;
   selectedDoctorReportError: string | null;
+
+  premiumOverview: AdminPremiumOverview | null;
+  premiumOverviewLoading: boolean;
+  premiumOverviewError: string | null;
+
+  plans: AdminSubscriptionPlan[];
+  plansLoading: boolean;
+  plansError: string | null;
+
+  subscriptions: AdminSubscriptionItem[];
+  subscriptionsPagination: PaginatedAdminSubscriptionsResponse['pagination'] | null;
+  subscriptionsLoading: boolean;
+  subscriptionsError: string | null;
+
+  userGrowth: AdminUserGrowthData | null;
+  userGrowthLoading: boolean;
+  userGrowthError: string | null;
 
   loading: boolean;
   actionLoading: boolean;
@@ -78,9 +109,25 @@ const initialState: AdminState = {
   doctorReportsSummary: null,
   doctorReportsLoading: false,
   doctorReportsError: null,
+  doctorReportsOverview: null,
+  doctorReportsOverviewLoading: false,
+  doctorReportsOverviewError: null,
   selectedDoctorReport: null,
   selectedDoctorReportLoading: false,
   selectedDoctorReportError: null,
+  premiumOverview: null,
+  premiumOverviewLoading: false,
+  premiumOverviewError: null,
+  plans: [],
+  plansLoading: false,
+  plansError: null,
+  subscriptions: [],
+  subscriptionsPagination: null,
+  subscriptionsLoading: false,
+  subscriptionsError: null,
+  userGrowth: null,
+  userGrowthLoading: false,
+  userGrowthError: null,
   loading: false,
   actionLoading: false,
   error: null,
@@ -275,6 +322,19 @@ export const getAdminTestRequestByIdThunk = createAsyncThunk(
   }
 );
 
+export const getAdminDoctorReportsOverviewThunk = createAsyncThunk(
+  'admin/getDoctorReportsOverview',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await adminApi.getDoctorReportsOverview();
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to fetch doctor reports overview.')
+      );
+    }
+  }
+);
+
 export const getAdminDoctorReportsThunk = createAsyncThunk(
   'admin/getDoctorReports',
   async (query: AdminDoctorReportQuery, { rejectWithValue }) => {
@@ -309,6 +369,87 @@ export const resolveDoctorReportThunk = createAsyncThunk(
     } catch (error: unknown) {
       return rejectWithValue(
         extractAdminError(error, 'Failed to update doctor report.')
+      );
+    }
+  }
+);
+
+export const getAdminPremiumOverviewThunk = createAsyncThunk(
+  'admin/getPremiumOverview',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await adminApi.getPremiumOverview();
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to fetch premium overview.')
+      );
+    }
+  }
+);
+
+export const getAdminPlansThunk = createAsyncThunk(
+  'admin/getAllPlans',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await adminApi.getAllPlans();
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to fetch subscription plans.')
+      );
+    }
+  }
+);
+
+export const createAdminPlanThunk = createAsyncThunk(
+  'admin/createPlan',
+  async (payload: CreateSubscriptionPlanPayload, { rejectWithValue }) => {
+    try {
+      return await adminApi.createPlan(payload);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to create subscription plan.')
+      );
+    }
+  }
+);
+
+export const updateAdminPlanThunk = createAsyncThunk(
+  'admin/updatePlan',
+  async (
+    { planId, payload }: { planId: string; payload: UpdateSubscriptionPlanPayload },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await adminApi.updatePlan(planId, payload);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to update subscription plan.')
+      );
+    }
+  }
+);
+
+export const getAdminSubscriptionsThunk = createAsyncThunk(
+  'admin/getSubscriptions',
+  async (query: AdminSubscriptionsQuery, { rejectWithValue }) => {
+    try {
+      return await adminApi.getSubscriptions(query);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to fetch subscriptions.')
+      );
+    }
+  }
+);
+
+export const getAdminUserGrowthThunk = createAsyncThunk(
+  'admin/getUserGrowth',
+  async (period: UserGrowthPeriod, { rejectWithValue }) => {
+    try {
+      return await adminApi.getUserGrowthAnalytics(period);
+    } catch (error: unknown) {
+      return rejectWithValue(
+        extractAdminError(error, 'Failed to fetch user growth analytics.')
       );
     }
   }
@@ -610,6 +751,22 @@ const adminSlice = createSlice({
           (action.payload as string) || 'Failed to fetch test request details.';
       });
 
+    // ── Doctor Reports Overview ────────────────
+    builder
+      .addCase(getAdminDoctorReportsOverviewThunk.pending, (state) => {
+        state.doctorReportsOverviewLoading = true;
+        state.doctorReportsOverviewError = null;
+      })
+      .addCase(getAdminDoctorReportsOverviewThunk.fulfilled, (state, action) => {
+        state.doctorReportsOverviewLoading = false;
+        state.doctorReportsOverview = action.payload;
+      })
+      .addCase(getAdminDoctorReportsOverviewThunk.rejected, (state, action) => {
+        state.doctorReportsOverviewLoading = false;
+        state.doctorReportsOverviewError =
+          (action.payload as string) || 'Failed to fetch doctor reports overview.';
+      });
+
     // ── Doctor Reports Monitoring ──────────────
     builder
       .addCase(getAdminDoctorReportsThunk.pending, (state) => {
@@ -663,6 +820,98 @@ const adminSlice = createSlice({
         state.actionLoading = false;
         state.error =
           (action.payload as string) || 'Failed to update doctor report.';
+      });
+
+    // ── Premium Overview ───────────────────────
+    builder
+      .addCase(getAdminPremiumOverviewThunk.pending, (state) => {
+        state.premiumOverviewLoading = true;
+        state.premiumOverviewError = null;
+      })
+      .addCase(getAdminPremiumOverviewThunk.fulfilled, (state, action) => {
+        state.premiumOverviewLoading = false;
+        state.premiumOverview = action.payload;
+      })
+      .addCase(getAdminPremiumOverviewThunk.rejected, (state, action) => {
+        state.premiumOverviewLoading = false;
+        state.premiumOverviewError =
+          (action.payload as string) || 'Failed to fetch premium overview.';
+      });
+
+    // ── Subscription Plans ─────────────────────
+    builder
+      .addCase(getAdminPlansThunk.pending, (state) => {
+        state.plansLoading = true;
+        state.plansError = null;
+      })
+      .addCase(getAdminPlansThunk.fulfilled, (state, action) => {
+        state.plansLoading = false;
+        state.plans = action.payload;
+      })
+      .addCase(getAdminPlansThunk.rejected, (state, action) => {
+        state.plansLoading = false;
+        state.plansError =
+          (action.payload as string) || 'Failed to fetch subscription plans.';
+      })
+      .addCase(createAdminPlanThunk.pending, (state) => {
+        state.actionLoading = true;
+        state.error = null;
+      })
+      .addCase(createAdminPlanThunk.fulfilled, (state, action) => {
+        state.actionLoading = false;
+        state.plans = [action.payload, ...state.plans];
+      })
+      .addCase(createAdminPlanThunk.rejected, (state, action) => {
+        state.actionLoading = false;
+        state.error =
+          (action.payload as string) || 'Failed to create subscription plan.';
+      })
+      .addCase(updateAdminPlanThunk.pending, (state) => {
+        state.actionLoading = true;
+        state.error = null;
+      })
+      .addCase(updateAdminPlanThunk.fulfilled, (state, action) => {
+        state.actionLoading = false;
+        const idx = state.plans.findIndex((p) => p.id === action.payload.id);
+        if (idx !== -1) state.plans[idx] = action.payload;
+      })
+      .addCase(updateAdminPlanThunk.rejected, (state, action) => {
+        state.actionLoading = false;
+        state.error =
+          (action.payload as string) || 'Failed to update subscription plan.';
+      });
+
+    // ── Subscriptions Monitoring ───────────────
+    builder
+      .addCase(getAdminSubscriptionsThunk.pending, (state) => {
+        state.subscriptionsLoading = true;
+        state.subscriptionsError = null;
+      })
+      .addCase(getAdminSubscriptionsThunk.fulfilled, (state, action) => {
+        state.subscriptionsLoading = false;
+        state.subscriptions = action.payload.items;
+        state.subscriptionsPagination = action.payload.pagination;
+      })
+      .addCase(getAdminSubscriptionsThunk.rejected, (state, action) => {
+        state.subscriptionsLoading = false;
+        state.subscriptionsError =
+          (action.payload as string) || 'Failed to fetch subscriptions.';
+      });
+
+    // ── User Growth Analytics ──────────────────
+    builder
+      .addCase(getAdminUserGrowthThunk.pending, (state) => {
+        state.userGrowthLoading = true;
+        state.userGrowthError = null;
+      })
+      .addCase(getAdminUserGrowthThunk.fulfilled, (state, action) => {
+        state.userGrowthLoading = false;
+        state.userGrowth = action.payload;
+      })
+      .addCase(getAdminUserGrowthThunk.rejected, (state, action) => {
+        state.userGrowthLoading = false;
+        state.userGrowthError =
+          (action.payload as string) || 'Failed to fetch user growth analytics.';
       });
   },
 });

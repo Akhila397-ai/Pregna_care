@@ -1,9 +1,10 @@
-import { Router } from "express";
+import { Router, Request, Response } from "express";
 import { container } from "../container/index.js";
 import { TYPES } from "../container/types.js";
 import { IAdminController } from "../controllers/admin/interface/IAdmin.controller.js";
 import { isAdmin } from "../middleware/auth.middleware.js";
 import { ROUTES } from "../constants/routes.js";
+import { HttpStatus } from "../constants/status.constant.js";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate.middleware.js";
 import {
   userIdParamSchema,
@@ -15,14 +16,27 @@ import {
   adminTestRequestQuerySchema,
   adminTestRequestIdParamSchema,
   adminTestRequestReportParamSchema,
+  adminPlanIdParamSchema,
+  createSubscriptionPlanSchema,
+  updateSubscriptionPlanSchema,
+  adminSubscriptionsQuerySchema,
+  adminUserGrowthQuerySchema,
 } from "../validators/admin.validator.js";
 
 import { IDoctorController } from "../controllers/doctor/interface/IDoctor.controller.js";
-import {
-  adminDoctorReportsQuerySchema,
-  doctorReportIdParamSchema,
-  resolveDoctorReportSchema,
-} from "../validators/doctor.validator.js";
+
+const denyAdminDetailedDoctorReports = (
+  _req: Request,
+  res: Response
+): void => {
+  res.status(HttpStatus.FORBIDDEN).json({
+    success: false,
+    message:
+      "Administrators are restricted to aggregate Doctor Reports Overview statistics only.",
+    error:
+      "Administrators are restricted to aggregate Doctor Reports Overview statistics only.",
+  });
+};
 
 
 const router = Router();
@@ -46,21 +60,21 @@ router.route(ROUTES.ADMIN.APPROVE_DOCTOR).patch(...isAdmin, validateParams(docto
 router.route(ROUTES.ADMIN.REJECT_DOCTOR).patch(...isAdmin, validateParams(doctorIdParamSchema), validateBody(rejectDoctorSchema), adminController.rejectDoctor);
 
 // ── Doctor Reports Management ──────────────
+router.route(ROUTES.ADMIN.DOCTOR_REPORTS_OVERVIEW).get(
+  ...isAdmin,
+  doctorController.getDoctorReportsOverview
+);
 router.route(ROUTES.ADMIN.DOCTOR_REPORTS).get(
   ...isAdmin,
-  validateQuery(adminDoctorReportsQuerySchema),
-  doctorController.getDoctorReports
+  denyAdminDetailedDoctorReports
 );
 router.route(ROUTES.ADMIN.DOCTOR_REPORT_DETAIL).get(
   ...isAdmin,
-  validateParams(doctorReportIdParamSchema),
-  doctorController.getDoctorReportById
+  denyAdminDetailedDoctorReports
 );
 router.route(ROUTES.ADMIN.RESOLVE_DOCTOR_REPORT).patch(
   ...isAdmin,
-  validateParams(doctorReportIdParamSchema),
-  validateBody(resolveDoctorReportSchema),
-  doctorController.resolveDoctorReport
+  denyAdminDetailedDoctorReports
 );
 
 // ── TestRequest Monitoring (Read-Only) ──────
@@ -81,6 +95,45 @@ router.get(
   ...isAdmin,
   validateParams(adminTestRequestReportParamSchema),
   adminController.getTestRequestReportFile
+);
+
+// ── Premium & Subscription Management ───────
+router.get(
+  ROUTES.ADMIN.PREMIUM_OVERVIEW,
+  ...isAdmin,
+  adminController.getPremiumOverview
+);
+router.get(
+  ROUTES.ADMIN.PREMIUM_PLANS,
+  ...isAdmin,
+  adminController.getAllPlans
+);
+router.post(
+  ROUTES.ADMIN.PREMIUM_PLANS,
+  ...isAdmin,
+  validateBody(createSubscriptionPlanSchema),
+  adminController.createPlan
+);
+router.patch(
+  ROUTES.ADMIN.PREMIUM_PLAN_DETAIL,
+  ...isAdmin,
+  validateParams(adminPlanIdParamSchema),
+  validateBody(updateSubscriptionPlanSchema),
+  adminController.updatePlan
+);
+router.get(
+  ROUTES.ADMIN.PREMIUM_SUBSCRIPTIONS,
+  ...isAdmin,
+  validateQuery(adminSubscriptionsQuerySchema),
+  adminController.getSubscriptions
+);
+
+// ── User Growth Analytics ───────────────────
+router.get(
+  ROUTES.ADMIN.ANALYTICS_USER_GROWTH,
+  ...isAdmin,
+  validateQuery(adminUserGrowthQuerySchema),
+  adminController.getUserGrowthAnalytics
 );
 
 export default router;

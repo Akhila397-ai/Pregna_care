@@ -644,7 +644,7 @@ test('Admin TestRequest Details & Secure Report Access: handles details, missing
 
   try {
     await withServer(harness.app, async (baseUrl) => {
-      // Details retrieval (no raw storageKey or public URL)
+      // Details retrieval (minimized operational DTO: no raw storageKey, public URL, file list, or clinical notes)
       const detailRes = await fetch(
         `${baseUrl}/api/admin/test-requests/${harness.req1Id.toString()}`,
         { headers: { Authorization: `Bearer ${harness.adminToken}` } }
@@ -653,18 +653,23 @@ test('Admin TestRequest Details & Secure Report Access: handles details, missing
       const detailText = await detailRes.text();
       assert.equal(detailText.includes('storageKey'), false);
       assert.equal(detailText.includes('private-cbc-secret-key'), false);
+      assert.equal(detailText.includes('submittedReports'), false);
+      assert.equal(detailText.includes('Ananya_CBC_Lab.pdf'), false);
+      assert.equal(detailText.includes('instructions'), false);
       const detailJson = JSON.parse(detailText) as {
         data: {
           id: string;
           patientName: string;
           doctorName: string;
-          submittedReports: Array<{ originalFileName: string; medicalRecordId: string }>;
+          reportUploaded: boolean;
+          reportCount: number;
           review: { reviewStatus: string };
           reviewHistory: Array<{ reviewStatus: string }>;
         };
       };
       assert.equal(detailJson.data.id, harness.req1Id.toString());
-      assert.equal(detailJson.data.submittedReports.length, 1);
+      assert.equal(detailJson.data.reportUploaded, true);
+      assert.equal(detailJson.data.reportCount, 1);
       assert.equal(detailJson.data.review.reviewStatus, 'reviewed');
       assert.equal(detailJson.data.reviewHistory.length, 1);
 
@@ -682,29 +687,20 @@ test('Admin TestRequest Details & Secure Report Access: handles details, missing
       );
       assert.equal(patientReportRes.status, 403);
 
-      // Unlinked medical record cannot be accessed through another TestRequest -> 404
+      // Admin report streaming is strictly forbidden (data minimization & RBAC)
       const unlinkedRes = await fetch(
         `${baseUrl}/api/admin/test-requests/${harness.req1Id.toString()}/reports/${harness.unrelatedRecordId.toString()}/file`,
         { headers: { Authorization: `Bearer ${harness.adminToken}` } }
       );
-      assert.equal(unlinkedRes.status, 404);
+      assert.equal(unlinkedRes.status, 403);
 
-      // Authorized admin report stream succeeds with private headers
       const adminReportRes = await fetch(
         `${baseUrl}/api/admin/test-requests/${harness.req1Id.toString()}/reports/${harness.linkedRecordId.toString()}/file`,
         { headers: { Authorization: `Bearer ${harness.adminToken}` } }
       );
-      assert.equal(adminReportRes.status, 200);
-      assert.equal(
-        adminReportRes.headers.get('cache-control'),
-        'private, no-store, max-age=0'
-      );
-      assert.equal(
-        adminReportRes.headers.get('x-content-type-options'),
-        'nosniff'
-      );
+      assert.equal(adminReportRes.status, 403);
       const bodyText = await adminReportRes.text();
-      assert.ok(bodyText.includes('%PDF-MOCK:'));
+      assert.equal(bodyText.includes('%PDF-MOCK:'), false);
 
       // Patient/doctor MedicalRecordService access rules remain unchanged (admin role still denied there, patient owner allowed)
       await assert.rejects(

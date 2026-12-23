@@ -2,13 +2,13 @@ import z from "zod";
 export declare const createMedicalRecordSchema: z.ZodObject<{
     title: z.ZodString;
     category: z.ZodEnum<{
-        other: "other";
-        consultation: "consultation";
-        prescription: "prescription";
         ultrasound: "ultrasound";
         blood_test: "blood_test";
+        prescription: "prescription";
         lab_report: "lab_report";
+        consultation: "consultation";
         scan: "scan";
+        other: "other";
     }>;
     documentDate: z.ZodString;
     description: z.ZodOptional<z.ZodString>;
@@ -17,13 +17,13 @@ export declare const medicalRecordQuerySchema: z.ZodObject<{
     page: z.ZodDefault<z.z.ZodCoercedNumber<unknown>>;
     limit: z.ZodDefault<z.z.ZodCoercedNumber<unknown>>;
     category: z.ZodOptional<z.ZodEnum<{
-        other: "other";
-        consultation: "consultation";
-        prescription: "prescription";
         ultrasound: "ultrasound";
         blood_test: "blood_test";
+        prescription: "prescription";
         lab_report: "lab_report";
+        consultation: "consultation";
         scan: "scan";
+        other: "other";
     }>>;
     startDate: z.ZodOptional<z.ZodString>;
     endDate: z.ZodOptional<z.ZodString>;

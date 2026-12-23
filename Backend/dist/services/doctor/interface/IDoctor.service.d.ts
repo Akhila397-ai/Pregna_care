@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { DoctorApplyDTO, DoctorApplyResponseDTO, DoctorStatusResponseDTO, DoctorDashboardDTO, UpdateDoctorProfileDTO, UpdateDoctorProfileResponseDTO, GetVerifiedDoctorsResponseDTO, BookAppointmentDTO, DoctorScheduleAppointmentDTO, RespondAppointmentRequestDTO, RescheduleAppointmentDTO, AppointmentDTO, CompleteAppointmentDTO, CancelAppointmentDTO, PatientPrimaryDoctorStatusDTO, PrimaryDoctorRelationshipDTO, RequestPrimaryDoctorDTO, RespondPrimaryDoctorRequestDTO, SubmitDoctorReportDTO, DoctorReportDTO, AdminDoctorReportFilterQueryDTO, PaginatedDoctorReportsDTO, UpdatePrimaryDoctorConsentDTO, DoctorPatientsQueryDTO, PaginatedDoctorPatientsDTO, DoctorPatientProfileOverviewDTO, DoctorPatientMedicalRecordsResponseDTO, DoctorPatientConsultationsResponseDTO, DoctorPatientCareTimelineItemDTO } from "../../../dtos/doctor.dto.js";
+import { DoctorApplyDTO, DoctorApplyResponseDTO, DoctorStatusResponseDTO, DoctorDashboardDTO, UpdateDoctorProfileDTO, UpdateDoctorProfileResponseDTO, GetVerifiedDoctorsResponseDTO, BookAppointmentDTO, DoctorScheduleAppointmentDTO, RespondAppointmentRequestDTO, RescheduleAppointmentDTO, AppointmentDTO, CompleteAppointmentDTO, CancelAppointmentDTO, PatientPrimaryDoctorStatusDTO, PrimaryDoctorRelationshipDTO, RequestPrimaryDoctorDTO, RespondPrimaryDoctorRequestDTO, SubmitDoctorReportDTO, DoctorReportDTO, AdminDoctorReportFilterQueryDTO, AdminDoctorReportsOverviewDTO, PaginatedDoctorReportsDTO, UpdatePrimaryDoctorConsentDTO, DoctorPatientsQueryDTO, PaginatedDoctorPatientsDTO, DoctorPatientProfileOverviewDTO, DoctorPatientMedicalRecordsResponseDTO, DoctorPatientConsultationsResponseDTO, DoctorPatientCareTimelineItemDTO } from "../../../dtos/doctor.dto.js";
 import type { MedicalRecordFilterQueryDTO } from "../../../dtos/medicalRecord.dto.js";
 import { UploadFiles } from "../implementation/doctor.service.js";
 import type { DoctorVerificationDocumentType } from "../implementation/doctor.service.js";
@@ -44,6 +44,7 @@ export interface IDoctorService {
     getMyPatientConsultations(doctorId: string, patientId: string): Promise<DoctorPatientConsultationsResponseDTO>;
     getMyPatientCareTimeline(doctorId: string, patientId: string): Promise<DoctorPatientCareTimelineItemDTO[]>;
     submitDoctorReport(patientId: string, data: SubmitDoctorReportDTO): Promise<DoctorReportDTO>;
+    getDoctorReportsOverview(): Promise<AdminDoctorReportsOverviewDTO>;
     getDoctorReports(query: AdminDoctorReportFilterQueryDTO): Promise<PaginatedDoctorReportsDTO>;
     getDoctorReportById(reportId: string): Promise<DoctorReportDTO>;
     resolveDoctorReport(reportId: string, adminRemarks: string, adminUserId: string, status?: 'under_investigation' | 'resolved'): Promise<DoctorReportDTO>;

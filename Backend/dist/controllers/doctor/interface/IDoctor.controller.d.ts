@@ -30,6 +30,7 @@ export interface IDoctorController {
     getMyPatientConsultations(req: Request, res: Response): Promise<void>;
     getMyPatientCareTimeline(req: Request, res: Response): Promise<void>;
     submitDoctorReport(req: Request, res: Response): Promise<void>;
+    getDoctorReportsOverview(req: Request, res: Response): Promise<void>;
     getDoctorReports(req: Request, res: Response): Promise<void>;
     getDoctorReportById(req: Request, res: Response): Promise<void>;
     resolveDoctorReport(req: Request, res: Response): Promise<void>;

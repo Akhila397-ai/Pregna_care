@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin/hooks/useAdmin';
-import { adminApi } from '@/features/admin/api/admin.api';
 import type {
   AdminTestRequestItem,
   AdminTestRequestReportFilter,
@@ -57,12 +56,6 @@ const CATEGORY_LABELS: Record<AdminTestRequestItem['category'], string> = {
   other: 'Other',
 };
 
-const formatFileSize = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-};
-
 const formatDateTime = (iso?: string | null): string => {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -98,13 +91,6 @@ export const AdminTestsMonitorSection: React.FC = () => {
 
   // Detail & secure report preview state
   const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [reportPreview, setReportPreview] = useState<{
-    url: string;
-    fileName: string;
-    mimeType: string;
-  } | null>(null);
-  const [reportLoadingId, setReportLoadingId] = useState<string | null>(null);
-  const [reportError, setReportError] = useState<string | null>(null);
 
   // Preserved TestRecord overview state
   const [recordOverview, setRecordOverview] = useState<AdminTestOverview | null>(null);
@@ -122,73 +108,33 @@ export const AdminTestsMonitorSection: React.FC = () => {
     }).catch(() => undefined);
   }, [getTestRequests, page, limit, appliedSearch, statusFilter, reportFilter, sortOrder]);
 
-  useEffect(() => {
-    if (activeTab !== 'records' || recordOverview !== null) return;
-    let active = true;
+  const handleSelectRecordsTab = () => {
+    setActiveTab('records');
+    if (recordOverview !== null || recordLoading) return;
     setRecordLoading(true);
     setRecordError(null);
     void testRecordApi
       .getAdminOverview()
       .then((data) => {
-        if (active) setRecordOverview(data);
+        setRecordOverview(data);
       })
       .catch(() => {
-        if (active) setRecordError('Unable to load scheduled test record metrics.');
+        setRecordError('Unable to load scheduled test record metrics.');
       })
       .finally(() => {
-        if (active) setRecordLoading(false);
+        setRecordLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [activeTab, recordOverview]);
-
-  const closeReportPreview = () => {
-    if (reportPreview?.url) {
-      URL.revokeObjectURL(reportPreview.url);
-    }
-    setReportPreview(null);
   };
 
   const handleCloseDetailModal = () => {
-    closeReportPreview();
-    setReportError(null);
     setDetailModalOpen(false);
     clearSelectedTestRequest();
   };
 
   const handleOpenDetail = (requestId: string) => {
     if (selectedTestRequestLoading) return;
-    setReportError(null);
     setDetailModalOpen(true);
     void getTestRequestById(requestId).catch(() => undefined);
-  };
-
-  const handleViewReport = async (
-    requestId: string,
-    recordId: string,
-    fileName: string
-  ) => {
-    if (reportLoadingId) return;
-    setReportLoadingId(recordId);
-    setReportError(null);
-    try {
-      const { blob, contentType } = await adminApi.fetchTestRequestReportBlob(
-        requestId,
-        recordId
-      );
-      closeReportPreview();
-      const blobUrl = URL.createObjectURL(blob);
-      setReportPreview({
-        url: blobUrl,
-        fileName,
-        mimeType: contentType,
-      });
-    } catch {
-      setReportError('Unable to load report document securely.');
-    } finally {
-      setReportLoadingId(null);
-    }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -240,7 +186,7 @@ export const AdminTestsMonitorSection: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('records')}
+            onClick={handleSelectRecordsTab}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               activeTab === 'records'
                 ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs'
@@ -256,19 +202,26 @@ export const AdminTestsMonitorSection: React.FC = () => {
         <>
           {/* Summary Counts */}
           {testRequestsSummary && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
               {[
-                { label: 'Total Requests', value: testRequestsSummary.total },
-                { label: 'Pending Upload', value: testRequestsSummary.requested },
-                { label: 'Report Submitted', value: testRequestsSummary.reportSubmitted },
-                { label: 'Info Required', value: testRequestsSummary.additionalInfoRequired },
-                { label: 'Reviewed', value: testRequestsSummary.reviewed },
-                { label: 'Urgent Pending', value: testRequestsSummary.urgent },
-                { label: 'Cancelled', value: testRequestsSummary.cancelled },
+                { label: 'Total Requests', value: testRequestsSummary.total, filterStatus: '' as const },
+                { label: 'Pending Upload', value: testRequestsSummary.requested, filterStatus: 'REQUESTED' as const },
+                { label: 'Report Submitted', value: testRequestsSummary.reportSubmitted, filterStatus: 'REPORT_SUBMITTED' as const },
+                { label: 'Info Required', value: testRequestsSummary.additionalInfoRequired, filterStatus: 'ADDITIONAL_INFO_REQUIRED' as const },
+                { label: 'Reviewed', value: testRequestsSummary.reviewed, filterStatus: 'REVIEWED' as const },
+                { label: 'Urgent Pending', value: testRequestsSummary.urgent, filterStatus: 'REQUESTED' as const },
+                { label: 'Cancelled', value: testRequestsSummary.cancelled, filterStatus: 'CANCELLED' as const },
+                { label: 'Scan Requests', value: testRequestsSummary.scanRequests ?? 0, filterStatus: '' as const },
               ].map((item) => (
-                <div
+                <button
                   key={item.label}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] p-3"
+                  type="button"
+                  disabled={testRequestsLoading}
+                  onClick={() => {
+                    setPage(1);
+                    setStatusFilter(item.filterStatus);
+                  }}
+                  className="text-left rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] p-3 hover:border-emerald-500/50 transition disabled:opacity-60"
                 >
                   <p className="text-[11px] font-semibold text-[var(--text-muted)]">
                     {item.label}
@@ -276,7 +229,7 @@ export const AdminTestsMonitorSection: React.FC = () => {
                   <p className="mt-1 text-xl font-black text-[var(--text-primary)]">
                     {item.value}
                   </p>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -645,8 +598,7 @@ export const AdminTestsMonitorSection: React.FC = () => {
                       </p>
                       <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                         {CATEGORY_LABELS[selectedTestRequest.category]} · Priority:{' '}
-                        {selectedTestRequest.priority} · Fasting:{' '}
-                        {selectedTestRequest.fastingRequired ? 'Yes' : 'No'}
+                        {selectedTestRequest.priority}
                       </p>
                     </div>
                     <div>
@@ -687,119 +639,29 @@ export const AdminTestsMonitorSection: React.FC = () => {
                     </div>
                   </div>
 
-                  {(selectedTestRequest.instructions ||
-                    selectedTestRequest.notes ||
-                    selectedTestRequest.cancelReason) && (
+                  {selectedTestRequest.cancelReason && (
                     <div className="p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] space-y-2">
-                      {selectedTestRequest.instructions && (
-                        <p className="text-[var(--text-secondary)]">
-                          <span className="font-semibold text-[var(--text-primary)]">
-                            Instructions:{' '}
-                          </span>
-                          {selectedTestRequest.instructions}
-                        </p>
-                      )}
-                      {selectedTestRequest.notes && (
-                        <p className="text-[var(--text-secondary)]">
-                          <span className="font-semibold text-[var(--text-primary)]">
-                            Notes:{' '}
-                          </span>
-                          {selectedTestRequest.notes}
-                        </p>
-                      )}
-                      {selectedTestRequest.cancelReason && (
-                        <p className="text-rose-600 dark:text-rose-400">
-                          <span className="font-semibold">Cancel Reason: </span>
-                          {selectedTestRequest.cancelReason}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Submitted Reports */}
-                  <div className="space-y-2">
-                    <h4 className="font-bold text-[var(--text-primary)]">
-                      Uploaded Reports ({selectedTestRequest.submittedReports.length})
-                    </h4>
-                    {reportError && (
-                      <p className="text-rose-600 text-xs">{reportError}</p>
-                    )}
-                    {selectedTestRequest.submittedReports.length === 0 ? (
-                      <p className="text-[var(--text-muted)] italic">
-                        No report files have been uploaded for this request yet.
+                      <p className="text-rose-600 dark:text-rose-400">
+                        <span className="font-semibold">Cancel Reason: </span>
+                        {selectedTestRequest.cancelReason}
                       </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {selectedTestRequest.submittedReports.map((rep, idx) => (
-                          <div
-                            key={`${rep.medicalRecordId || rep.originalFileName}-${idx}`}
-                            className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)]"
-                          >
-                            <div>
-                              <p className="font-semibold text-[var(--text-primary)]">
-                                {rep.originalFileName}
-                              </p>
-                              <p className="text-[11px] text-[var(--text-muted)]">
-                                {rep.mimeType} · {formatFileSize(rep.fileSize)} · Report Date:{' '}
-                                {rep.reportDate} · Uploaded: {formatDateTime(rep.uploadedAt)}
-                              </p>
-                            </div>
-                            {rep.medicalRecordId && (
-                              <button
-                                type="button"
-                                disabled={reportLoadingId === rep.medicalRecordId}
-                                onClick={() =>
-                                  void handleViewReport(
-                                    selectedTestRequest.id,
-                                    rep.medicalRecordId!,
-                                    rep.originalFileName
-                                  )
-                                }
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition disabled:opacity-50"
-                              >
-                                {reportLoadingId === rep.medicalRecordId
-                                  ? 'Loading...'
-                                  : 'View Report'}
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Secure Inline Preview */}
-                  {reportPreview && (
-                    <div className="border border-[var(--border-primary)] rounded-xl overflow-hidden bg-[var(--bg-muted)]/20">
-                      <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--border-primary)] bg-[var(--bg-muted)]">
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {reportPreview.fileName}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={closeReportPreview}
-                          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold"
-                        >
-                          Close Preview
-                        </button>
-                      </div>
-                      <div className="p-3">
-                        {reportPreview.mimeType.includes('pdf') ? (
-                          <iframe
-                            src={reportPreview.url}
-                            title={reportPreview.fileName}
-                            className="w-full h-96 rounded-lg border border-[var(--border-primary)]"
-                          />
-                        ) : (
-                          <img
-                            src={reportPreview.url}
-                            alt={reportPreview.fileName}
-                            className="max-h-96 mx-auto object-contain rounded-lg"
-                          />
-                        )}
-                      </div>
                     </div>
                   )}
+
+                  {/* Operational Report Status Summary (No Private Medical File Access) */}
+                  <div className="p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-surface)] space-y-1.5">
+                    <h4 className="font-bold text-[var(--text-primary)]">
+                      Report Submission Status
+                    </h4>
+                    <p className="text-[var(--text-secondary)]">
+                      Uploaded: {selectedTestRequest.reportUploaded ? 'Yes' : 'No'} ·{' '}
+                      Attached Files: {selectedTestRequest.reportCount} ·{' '}
+                      Submitted: {formatDateTime(selectedTestRequest.reportSubmittedAt)}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Medical report contents, uploaded files, and clinical notes are restricted to the patient and authorized care team.
+                    </p>
+                  </div>
 
                   {/* Review Timeline */}
                   <div className="space-y-2">

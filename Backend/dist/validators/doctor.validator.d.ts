@@ -44,10 +44,10 @@ export declare const bookAppointmentSchema: z.ZodObject<{
     appointmentDate: z.ZodString;
     timeSlot: z.ZodString;
     appointmentType: z.ZodOptional<z.ZodEnum<{
-        follow_up: "follow_up";
-        other: "other";
         consultation: "consultation";
+        other: "other";
         antenatal_checkup: "antenatal_checkup";
+        follow_up: "follow_up";
         emergency: "emergency";
         routine_antenatal_checkup: "routine_antenatal_checkup";
         pregnancy_follow_up: "pregnancy_follow_up";
@@ -66,10 +66,10 @@ export declare const requestAppointmentSchema: z.ZodObject<{
     appointmentDate: z.ZodString;
     timeSlot: z.ZodString;
     appointmentType: z.ZodOptional<z.ZodEnum<{
-        follow_up: "follow_up";
-        other: "other";
         consultation: "consultation";
+        other: "other";
         antenatal_checkup: "antenatal_checkup";
+        follow_up: "follow_up";
         emergency: "emergency";
         routine_antenatal_checkup: "routine_antenatal_checkup";
         pregnancy_follow_up: "pregnancy_follow_up";
@@ -88,10 +88,10 @@ export declare const doctorScheduleAppointmentSchema: z.ZodObject<{
     appointmentDate: z.ZodString;
     timeSlot: z.ZodString;
     appointmentType: z.ZodEnum<{
-        follow_up: "follow_up";
-        other: "other";
         consultation: "consultation";
+        other: "other";
         antenatal_checkup: "antenatal_checkup";
+        follow_up: "follow_up";
         emergency: "emergency";
         routine_antenatal_checkup: "routine_antenatal_checkup";
         pregnancy_follow_up: "pregnancy_follow_up";

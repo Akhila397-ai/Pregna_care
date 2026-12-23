@@ -104,3 +104,56 @@ export const adminTestRequestReportParamSchema = z.object({
     .min(1, 'Report record ID is required.')
     .regex(/^[0-9a-fA-F]{24}$/, 'Invalid report record ID format.'),
 });
+
+export const adminPlanIdParamSchema = z.object({
+  planId: z
+    .string()
+    .min(1, 'Plan ID is required.')
+    .regex(/^[0-9a-fA-F]{24}$/, 'Invalid plan ID format.'),
+});
+
+export const createSubscriptionPlanSchema = z.object({
+  name: z
+    .string({ message: 'Plan name is required.' })
+    .trim()
+    .min(2, 'Plan name must be at least 2 characters.')
+    .max(80, 'Plan name cannot exceed 80 characters.'),
+  description: z.string().trim().max(500).optional(),
+  price: z.coerce
+    .number({ message: 'Price must be a valid number.' })
+    .min(0, 'Price cannot be negative.'),
+  currency: z
+    .string()
+    .trim()
+    .length(3, 'Currency must be a 3-letter ISO code (e.g., INR).')
+    .transform((v) => v.toUpperCase())
+    .default('INR'),
+  durationDays: z.coerce
+    .number({ message: 'Duration must be a valid number of days.' })
+    .int('Duration must be a whole number of days.')
+    .min(1, 'Duration must be at least 1 day.')
+    .max(3650, 'Duration cannot exceed 3650 days.'),
+  features: z
+    .array(z.string().trim().min(1).max(120))
+    .max(20, 'Maximum 20 features allowed.')
+    .default([]),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const updateSubscriptionPlanSchema = createSubscriptionPlanSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided to update the plan.',
+  });
+
+export const adminSubscriptionsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1, 'Page must be at least 1.').default(1),
+  limit: z.coerce.number().int().min(1).max(50, 'Limit cannot exceed 50.').default(10),
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['pending', 'active', 'expired', 'cancelled']).optional(),
+  sort: z.enum(['newest', 'oldest']).default('newest'),
+});
+
+export const adminUserGrowthQuerySchema = z.object({
+  period: z.enum(['weekly', 'monthly', 'yearly']).default('monthly'),
+});

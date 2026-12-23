@@ -16,19 +16,24 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { TYPES } from "../../../container/types.js";
 import { toUserMappedData, toDoctorsMappedData, toAdminTestRequestDTO, toAdminTestRequestDetailDTO, } from "../../../mapper/admin.mapper.js";
+import { toSubscriptionPlanDTO } from "../../../mapper/subscription.mapper.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { resolvePrivateLocalPath, resolvePublicLocalPath, } from "../../../utils/s3Upload.js";
-import { NotFoundError, ValidationError } from "../../../shared/errors/AppError.js";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../../shared/errors/AppError.js";
 let AdminService = class AdminService {
     adminRepository;
     storageService;
     testRequestRepository;
     medicalRecordRepository;
-    constructor(adminRepository, storageService, testRequestRepository, medicalRecordRepository) {
+    subscriptionPlanRepository;
+    subscriptionRepository;
+    constructor(adminRepository, storageService, testRequestRepository, medicalRecordRepository, subscriptionPlanRepository, subscriptionRepository) {
         this.adminRepository = adminRepository;
         this.storageService = storageService;
         this.testRequestRepository = testRequestRepository;
         this.medicalRecordRepository = medicalRecordRepository;
+        this.subscriptionPlanRepository = subscriptionPlanRepository;
+        this.subscriptionRepository = subscriptionRepository;
     }
     async getAllUsers(page, limit) {
         const { users, total } = await this.adminRepository.findAllUsers(page, limit);
@@ -268,53 +273,90 @@ let AdminService = class AdminService {
         }
         return toAdminTestRequestDetailDTO(doc);
     }
-    async getTestRequestReportFile(requestId, recordId) {
-        if (!this.testRequestRepository || !this.medicalRecordRepository) {
-            throw new Error("TestRequest report repository is not configured.");
+    async getTestRequestReportFile(_requestId, _recordId) {
+        throw new ForbiddenError("Administrators are not permitted to view, stream, or download patient medical report files.");
+    }
+    async getPremiumOverview() {
+        if (!this.subscriptionRepository?.getAdminOverviewStats) {
+            throw new Error("Subscription repository is not configured.");
         }
-        const doc = await this.testRequestRepository.findById(requestId);
-        if (!doc) {
-            throw new NotFoundError(HttpResponse.TEST_REQUEST_NOT_FOUND);
+        return this.subscriptionRepository.getAdminOverviewStats();
+    }
+    async getAllPlans() {
+        if (!this.subscriptionPlanRepository?.findAllPlans) {
+            throw new Error("Subscription plan repository is not configured.");
         }
-        const linkedRecordIds = new Set();
-        if (doc.medicalRecordId) {
-            linkedRecordIds.add(doc.medicalRecordId.toString());
+        const plans = await this.subscriptionPlanRepository.findAllPlans();
+        return plans.map(toSubscriptionPlanDTO);
+    }
+    async createPlan(dto) {
+        if (!this.subscriptionPlanRepository) {
+            throw new Error("Subscription plan repository is not configured.");
         }
-        if (Array.isArray(doc.medicalRecordIds)) {
-            for (const id of doc.medicalRecordIds) {
-                linkedRecordIds.add(id.toString());
-            }
+        const created = await this.subscriptionPlanRepository.createPlan({
+            name: dto.name.trim(),
+            description: dto.description?.trim() || undefined,
+            price: dto.price,
+            currency: dto.currency.trim().toUpperCase(),
+            durationDays: dto.durationDays,
+            features: dto.features.map((f) => f.trim()).filter(Boolean),
+            isActive: dto.isActive ?? true,
+        });
+        return toSubscriptionPlanDTO(created);
+    }
+    async updatePlan(planId, dto) {
+        if (!this.subscriptionPlanRepository) {
+            throw new Error("Subscription plan repository is not configured.");
         }
-        if (Array.isArray(doc.submittedReports)) {
-            for (const rep of doc.submittedReports) {
-                if (rep.medicalRecordId) {
-                    linkedRecordIds.add(rep.medicalRecordId.toString());
-                }
-            }
+        const existing = await this.subscriptionPlanRepository.findPlanById(planId);
+        if (!existing) {
+            throw new NotFoundError("Subscription plan not found.");
         }
-        if (doc.submittedReport?.medicalRecordId) {
-            linkedRecordIds.add(doc.submittedReport.medicalRecordId.toString());
+        const updatePayload = {};
+        if (dto.name !== undefined)
+            updatePayload.name = dto.name.trim();
+        if (dto.description !== undefined)
+            updatePayload.description = dto.description.trim();
+        if (dto.price !== undefined)
+            updatePayload.price = dto.price;
+        if (dto.currency !== undefined)
+            updatePayload.currency = dto.currency.trim().toUpperCase();
+        if (dto.durationDays !== undefined)
+            updatePayload.durationDays = dto.durationDays;
+        if (dto.features !== undefined) {
+            updatePayload.features = dto.features.map((f) => f.trim()).filter(Boolean);
         }
-        if (!linkedRecordIds.has(recordId)) {
-            throw new NotFoundError(HttpResponse.MEDICAL_RECORD_NOT_FOUND);
+        if (dto.isActive !== undefined)
+            updatePayload.isActive = dto.isActive;
+        const updated = await this.subscriptionPlanRepository.updatePlan(planId, updatePayload);
+        if (!updated) {
+            throw new NotFoundError("Subscription plan not found.");
         }
-        const record = await this.medicalRecordRepository.findById(recordId);
-        if (!record) {
-            throw new NotFoundError(HttpResponse.MEDICAL_RECORD_NOT_FOUND);
+        return toSubscriptionPlanDTO(updated);
+    }
+    async getSubscriptions(query) {
+        if (!this.subscriptionRepository?.findPaginatedForAdmin) {
+            throw new Error("Subscription repository is not configured.");
         }
-        try {
-            const stored = await this.storageService.getPrivateObjectStream(record.storageKey, record.storageProvider);
-            const fileName = (record.originalFileName || record.fileName).replace(/["\r\n\\]/g, "_");
-            return {
-                stream: stored.stream,
-                mimeType: record.mimeType || stored.contentType || "application/pdf",
-                fileName,
-                fileSize: stored.contentLength ?? record.fileSize,
-            };
+        const { items, total } = await this.subscriptionRepository.findPaginatedForAdmin(query);
+        const totalPages = Math.max(1, Math.ceil(total / query.limit));
+        return {
+            items,
+            pagination: {
+                total,
+                page: query.page,
+                limit: query.limit,
+                totalPages,
+                hasNextPage: query.page < totalPages,
+                hasPrevPage: query.page > 1,
+            },
+        };
+    }
+    async getUserGrowthAnalytics(period) {
+        if (!this.adminRepository.getUserGrowthAnalytics) {
+            throw new Error("User growth analytics repository is not configured.");
         }
-        catch {
-            throw new NotFoundError(HttpResponse.MEDICAL_RECORD_FILE_MISSING);
-        }
+        return this.adminRepository.getUserGrowthAnalytics(period);
     }
 };
 AdminService = __decorate([
@@ -325,7 +367,11 @@ AdminService = __decorate([
     __param(2, optional()),
     __param(3, inject(TYPES.MedicalRecordRepository)),
     __param(3, optional()),
-    __metadata("design:paramtypes", [Object, Object, Object, Object])
+    __param(4, inject(TYPES.SubscriptionPlanRepository)),
+    __param(4, optional()),
+    __param(5, inject(TYPES.SubscriptionRepository)),
+    __param(5, optional()),
+    __metadata("design:paramtypes", [Object, Object, Object, Object, Object, Object])
 ], AdminService);
 export { AdminService };
 //# sourceMappingURL=admin.service.js.map

@@ -3,13 +3,14 @@ import { IAdminRepository } from "../interface/IAdmin.repository.js";
 import { userData } from "../../../types/user.js";
 import { DoctorApplicationWithUser, DoctorStatus } from "../../../types/doctor.js";
 import { BaseRepository } from "../../base/base.repository.js";
-import { AdminDashboardStatsDTO } from "../../../dtos/admin.dto.js";
+import { AdminDashboardStatsDTO, AdminUserGrowthDTO, UserGrowthPeriod } from "../../../dtos/admin.dto.js";
 export declare class AdminRepository extends BaseRepository<userData> implements IAdminRepository {
     constructor();
     findAdminByEmail(email: string): Promise<(userData & {
         _id: Types.ObjectId;
     }) | null>;
     getDashboardStats(): Promise<AdminDashboardStatsDTO>;
+    getUserGrowthAnalytics(period: UserGrowthPeriod): Promise<AdminUserGrowthDTO>;
     findAllUsers(page: number, limit: number): Promise<{
         users: (userData & {
             _id: Types.ObjectId;

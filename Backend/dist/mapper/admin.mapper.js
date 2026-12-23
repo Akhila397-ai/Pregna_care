@@ -129,10 +129,6 @@ export const toAdminTestRequestDTO = (doc) => {
 };
 export const toAdminTestRequestDetailDTO = (doc) => ({
     ...toAdminTestRequestDTO(doc),
-    fastingRequired: Boolean(doc.fastingRequired),
-    instructions: doc.instructions,
-    notes: doc.notes,
-    submittedReports: mapAdminSubmittedReports(doc),
     review: doc.review ? mapAdminReviewSummary(doc.review) : null,
     reviewHistory: Array.isArray(doc.reviewHistory)
         ? doc.reviewHistory.map(mapAdminReviewSummary)

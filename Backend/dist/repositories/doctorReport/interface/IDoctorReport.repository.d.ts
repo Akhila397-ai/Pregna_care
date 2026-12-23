@@ -1,5 +1,5 @@
 import { IDoctorReportDocument, DoctorReportReason } from "../../../models/doctorReport.model.js";
-import type { AdminDoctorReportFilterQueryDTO, AdminDoctorReportSummaryCountsDTO } from "../../../dtos/doctor.dto.js";
+import type { AdminDoctorReportFilterQueryDTO, AdminDoctorReportSummaryCountsDTO, AdminDoctorReportsOverviewDTO } from "../../../dtos/doctor.dto.js";
 export interface CreateDoctorReportData {
     patientId: string;
     doctorId: string;
@@ -15,6 +15,7 @@ export interface IDoctorReportRepository {
         total: number;
         summary: AdminDoctorReportSummaryCountsDTO;
     }>;
+    getAdminOverviewStats(): Promise<AdminDoctorReportsOverviewDTO>;
     findReportById(reportId: string): Promise<IDoctorReportDocument | null>;
     findReportsByPatientId(patientId: string): Promise<IDoctorReportDocument[]>;
     resolveReport(reportId: string, adminRemarks: string, adminUserId: string, status?: 'under_investigation' | 'resolved'): Promise<IDoctorReportDocument | null>;

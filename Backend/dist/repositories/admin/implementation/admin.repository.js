@@ -48,6 +48,118 @@ let AdminRepository = class AdminRepository extends BaseRepository {
             approvedDoctors,
         };
     }
+    async getUserGrowthAnalytics(period) {
+        const now = new Date();
+        const buckets = [];
+        let startDate;
+        let dateFormat;
+        if (period === "weekly") {
+            dateFormat = "%Y-%m-%d";
+            startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6, 0, 0, 0, 0));
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate() + i));
+                buckets.push({
+                    dateKey: d.toISOString().slice(0, 10),
+                    label: d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+                });
+            }
+        }
+        else if (period === "monthly") {
+            dateFormat = "%Y-%m-%d";
+            startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 29, 0, 0, 0, 0));
+            for (let i = 0; i < 30; i++) {
+                const d = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate() + i));
+                buckets.push({
+                    dateKey: d.toISOString().slice(0, 10),
+                    label: d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+                });
+            }
+        }
+        else {
+            dateFormat = "%Y-%m";
+            startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1, 0, 0, 0, 0));
+            for (let i = 0; i < 12; i++) {
+                const d = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + i, 1));
+                buckets.push({
+                    dateKey: d.toISOString().slice(0, 7),
+                    label: d.toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }),
+                });
+            }
+        }
+        const [totalsAgg, bucketAgg] = await Promise.all([
+            UserModel.aggregate([
+                { $match: { isDeleted: false, role: { $in: ["user", "doctor"] } } },
+                { $group: { _id: "$role", count: { $sum: 1 } } },
+            ]),
+            UserModel.aggregate([
+                {
+                    $match: {
+                        isDeleted: false,
+                        role: { $in: ["user", "doctor"] },
+                        createdAt: { $gte: startDate, $lte: now },
+                    },
+                },
+                {
+                    $group: {
+                        _id: {
+                            bucket: {
+                                $dateToString: {
+                                    format: dateFormat,
+                                    date: "$createdAt",
+                                    timezone: "UTC",
+                                },
+                            },
+                            role: "$role",
+                        },
+                        count: { $sum: 1 },
+                    },
+                },
+            ]),
+        ]);
+        let totalPatients = 0;
+        let totalDoctors = 0;
+        for (const row of totalsAgg) {
+            if (row._id === "user")
+                totalPatients = row.count;
+            if (row._id === "doctor")
+                totalDoctors = row.count;
+        }
+        const bucketMap = new Map();
+        for (const row of bucketAgg) {
+            const entry = bucketMap.get(row._id.bucket) ?? { patients: 0, doctors: 0 };
+            if (row._id.role === "user")
+                entry.patients += row.count;
+            if (row._id.role === "doctor")
+                entry.doctors += row.count;
+            bucketMap.set(row._id.bucket, entry);
+        }
+        let periodNewPatients = 0;
+        let periodNewDoctors = 0;
+        const series = buckets.map((b) => {
+            const counts = bucketMap.get(b.dateKey) ?? { patients: 0, doctors: 0 };
+            periodNewPatients += counts.patients;
+            periodNewDoctors += counts.doctors;
+            return {
+                dateKey: b.dateKey,
+                label: b.label,
+                total: counts.patients + counts.doctors,
+                patients: counts.patients,
+                doctors: counts.doctors,
+            };
+        });
+        return {
+            period,
+            startDate: startDate.toISOString(),
+            endDate: now.toISOString(),
+            totalRegisteredUsers: totalPatients + totalDoctors,
+            totalPatients,
+            totalDoctors,
+            periodNewRegistrations: periodNewPatients + periodNewDoctors,
+            periodNewPatients,
+            periodNewDoctors,
+            series,
+        };
+    }
     // User Management
     async findAllUsers(page, limit) {
         const skip = (page - 1) * limit;

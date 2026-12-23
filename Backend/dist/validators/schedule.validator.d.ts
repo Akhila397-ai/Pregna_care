@@ -9,15 +9,15 @@ export declare const dateRangeQuerySchema: z.ZodObject<{
 export declare const createScheduleItemSchema: z.ZodObject<{
     title: z.ZodString;
     category: z.ZodEnum<{
+        other: "other";
+        follow_up: "follow_up";
+        appointment: "appointment";
         medication: "medication";
         nutrition: "nutrition";
         water: "water";
         exercise: "exercise";
-        appointment: "appointment";
         test_scan: "test_scan";
-        follow_up: "follow_up";
         personal_care: "personal_care";
-        other: "other";
     }>;
     date: z.ZodString;
     time: z.ZodOptional<z.ZodString>;
@@ -29,8 +29,8 @@ export declare const createScheduleItemSchema: z.ZodObject<{
     recurrence: z.ZodOptional<z.ZodObject<{
         frequency: z.ZodEnum<{
             none: "none";
-            daily: "daily";
             weekly: "weekly";
+            daily: "daily";
         }>;
         endDate: z.ZodOptional<z.ZodString>;
     }, z.z.core.$strip>>;
@@ -38,15 +38,15 @@ export declare const createScheduleItemSchema: z.ZodObject<{
 export declare const updateScheduleItemSchema: z.ZodObject<{
     title: z.ZodOptional<z.ZodString>;
     category: z.ZodOptional<z.ZodEnum<{
+        other: "other";
+        follow_up: "follow_up";
+        appointment: "appointment";
         medication: "medication";
         nutrition: "nutrition";
         water: "water";
         exercise: "exercise";
-        appointment: "appointment";
         test_scan: "test_scan";
-        follow_up: "follow_up";
         personal_care: "personal_care";
-        other: "other";
     }>>;
     date: z.ZodOptional<z.ZodString>;
     time: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -58,8 +58,8 @@ export declare const updateScheduleItemSchema: z.ZodObject<{
     recurrence: z.ZodOptional<z.ZodObject<{
         frequency: z.ZodEnum<{
             none: "none";
-            daily: "daily";
             weekly: "weekly";
+            daily: "daily";
         }>;
         endDate: z.ZodOptional<z.ZodString>;
     }, z.z.core.$strip>>;

@@ -2,14 +2,14 @@ import z from "zod";
 export declare const testRequestItemSchema: z.ZodObject<{
     testName: z.ZodString;
     category: z.ZodEnum<{
-        other: "other";
         blood_test: "blood_test";
+        other: "other";
         ultrasound_scan: "ultrasound_scan";
         urine_test: "urine_test";
     }>;
     priority: z.ZodDefault<z.ZodEnum<{
-        urgent: "urgent";
         routine: "routine";
+        urgent: "urgent";
     }>>;
     fastingRequired: z.ZodDefault<z.ZodBoolean>;
     instructions: z.ZodOptional<z.ZodString>;
@@ -23,14 +23,14 @@ export declare const createTestRequestOrderSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         testName: z.ZodString;
         category: z.ZodEnum<{
-            other: "other";
             blood_test: "blood_test";
+            other: "other";
             ultrasound_scan: "ultrasound_scan";
             urine_test: "urine_test";
         }>;
         priority: z.ZodDefault<z.ZodEnum<{
-            urgent: "urgent";
             routine: "routine";
+            urgent: "urgent";
         }>>;
         fastingRequired: z.ZodDefault<z.ZodBoolean>;
         instructions: z.ZodOptional<z.ZodString>;
@@ -68,14 +68,14 @@ export declare const testRequestListQuerySchema: z.ZodObject<{
     limit: z.ZodDefault<z.z.ZodCoercedNumber<unknown>>;
     patientId: z.ZodOptional<z.ZodString>;
     category: z.ZodOptional<z.ZodEnum<{
-        other: "other";
         blood_test: "blood_test";
+        other: "other";
         ultrasound_scan: "ultrasound_scan";
         urine_test: "urine_test";
     }>>;
     priority: z.ZodOptional<z.ZodEnum<{
-        urgent: "urgent";
         routine: "routine";
+        urgent: "urgent";
     }>>;
     status: z.ZodOptional<z.ZodEnum<{
         REQUESTED: "REQUESTED";

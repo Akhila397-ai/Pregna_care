@@ -62,4 +62,47 @@ export declare const adminTestRequestReportParamSchema: z.ZodObject<{
     requestId: z.ZodString;
     recordId: z.ZodString;
 }, z.core.$strip>;
+export declare const adminPlanIdParamSchema: z.ZodObject<{
+    planId: z.ZodString;
+}, z.core.$strip>;
+export declare const createSubscriptionPlanSchema: z.ZodObject<{
+    name: z.ZodString;
+    description: z.ZodOptional<z.ZodString>;
+    price: z.ZodCoercedNumber<unknown>;
+    currency: z.ZodDefault<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>;
+    durationDays: z.ZodCoercedNumber<unknown>;
+    features: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    isActive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+}, z.core.$strip>;
+export declare const updateSubscriptionPlanSchema: z.ZodObject<{
+    name: z.ZodOptional<z.ZodString>;
+    description: z.ZodOptional<z.ZodOptional<z.ZodString>>;
+    price: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
+    currency: z.ZodOptional<z.ZodDefault<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>;
+    durationDays: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
+    features: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodString>>>;
+    isActive: z.ZodOptional<z.ZodDefault<z.ZodOptional<z.ZodBoolean>>>;
+}, z.core.$strip>;
+export declare const adminSubscriptionsQuerySchema: z.ZodObject<{
+    page: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    search: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<z.ZodEnum<{
+        pending: "pending";
+        active: "active";
+        expired: "expired";
+        cancelled: "cancelled";
+    }>>;
+    sort: z.ZodDefault<z.ZodEnum<{
+        newest: "newest";
+        oldest: "oldest";
+    }>>;
+}, z.core.$strip>;
+export declare const adminUserGrowthQuerySchema: z.ZodObject<{
+    period: z.ZodDefault<z.ZodEnum<{
+        weekly: "weekly";
+        monthly: "monthly";
+        yearly: "yearly";
+    }>>;
+}, z.core.$strip>;
 //# sourceMappingURL=admin.validator.d.ts.map

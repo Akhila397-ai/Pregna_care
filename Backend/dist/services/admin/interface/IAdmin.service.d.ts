@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
-import { AdminDashboardStatsDTO, AdminTestRequestDetailDTO, AdminTestRequestFilterQueryDTO, DocumentPresignedUrlDTO, GetMappedDoctorsResponse, GetMappedUsersResponse, PaginatedAdminTestRequestsDTO, VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
+import { AdminDashboardStatsDTO, AdminPremiumOverviewDTO, AdminSubscriptionsQueryDTO, AdminTestRequestDetailDTO, AdminTestRequestFilterQueryDTO, AdminUserGrowthDTO, CreateSubscriptionPlanDTO, DocumentPresignedUrlDTO, GetMappedDoctorsResponse, GetMappedUsersResponse, PaginatedAdminSubscriptionsDTO, PaginatedAdminTestRequestsDTO, UpdateSubscriptionPlanDTO, UserGrowthPeriod, VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
+import type { SubscriptionPlanDTO } from "../../../dtos/subscription.dto.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
 export type DocumentType = "degreeCertificate" | "registrationCertificate" | "governmentId";
 export interface AdminDocumentStreamDTO {
@@ -26,5 +27,11 @@ export interface IAdminService {
     getTestRequests(query: AdminTestRequestFilterQueryDTO): Promise<PaginatedAdminTestRequestsDTO>;
     getTestRequestById(requestId: string): Promise<AdminTestRequestDetailDTO>;
     getTestRequestReportFile(requestId: string, recordId: string): Promise<AdminDocumentStreamDTO>;
+    getPremiumOverview(): Promise<AdminPremiumOverviewDTO>;
+    getAllPlans(): Promise<SubscriptionPlanDTO[]>;
+    createPlan(dto: CreateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO>;
+    updatePlan(planId: string, dto: UpdateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO>;
+    getSubscriptions(query: AdminSubscriptionsQueryDTO): Promise<PaginatedAdminSubscriptionsDTO>;
+    getUserGrowthAnalytics(period: UserGrowthPeriod): Promise<AdminUserGrowthDTO>;
 }
 //# sourceMappingURL=IAdmin.service.d.ts.map

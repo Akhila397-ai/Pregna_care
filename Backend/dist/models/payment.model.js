@@ -47,6 +47,8 @@ const PaymantSchema = new Schema({
         type: Date
     }
 }, { timestamps: true });
+PaymantSchema.index({ subscriptionId: 1, createdAt: -1 });
+PaymantSchema.index({ status: 1, currency: 1 });
 export default mongoose.models.Payment ||
     mongoose.model("Payment", PaymantSchema);
 //# sourceMappingURL=payment.model.js.map

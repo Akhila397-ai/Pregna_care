@@ -1,16 +1,3 @@
-import { symbol } from "zod";
-import { SubscriptionController } from "../controllers/subscription/implementation/subscription.controller.js";
-import { SubscriptionRepository } from "../repositories/subscription/implementation/subscription.repository.js";
-import { SubscriptionPlanRepository } from "../repositories/subscriptionPlan/implementation/subscriptionPlan.repository.js";
-import { ScheduleRepository } from "../repositories/schedule/implementation/schedule.repository.js";
-import { ScheduleSevice } from "../services/schedule/implementation/schedule.service.js";
-import { ScheduleController } from "../controllers/schedule/implementation/schedule.controller.js";
-import { PushSubscriptionRepository } from "../repositories/pushSubscription/implementation/pushSubscription.repository.js";
-import { PushSubscriptionService } from "../services/pushSubscription/implementation/pushSubscription.service.js";
-import { PushSubscriptionController } from "../controllers/pushSubscription/implementation/pushSubscription.controller.js";
-import { AiChatRepository } from "../repositories/aiChat/implementation/aiChat.repository.js";
-import { AiController } from "../controllers/ai/implementation/ai.controller.js";
-
 
 
 export const TYPES = {
