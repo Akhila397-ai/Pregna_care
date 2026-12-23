@@ -197,6 +197,70 @@ let DoctorReportRepository = class DoctorReportRepository {
             .populate('doctorId', 'name email phone')
             .populate('appointmentId', 'appointmentDate timeSlot status');
     }
+    async getAdminOverviewStats() {
+        const today = new Date();
+        const startUtc = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 29));
+        const [facetResult] = await DoctorReportModel.aggregate([
+            {
+                $facet: {
+                    statusCounts: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
+                    reasonCounts: [
+                        { $group: { _id: '$reason', count: { $sum: 1 } } },
+                        { $sort: { count: -1, _id: 1 } },
+                    ],
+                    dailyTrends: [
+                        { $match: { createdAt: { $gte: startUtc } } },
+                        {
+                            $group: {
+                                _id: {
+                                    $dateToString: {
+                                        format: '%Y-%m-%d',
+                                        date: '$createdAt',
+                                        timezone: 'UTC',
+                                    },
+                                },
+                                count: { $sum: 1 },
+                            },
+                        },
+                        { $sort: { _id: 1 } },
+                    ],
+                },
+            },
+        ]);
+        const statusMap = new Map((facetResult?.statusCounts ?? []).map((entry) => [entry._id, entry.count]));
+        const submittedCount = statusMap.get('submitted') ?? 0;
+        const underInvestigationCount = statusMap.get('under_investigation') ?? 0;
+        const resolvedCount = statusMap.get('resolved') ?? 0;
+        const totalReports = submittedCount + underInvestigationCount + resolvedCount;
+        const byReason = (facetResult?.reasonCounts ?? []).map((entry) => ({
+            reason: entry._id || 'other',
+            count: entry.count,
+        }));
+        const trendMap = new Map((facetResult?.dailyTrends ?? []).map((entry) => [entry._id, entry.count]));
+        const trends = [];
+        for (let offset = 0; offset < 30; offset += 1) {
+            const d = new Date(startUtc.getTime() + offset * 24 * 60 * 60 * 1000);
+            const dateKey = d.toISOString().slice(0, 10);
+            const label = d.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                timeZone: 'UTC',
+            });
+            trends.push({
+                dateKey,
+                label,
+                count: trendMap.get(dateKey) ?? 0,
+            });
+        }
+        return {
+            totalReports,
+            submittedCount,
+            underInvestigationCount,
+            resolvedCount,
+            byReason,
+            trends,
+        };
+    }
 };
 DoctorReportRepository = __decorate([
     injectable()

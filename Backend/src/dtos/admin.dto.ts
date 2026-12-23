@@ -171,10 +171,6 @@ export interface AdminTestRequestDTO {
 }
 
 export interface AdminTestRequestDetailDTO extends AdminTestRequestDTO {
-  fastingRequired: boolean;
-  instructions?: string;
-  notes?: string;
-  submittedReports: AdminTestRequestSubmittedReportDTO[];
   review?: AdminTestRequestReviewSummaryDTO | null;
   reviewHistory: AdminTestRequestReviewSummaryDTO[];
   cancelReason?: string;
@@ -192,4 +188,98 @@ export interface PaginatedAdminTestRequestsDTO {
     hasPrevPage: boolean;
   };
   summary: TestRequestSummaryCountsDTO;
+}
+
+export interface AdminPremiumRevenueByCurrencyDTO {
+  currency: string;
+  amount: number;
+  paidCount: number;
+}
+
+export interface AdminPremiumOverviewDTO {
+  totalPlans: number;
+  activePlans: number;
+  totalSubscriptions: number;
+  activeSubscriptions: number;
+  expiredSubscriptions: number;
+  cancelledSubscriptions: number;
+  pendingSubscriptions: number;
+  premiumUsers: number;
+  verifiedRevenue: AdminPremiumRevenueByCurrencyDTO[];
+}
+
+export interface CreateSubscriptionPlanDTO {
+  name: string;
+  description?: string;
+  price: number;
+  currency: string;
+  durationDays: number;
+  features: string[];
+  isActive?: boolean;
+}
+
+export type UpdateSubscriptionPlanDTO = Partial<CreateSubscriptionPlanDTO>;
+
+export interface AdminSubscriptionItemDTO {
+  id: string;
+  userId: string;
+  patientName?: string;
+  patientEmail?: string;
+  planId: string;
+  planName: string;
+  planPrice: number;
+  planCurrency: string;
+  durationDays: number;
+  status: "pending" | "active" | "expired" | "cancelled";
+  startDate?: string | null;
+  endDate?: string | null;
+  cancelledAt?: string | null;
+  paymentStatus: "created" | "paid" | "failed" | "none";
+  paymentAmount?: number | null;
+  paymentCurrency?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
+export interface AdminSubscriptionsQueryDTO {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: "pending" | "active" | "expired" | "cancelled";
+  sort: "newest" | "oldest";
+}
+
+export interface PaginatedAdminSubscriptionsDTO {
+  items: AdminSubscriptionItemDTO[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}
+
+export type UserGrowthPeriod = "weekly" | "monthly" | "yearly";
+
+export interface UserGrowthPointDTO {
+  dateKey: string;
+  label: string;
+  total: number;
+  patients: number;
+  doctors: number;
+}
+
+export interface AdminUserGrowthDTO {
+  period: UserGrowthPeriod;
+  startDate: string;
+  endDate: string;
+  totalRegisteredUsers: number;
+  totalPatients: number;
+  totalDoctors: number;
+  periodNewRegistrations: number;
+  periodNewPatients: number;
+  periodNewDoctors: number;
+  series: UserGrowthPointDTO[];
 }

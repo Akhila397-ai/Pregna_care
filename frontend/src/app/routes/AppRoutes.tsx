@@ -12,6 +12,10 @@ import DoctorLoginPage from '@/features/doctor/pages/DoctorLoginPage';
 import AdminLoginPage from '@/features/admin/pages/AdminLogin';
 import AdminDashboardPage from '@/features/admin/pages/AdminDashboardPage';
 import UserManagementPage from '@/features/admin/pages/UserManagementPage';
+import AdminPremiumPage from '@/features/admin/pages/AdminPremiumPage';
+import AdminUserGrowthPage from '@/features/admin/pages/AdminUserGrowthPage';
+import AdminTestsScansPage from '@/features/admin/pages/AdminTestsScansPage';
+import AdminDoctorReportsPage from '@/features/admin/pages/AdminDoctorReportsPage';
 import ApplyAsDoctorPage from '@/features/doctor/pages/ApplyAsDoctorPage';
 import DoctorPendingPage from '@/features/doctor/pages/DoctorPendingPage';
 import DoctorRejectedPage from '@/features/doctor/pages/DoctorRejectedPage';
@@ -126,6 +130,38 @@ const AppRoutes = () => (
       element={
         <RequireRole roles={['admin']}>
           <DoctorManagementPage />
+        </RequireRole>
+      }
+    />
+    <Route
+      path="/admin/premium"
+      element={
+        <RequireRole roles={['admin']}>
+          <AdminPremiumPage />
+        </RequireRole>
+      }
+    />
+    <Route
+      path="/admin/user-growth"
+      element={
+        <RequireRole roles={['admin']}>
+          <AdminUserGrowthPage />
+        </RequireRole>
+      }
+    />
+    <Route
+      path="/admin/tests-scans"
+      element={
+        <RequireRole roles={['admin']}>
+          <AdminTestsScansPage />
+        </RequireRole>
+      }
+    />
+    <Route
+      path="/admin/doctor-reports"
+      element={
+        <RequireRole roles={['admin']}>
+          <AdminDoctorReportsPage />
         </RequireRole>
       }
     />

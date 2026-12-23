@@ -9,7 +9,7 @@ import { HttpStatus } from "../../../constants/status.constant.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { logger } from "../../../utils/logger.js";
 import { AppError } from "../../../shared/errors/AppError.js";
-import { log } from "node:console";
+
 
 
 @injectable()

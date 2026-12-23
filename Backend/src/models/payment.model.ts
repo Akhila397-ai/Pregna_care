@@ -70,5 +70,8 @@ const PaymantSchema = new Schema<IPaymentDocument>(
     {timestamps: true}
 )
 
+PaymantSchema.index({ subscriptionId: 1, createdAt: -1 });
+PaymantSchema.index({ status: 1, currency: 1 });
+
 export default (mongoose.models.Payment as mongoose.Model<IPaymentDocument>) ||
   mongoose.model<IPaymentDocument>("Payment",PaymantSchema);

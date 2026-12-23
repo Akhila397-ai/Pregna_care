@@ -323,6 +323,7 @@ export class TestRequestRepository implements ITestRequestRepository {
         reviewed: number;
         urgent: number;
         cancelled: number;
+        scanRequests: number;
       }>([
         { $match: { deletedAt: null } },
         {
@@ -366,6 +367,11 @@ export class TestRequestRepository implements ITestRequestRepository {
             cancelled: {
               $sum: { $cond: [{ $eq: ["$status", "CANCELLED"] }, 1, 0] },
             },
+            scanRequests: {
+              $sum: {
+                $cond: [{ $eq: ["$category", "ultrasound_scan"] }, 1, 0],
+              },
+            },
           },
         },
       ]),
@@ -382,6 +388,7 @@ export class TestRequestRepository implements ITestRequestRepository {
       reviewed: 0,
       urgent: 0,
       cancelled: 0,
+      scanRequests: 0,
     };
 
     return {
@@ -395,6 +402,7 @@ export class TestRequestRepository implements ITestRequestRepository {
         reviewed: rawSummary.reviewed,
         urgent: rawSummary.urgent,
         cancelled: rawSummary.cancelled,
+        scanRequests: rawSummary.scanRequests,
       },
     };
   }

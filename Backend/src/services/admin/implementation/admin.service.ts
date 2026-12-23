@@ -7,22 +7,33 @@ import type { IAdminService, AdminDocumentStreamDTO } from "../interface/IAdmin.
 import type { IAdminRepository } from "../../../repositories/admin/interface/IAdmin.repository.js";
 import type { ITestRequestRepository } from "../../../repositories/testRequest/interface/ITestRequest.repository.js";
 import type { IMedicalRecordRepository } from "../../../repositories/medicalRecord/interface/IMedicalRecord.repository.js";
+import type { ISubscriptionPlanRepository } from "../../../repositories/subscriptionPlan/interface/ISubscriptionPlan.repository.js";
+import type { ISubscriptionRepository } from "../../../repositories/subscription/interface/ISubscription.repository.js";
 import {
   toUserMappedData,
   toDoctorsMappedData,
   toAdminTestRequestDTO,
   toAdminTestRequestDetailDTO,
 } from "../../../mapper/admin.mapper.js";
+import { toSubscriptionPlanDTO } from "../../../mapper/subscription.mapper.js";
 import { HttpResponse } from "../../../constants/messages.constant.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
+import type { SubscriptionPlanDTO } from "../../../dtos/subscription.dto.js";
 import {
   AdminDashboardStatsDTO,
+  AdminPremiumOverviewDTO,
+  AdminSubscriptionsQueryDTO,
   AdminTestRequestDetailDTO,
   AdminTestRequestFilterQueryDTO,
+  AdminUserGrowthDTO,
+  CreateSubscriptionPlanDTO,
   DocumentPresignedUrlDTO,
   GetMappedDoctorsResponse,
   GetMappedUsersResponse,
+  PaginatedAdminSubscriptionsDTO,
   PaginatedAdminTestRequestsDTO,
+  UpdateSubscriptionPlanDTO,
+  UserGrowthPeriod,
   VerifyDoctorDTO,
 } from "../../../dtos/admin.dto.js";
 import type { IStorageService } from "../../storage/interface/IStorage.service.js";
@@ -32,7 +43,7 @@ import {
   type StorageProvider,
 } from "../../../utils/s3Upload.js";
 import { DocumentType } from "../interface/IAdmin.service.js";
-import { NotFoundError, ValidationError } from "../../../shared/errors/AppError.js";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../../shared/errors/AppError.js";
 import type { DoctorStatus } from "../../../types/doctor.js";
 
 @injectable()
@@ -45,8 +56,14 @@ export class AdminService implements IAdminService {
     private testRequestRepository?: ITestRequestRepository,
     @inject(TYPES.MedicalRecordRepository)
     @optional()
-    private medicalRecordRepository?: IMedicalRecordRepository
-  ) {}
+    private medicalRecordRepository?: IMedicalRecordRepository,
+    @inject(TYPES.SubscriptionPlanRepository)
+    @optional()
+    private subscriptionPlanRepository?: ISubscriptionPlanRepository,
+    @inject(TYPES.SubscriptionRepository)
+    @optional()
+    private subscriptionRepository?: ISubscriptionRepository
+  ) { }
 
   async getAllUsers(page: number, limit: number): Promise<GetMappedUsersResponse> {
     const { users, total } = await this.adminRepository.findAllUsers(page, limit);
@@ -79,43 +96,43 @@ export class AdminService implements IAdminService {
   }
 
   // Doctor Management
- async getAllDoctors(
-  page: number,
-  limit: number
-): Promise<GetMappedDoctorsResponse> {
-  const { doctors, total } =
-    await this.adminRepository.findAllDoctors(page, limit);
+  async getAllDoctors(
+    page: number,
+    limit: number
+  ): Promise<GetMappedDoctorsResponse> {
+    const { doctors, total } =
+      await this.adminRepository.findAllDoctors(page, limit);
 
-  const mappedDoctors = await Promise.all(
-    doctors.map(async (doctor) => {
-      const mappedDoctor = toDoctorsMappedData(doctor);
-      const profileImageKey = doctor.application.profileImage;
+    const mappedDoctors = await Promise.all(
+      doctors.map(async (doctor) => {
+        const mappedDoctor = toDoctorsMappedData(doctor);
+        const profileImageKey = doctor.application.profileImage;
 
-      if (!profileImageKey) {
-        return mappedDoctor;
-      }
+        if (!profileImageKey) {
+          return mappedDoctor;
+        }
 
-      const profileImageUrl = await this.storageService.getSignedUrl(
-        profileImageKey,
-        { expiresIn: 600 }
-      );
+        const profileImageUrl = await this.storageService.getSignedUrl(
+          profileImageKey,
+          { expiresIn: 600 }
+        );
 
-      return {
-        ...mappedDoctor,
-        profileImage: profileImageUrl,
-      };
-    })
-  );
+        return {
+          ...mappedDoctor,
+          profileImage: profileImageUrl,
+        };
+      })
+    );
 
-  const totalPages = Math.ceil(total / limit);
+    const totalPages = Math.ceil(total / limit);
 
-  return {
-    doctors: mappedDoctors,
-    totalDoctors: total,
-    totalPages,
-    doctorPages: totalPages,
-  };
-}
+    return {
+      doctors: mappedDoctors,
+      totalDoctors: total,
+      totalPages,
+      doctorPages: totalPages,
+    };
+  }
   async verifyDoctor(
     doctorId: string,
     adminId: string,
@@ -375,65 +392,100 @@ export class AdminService implements IAdminService {
   }
 
   async getTestRequestReportFile(
-    requestId: string,
-    recordId: string
+    _requestId: string,
+    _recordId: string
   ): Promise<AdminDocumentStreamDTO> {
-    if (!this.testRequestRepository || !this.medicalRecordRepository) {
-      throw new Error("TestRequest report repository is not configured.");
+    throw new ForbiddenError(
+      "Administrators are not permitted to view, stream, or download patient medical report files."
+    );
+  }
+
+  async getPremiumOverview(): Promise<AdminPremiumOverviewDTO> {
+    if (!this.subscriptionRepository?.getAdminOverviewStats) {
+      throw new Error("Subscription repository is not configured.");
+    }
+    return this.subscriptionRepository.getAdminOverviewStats();
+  }
+
+  async getAllPlans(): Promise<SubscriptionPlanDTO[]> {
+    if (!this.subscriptionPlanRepository?.findAllPlans) {
+      throw new Error("Subscription plan repository is not configured.");
+    }
+    const plans = await this.subscriptionPlanRepository.findAllPlans();
+    return plans.map(toSubscriptionPlanDTO);
+  }
+
+  async createPlan(dto: CreateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO> {
+    if (!this.subscriptionPlanRepository) {
+      throw new Error("Subscription plan repository is not configured.");
+    }
+    const created = await this.subscriptionPlanRepository.createPlan({
+      name: dto.name.trim(),
+      description: dto.description?.trim() || undefined,
+      price: dto.price,
+      currency: dto.currency.trim().toUpperCase(),
+      durationDays: dto.durationDays,
+      features: dto.features.map((f) => f.trim()).filter(Boolean),
+      isActive: dto.isActive ?? true,
+    });
+    return toSubscriptionPlanDTO(created);
+  }
+
+  async updatePlan(
+    planId: string,
+    dto: UpdateSubscriptionPlanDTO
+  ): Promise<SubscriptionPlanDTO> {
+    if (!this.subscriptionPlanRepository) {
+      throw new Error("Subscription plan repository is not configured.");
+    }
+    const existing = await this.subscriptionPlanRepository.findPlanById(planId);
+    if (!existing) {
+      throw new NotFoundError("Subscription plan not found.");
     }
 
-    const doc = await this.testRequestRepository.findById(requestId);
-    if (!doc) {
-      throw new NotFoundError(HttpResponse.TEST_REQUEST_NOT_FOUND);
+    const updatePayload: Partial<CreateSubscriptionPlanDTO> = {};
+    if (dto.name !== undefined) updatePayload.name = dto.name.trim();
+    if (dto.description !== undefined) updatePayload.description = dto.description.trim();
+    if (dto.price !== undefined) updatePayload.price = dto.price;
+    if (dto.currency !== undefined) updatePayload.currency = dto.currency.trim().toUpperCase();
+    if (dto.durationDays !== undefined) updatePayload.durationDays = dto.durationDays;
+    if (dto.features !== undefined) {
+      updatePayload.features = dto.features.map((f) => f.trim()).filter(Boolean);
     }
+    if (dto.isActive !== undefined) updatePayload.isActive = dto.isActive;
 
-    const linkedRecordIds = new Set<string>();
-    if (doc.medicalRecordId) {
-      linkedRecordIds.add(doc.medicalRecordId.toString());
+    const updated = await this.subscriptionPlanRepository.updatePlan(planId, updatePayload);
+    if (!updated) {
+      throw new NotFoundError("Subscription plan not found.");
     }
-    if (Array.isArray(doc.medicalRecordIds)) {
-      for (const id of doc.medicalRecordIds) {
-        linkedRecordIds.add(id.toString());
-      }
-    }
-    if (Array.isArray(doc.submittedReports)) {
-      for (const rep of doc.submittedReports) {
-        if (rep.medicalRecordId) {
-          linkedRecordIds.add(rep.medicalRecordId.toString());
-        }
-      }
-    }
-    if (doc.submittedReport?.medicalRecordId) {
-      linkedRecordIds.add(doc.submittedReport.medicalRecordId.toString());
-    }
+    return toSubscriptionPlanDTO(updated);
+  }
 
-    if (!linkedRecordIds.has(recordId)) {
-      throw new NotFoundError(HttpResponse.MEDICAL_RECORD_NOT_FOUND);
+  async getSubscriptions(
+    query: AdminSubscriptionsQueryDTO
+  ): Promise<PaginatedAdminSubscriptionsDTO> {
+    if (!this.subscriptionRepository?.findPaginatedForAdmin) {
+      throw new Error("Subscription repository is not configured.");
     }
+    const { items, total } = await this.subscriptionRepository.findPaginatedForAdmin(query);
+    const totalPages = Math.max(1, Math.ceil(total / query.limit));
+    return {
+      items,
+      pagination: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages,
+        hasNextPage: query.page < totalPages,
+        hasPrevPage: query.page > 1,
+      },
+    };
+  }
 
-    const record = await this.medicalRecordRepository.findById(recordId);
-    if (!record) {
-      throw new NotFoundError(HttpResponse.MEDICAL_RECORD_NOT_FOUND);
+  async getUserGrowthAnalytics(period: UserGrowthPeriod): Promise<AdminUserGrowthDTO> {
+    if (!this.adminRepository.getUserGrowthAnalytics) {
+      throw new Error("User growth analytics repository is not configured.");
     }
-
-    try {
-      const stored = await this.storageService.getPrivateObjectStream(
-        record.storageKey,
-        record.storageProvider
-      );
-      const fileName = (record.originalFileName || record.fileName).replace(
-        /["\r\n\\]/g,
-        "_"
-      );
-
-      return {
-        stream: stored.stream,
-        mimeType: record.mimeType || stored.contentType || "application/pdf",
-        fileName,
-        fileSize: stored.contentLength ?? record.fileSize,
-      };
-    } catch {
-      throw new NotFoundError(HttpResponse.MEDICAL_RECORD_FILE_MISSING);
-    }
+    return this.adminRepository.getUserGrowthAnalytics(period);
   }
 }

@@ -49,11 +49,17 @@ export const ROUTES = {
     UNBLOCK_DOCTOR:     '/doctors/:doctorId/unblock',
     DELETE_DOCTOR:      '/doctors/:doctorId',
     DOCTOR_REPORTS:     '/doctor-reports',
+    DOCTOR_REPORTS_OVERVIEW: '/doctor-reports/overview',
     DOCTOR_REPORT_DETAIL: '/doctor-reports/:reportId',
     RESOLVE_DOCTOR_REPORT: '/doctor-reports/:reportId/resolve',
     TEST_REQUESTS:      '/test-requests',
     TEST_REQUEST_DETAIL: '/test-requests/:requestId',
     TEST_REQUEST_REPORT_FILE: '/test-requests/:requestId/reports/:recordId/file',
+    PREMIUM_OVERVIEW:   '/premium/overview',
+    PREMIUM_PLANS:      '/premium/plans',
+    PREMIUM_PLAN_DETAIL: '/premium/plans/:planId',
+    PREMIUM_SUBSCRIPTIONS: '/premium/subscriptions',
+    ANALYTICS_USER_GROWTH: '/analytics/user-growth',
   },
 
   DOCTOR: {

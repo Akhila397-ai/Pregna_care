@@ -722,6 +722,20 @@ export class DoctorController implements IDoctorController {
     }
   };
 
+  getDoctorReportsOverview = async (req: Request, res: Response): Promise<void> => {
+    const requestId = req.id || 'N/A';
+    try {
+      const result = await this.doctorService.getDoctorReportsOverview();
+      res.status(HttpStatus.OK).json({
+        success: true,
+        data: result,
+      });
+    } catch (error: unknown) {
+      logger.error('DoctorController.getDoctorReportsOverview error:', error);
+      this._handleError(res, error, requestId);
+    }
+  };
+
   getDoctorReports = async (req: Request, res: Response): Promise<void> => {
     const requestId = req.id || 'N/A';
     try {

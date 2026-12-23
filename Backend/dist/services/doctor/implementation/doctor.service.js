@@ -1885,6 +1885,9 @@ let DoctorService = class DoctorService {
         const populated = await this.doctorReportRepository.findReportById(report._id.toString());
         return toDoctorReportDTO(populated || report);
     }
+    async getDoctorReportsOverview() {
+        return await this.doctorReportRepository.getAdminOverviewStats();
+    }
     async getDoctorReports(query) {
         if (this.doctorReportRepository.findPaginatedForAdmin) {
             const { items, total, summary } = await this.doctorReportRepository.findPaginatedForAdmin(query);

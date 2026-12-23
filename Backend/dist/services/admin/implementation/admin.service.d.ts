@@ -3,8 +3,11 @@ import type { IAdminService, AdminDocumentStreamDTO } from "../interface/IAdmin.
 import type { IAdminRepository } from "../../../repositories/admin/interface/IAdmin.repository.js";
 import type { ITestRequestRepository } from "../../../repositories/testRequest/interface/ITestRequest.repository.js";
 import type { IMedicalRecordRepository } from "../../../repositories/medicalRecord/interface/IMedicalRecord.repository.js";
+import type { ISubscriptionPlanRepository } from "../../../repositories/subscriptionPlan/interface/ISubscriptionPlan.repository.js";
+import type { ISubscriptionRepository } from "../../../repositories/subscription/interface/ISubscription.repository.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
-import { AdminDashboardStatsDTO, AdminTestRequestDetailDTO, AdminTestRequestFilterQueryDTO, DocumentPresignedUrlDTO, GetMappedDoctorsResponse, GetMappedUsersResponse, PaginatedAdminTestRequestsDTO, VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
+import type { SubscriptionPlanDTO } from "../../../dtos/subscription.dto.js";
+import { AdminDashboardStatsDTO, AdminPremiumOverviewDTO, AdminSubscriptionsQueryDTO, AdminTestRequestDetailDTO, AdminTestRequestFilterQueryDTO, AdminUserGrowthDTO, CreateSubscriptionPlanDTO, DocumentPresignedUrlDTO, GetMappedDoctorsResponse, GetMappedUsersResponse, PaginatedAdminSubscriptionsDTO, PaginatedAdminTestRequestsDTO, UpdateSubscriptionPlanDTO, UserGrowthPeriod, VerifyDoctorDTO } from "../../../dtos/admin.dto.js";
 import type { IStorageService } from "../../storage/interface/IStorage.service.js";
 import { DocumentType } from "../interface/IAdmin.service.js";
 export declare class AdminService implements IAdminService {
@@ -12,7 +15,9 @@ export declare class AdminService implements IAdminService {
     private storageService;
     private testRequestRepository?;
     private medicalRecordRepository?;
-    constructor(adminRepository: IAdminRepository, storageService: IStorageService, testRequestRepository?: ITestRequestRepository | undefined, medicalRecordRepository?: IMedicalRecordRepository | undefined);
+    private subscriptionPlanRepository?;
+    private subscriptionRepository?;
+    constructor(adminRepository: IAdminRepository, storageService: IStorageService, testRequestRepository?: ITestRequestRepository | undefined, medicalRecordRepository?: IMedicalRecordRepository | undefined, subscriptionPlanRepository?: ISubscriptionPlanRepository | undefined, subscriptionRepository?: ISubscriptionRepository | undefined);
     getAllUsers(page: number, limit: number): Promise<GetMappedUsersResponse>;
     blockUser(userId: string): Promise<MessageResponseDTO>;
     unblockUser(userId: string): Promise<MessageResponseDTO>;
@@ -32,6 +37,12 @@ export declare class AdminService implements IAdminService {
     getDashboardStats(): Promise<AdminDashboardStatsDTO>;
     getTestRequests(query: AdminTestRequestFilterQueryDTO): Promise<PaginatedAdminTestRequestsDTO>;
     getTestRequestById(requestId: string): Promise<AdminTestRequestDetailDTO>;
-    getTestRequestReportFile(requestId: string, recordId: string): Promise<AdminDocumentStreamDTO>;
+    getTestRequestReportFile(_requestId: string, _recordId: string): Promise<AdminDocumentStreamDTO>;
+    getPremiumOverview(): Promise<AdminPremiumOverviewDTO>;
+    getAllPlans(): Promise<SubscriptionPlanDTO[]>;
+    createPlan(dto: CreateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO>;
+    updatePlan(planId: string, dto: UpdateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO>;
+    getSubscriptions(query: AdminSubscriptionsQueryDTO): Promise<PaginatedAdminSubscriptionsDTO>;
+    getUserGrowthAnalytics(period: UserGrowthPeriod): Promise<AdminUserGrowthDTO>;
 }
 //# sourceMappingURL=admin.service.d.ts.map

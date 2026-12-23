@@ -139,4 +139,6 @@ const UserSchema = new Schema<IUserDocument>(
   { timestamps: true}
 )
 
+UserSchema.index({ isDeleted: 1, role: 1, createdAt: 1 });
+
 export default mongoose.models.User || mongoose.model<IUserDocument>('User', UserSchema);

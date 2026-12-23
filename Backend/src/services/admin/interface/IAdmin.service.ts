@@ -1,14 +1,22 @@
 import { Readable } from "node:stream";
 import {
   AdminDashboardStatsDTO,
+  AdminPremiumOverviewDTO,
+  AdminSubscriptionsQueryDTO,
   AdminTestRequestDetailDTO,
   AdminTestRequestFilterQueryDTO,
+  AdminUserGrowthDTO,
+  CreateSubscriptionPlanDTO,
   DocumentPresignedUrlDTO,
   GetMappedDoctorsResponse,
   GetMappedUsersResponse,
+  PaginatedAdminSubscriptionsDTO,
   PaginatedAdminTestRequestsDTO,
+  UpdateSubscriptionPlanDTO,
+  UserGrowthPeriod,
   VerifyDoctorDTO,
 } from "../../../dtos/admin.dto.js";
+import type { SubscriptionPlanDTO } from "../../../dtos/subscription.dto.js";
 import { MessageResponseDTO } from "../../../dtos/auth.dto.js";
 
 export type DocumentType =
@@ -58,4 +66,14 @@ export interface IAdminService {
     requestId: string,
     recordId: string
   ): Promise<AdminDocumentStreamDTO>;
+
+  // Premium Management
+  getPremiumOverview(): Promise<AdminPremiumOverviewDTO>;
+  getAllPlans(): Promise<SubscriptionPlanDTO[]>;
+  createPlan(dto: CreateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO>;
+  updatePlan(planId: string, dto: UpdateSubscriptionPlanDTO): Promise<SubscriptionPlanDTO>;
+  getSubscriptions(query: AdminSubscriptionsQueryDTO): Promise<PaginatedAdminSubscriptionsDTO>;
+
+  // Analytics
+  getUserGrowthAnalytics(period: UserGrowthPeriod): Promise<AdminUserGrowthDTO>;
 }

@@ -23,5 +23,11 @@ export declare class AdminController implements IAdminController {
     getTestRequests: (req: Request, res: Response) => Promise<void>;
     getTestRequestById: (req: Request, res: Response) => Promise<void>;
     getTestRequestReportFile: (req: Request, res: Response) => Promise<void>;
+    getPremiumOverview: (req: Request, res: Response) => Promise<void>;
+    getAllPlans: (req: Request, res: Response) => Promise<void>;
+    createPlan: (req: Request, res: Response) => Promise<void>;
+    updatePlan: (req: Request, res: Response) => Promise<void>;
+    getSubscriptions: (req: Request, res: Response) => Promise<void>;
+    getUserGrowthAnalytics: (req: Request, res: Response) => Promise<void>;
 }
 //# sourceMappingURL=admin.controller.d.ts.map

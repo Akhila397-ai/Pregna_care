@@ -16,10 +16,14 @@ let SubscriptionPlanRepository = class SubscriptionPlanRepository {
             currency: data.currency,
             durationDays: data.durationDays,
             features: data.features ?? [],
+            isActive: data.isActive ?? true,
         });
     }
     async findActivePlans() {
         return await subscriptionPlanModel.find({ isActive: true }).sort({ price: 1 });
+    }
+    async findAllPlans() {
+        return await subscriptionPlanModel.find({}).sort({ createdAt: -1 });
     }
     async findPlanById(planId) {
         if (!Types.ObjectId.isValid(planId))

@@ -9,7 +9,11 @@ import { HttpResponse } from "../../../constants/messages.constant.js";
 import { DocumentType } from "../../../services/admin/interface/IAdmin.service.js";
 import { logger } from "../../../shared/logger/logger.js";
 import { AppError, ValidationError } from "../../../shared/errors/AppError.js";
-import { adminTestRequestQuerySchema } from "../../../validators/admin.validator.js";
+import {
+  adminSubscriptionsQuerySchema,
+  adminTestRequestQuerySchema,
+  adminUserGrowthQuerySchema,
+} from "../../../validators/admin.validator.js";
 
 @injectable()
 export class AdminController implements IAdminController {
@@ -355,6 +359,79 @@ export class AdminController implements IAdminController {
         res,
         "Failed to retrieve test request report."
       );
+    }
+  };
+
+  getPremiumOverview = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const data = await this.adminService.getPremiumOverview();
+      res.status(HttpStatus.OK).json({ success: true, data });
+    } catch (error: unknown) {
+      logger.error("AdminController.getPremiumOverview error:", error);
+      this.handleError(error, req, res, "Failed to fetch premium overview.");
+    }
+  };
+
+  getAllPlans = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const data = await this.adminService.getAllPlans();
+      res.status(HttpStatus.OK).json({ success: true, data });
+    } catch (error: unknown) {
+      logger.error("AdminController.getAllPlans error:", error);
+      this.handleError(error, req, res, "Failed to fetch subscription plans.");
+    }
+  };
+
+  createPlan = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const data = await this.adminService.createPlan(req.body);
+      res.status(HttpStatus.CREATED).json({
+        success: true,
+        message: "Subscription plan created successfully.",
+        data,
+      });
+    } catch (error: unknown) {
+      logger.error("AdminController.createPlan error:", error);
+      this.handleError(error, req, res, "Failed to create subscription plan.");
+    }
+  };
+
+  updatePlan = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const planId = (
+        Array.isArray(req.params.planId) ? req.params.planId[0] : req.params.planId
+      ) as string;
+      const data = await this.adminService.updatePlan(planId, req.body);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: "Subscription plan updated successfully.",
+        data,
+      });
+    } catch (error: unknown) {
+      logger.error("AdminController.updatePlan error:", error);
+      this.handleError(error, req, res, "Failed to update subscription plan.");
+    }
+  };
+
+  getSubscriptions = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const query = adminSubscriptionsQuerySchema.parse(req.query);
+      const data = await this.adminService.getSubscriptions(query);
+      res.status(HttpStatus.OK).json({ success: true, data });
+    } catch (error: unknown) {
+      logger.error("AdminController.getSubscriptions error:", error);
+      this.handleError(error, req, res, "Failed to fetch subscriptions.");
+    }
+  };
+
+  getUserGrowthAnalytics = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { period } = adminUserGrowthQuerySchema.parse(req.query);
+      const data = await this.adminService.getUserGrowthAnalytics(period);
+      res.status(HttpStatus.OK).json({ success: true, data });
+    } catch (error: unknown) {
+      logger.error("AdminController.getUserGrowthAnalytics error:", error);
+      this.handleError(error, req, res, "Failed to fetch user growth analytics.");
     }
   };
 }

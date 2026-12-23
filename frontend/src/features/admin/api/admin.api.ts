@@ -3,15 +3,24 @@ import {
   AdminDashboardStats,
   AdminDoctorReportItem,
   AdminDoctorReportQuery,
+  AdminDoctorReportsOverview,
+  AdminPremiumOverview,
+  AdminSubscriptionPlan,
+  AdminSubscriptionsQuery,
   AdminTestRequestDetail,
   AdminTestRequestQuery,
+  AdminUserGrowthData,
+  CreateSubscriptionPlanPayload,
   DocumentPresignedUrl,
   DocumentType,
   GetMappedDoctorsResponse,
   getMappedUsersResponse,
   PaginatedAdminDoctorReportsResponse,
+  PaginatedAdminSubscriptionsResponse,
   PaginatedAdminTestRequestsResponse,
   ResolveDoctorReportPayload,
+  UpdateSubscriptionPlanPayload,
+  UserGrowthPeriod,
 } from '../types/admin.types';
 
 export const adminApi = {
@@ -131,19 +140,9 @@ export const adminApi = {
     return res.data.data;
   },
 
-  fetchTestRequestReportBlob: async (
-    requestId: string,
-    recordId: string
-  ): Promise<{ blob: Blob; contentType: string }> => {
-    const res = await axiosInstance.get<Blob>(
-      `/admin/test-requests/${requestId}/reports/${recordId}/file`,
-      { responseType: 'blob' }
-    );
-    const contentType =
-      (res.headers['content-type'] as string | undefined) ||
-      res.data.type ||
-      'application/pdf';
-    return { blob: res.data, contentType };
+  getDoctorReportsOverview: async (): Promise<AdminDoctorReportsOverview> => {
+    const res = await axiosInstance.get('/admin/doctor-reports/overview');
+    return res.data.data;
   },
 
   getDoctorReports: async (
@@ -183,6 +182,57 @@ export const adminApi = {
         status,
       }
     );
+    return res.data.data;
+  },
+
+  getPremiumOverview: async (): Promise<AdminPremiumOverview> => {
+    const res = await axiosInstance.get('/admin/premium/overview');
+    return res.data.data;
+  },
+
+  getAllPlans: async (): Promise<AdminSubscriptionPlan[]> => {
+    const res = await axiosInstance.get('/admin/premium/plans');
+    return res.data.data;
+  },
+
+  createPlan: async (
+    payload: CreateSubscriptionPlanPayload
+  ): Promise<AdminSubscriptionPlan> => {
+    const res = await axiosInstance.post('/admin/premium/plans', payload);
+    return res.data.data;
+  },
+
+  updatePlan: async (
+    planId: string,
+    payload: UpdateSubscriptionPlanPayload
+  ): Promise<AdminSubscriptionPlan> => {
+    const res = await axiosInstance.patch(`/admin/premium/plans/${planId}`, payload);
+    return res.data.data;
+  },
+
+  getSubscriptions: async (
+    params: AdminSubscriptionsQuery
+  ): Promise<PaginatedAdminSubscriptionsResponse> => {
+    const cleanParams: Record<string, string | number> = {
+      page: params.page,
+      limit: params.limit,
+      sort: params.sort,
+    };
+    if (params.search?.trim()) cleanParams.search = params.search.trim();
+    if (params.status) cleanParams.status = params.status;
+
+    const res = await axiosInstance.get('/admin/premium/subscriptions', {
+      params: cleanParams,
+    });
+    return res.data.data;
+  },
+
+  getUserGrowthAnalytics: async (
+    period: UserGrowthPeriod
+  ): Promise<AdminUserGrowthData> => {
+    const res = await axiosInstance.get('/admin/analytics/user-growth', {
+      params: { period },
+    });
     return res.data.data;
   },
 };

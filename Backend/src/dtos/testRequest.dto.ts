@@ -124,6 +124,7 @@ export interface TestRequestSummaryCountsDTO {
   reviewed: number;
   urgent: number;
   cancelled: number;
+  scanRequests?: number;
 }
 
 export interface PaginatedTestRequestsDTO {

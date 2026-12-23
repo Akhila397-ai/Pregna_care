@@ -43,11 +43,17 @@ export declare const ROUTES: {
         readonly UNBLOCK_DOCTOR: "/doctors/:doctorId/unblock";
         readonly DELETE_DOCTOR: "/doctors/:doctorId";
         readonly DOCTOR_REPORTS: "/doctor-reports";
+        readonly DOCTOR_REPORTS_OVERVIEW: "/doctor-reports/overview";
         readonly DOCTOR_REPORT_DETAIL: "/doctor-reports/:reportId";
         readonly RESOLVE_DOCTOR_REPORT: "/doctor-reports/:reportId/resolve";
         readonly TEST_REQUESTS: "/test-requests";
         readonly TEST_REQUEST_DETAIL: "/test-requests/:requestId";
         readonly TEST_REQUEST_REPORT_FILE: "/test-requests/:requestId/reports/:recordId/file";
+        readonly PREMIUM_OVERVIEW: "/premium/overview";
+        readonly PREMIUM_PLANS: "/premium/plans";
+        readonly PREMIUM_PLAN_DETAIL: "/premium/plans/:planId";
+        readonly PREMIUM_SUBSCRIPTIONS: "/premium/subscriptions";
+        readonly ANALYTICS_USER_GROWTH: "/analytics/user-growth";
     };
     readonly DOCTOR: {
         readonly BASE: "/api/doctor";
