@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '@/shared/utils/confirmDialog';
+import { notify } from '@/shared/utils/notify';
 import type { AppAxiosError } from '@/shared/api/axiosInstance';
 import type { CareVisibility } from '@/features/doctor/types/doctor.types';
 import { testRecordApi } from '@/features/tests/api/testRecord.api';
@@ -244,12 +246,22 @@ export const DoctorCareManagementView: React.FC<
   };
 
   const handleDeleteNote = async (noteId: string) => {
+    const confirmed = await confirmAction({
+      title: 'Delete consultation note?',
+      text: 'This consultation note will be permanently removed.',
+      confirmText: 'Delete Note',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await careApi.deleteConsultationNote(noteId);
       flashNotice('Consultation note deleted.');
+      notify.success('Consultation note deleted.');
       await loadPatientsAndCareData();
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to delete consultation note.'));
+      const msg = getErrorMessage(err, 'Unable to delete consultation note.');
+      setError(msg);
+      notify.error(msg);
     }
   };
 
@@ -412,12 +424,22 @@ export const DoctorCareManagementView: React.FC<
   };
 
   const handleDeleteRx = async (rxId: string) => {
+    const confirmed = await confirmAction({
+      title: 'Delete prescription?',
+      text: 'This prescription record will be removed.',
+      confirmText: 'Delete Prescription',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await careApi.deletePrescription(rxId);
       flashNotice('Prescription removed.');
+      notify.success('Prescription removed.');
       await loadPatientsAndCareData();
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to delete prescription.'));
+      const msg = getErrorMessage(err, 'Unable to delete prescription.');
+      setError(msg);
+      notify.error(msg);
     }
   };
 
@@ -522,12 +544,22 @@ export const DoctorCareManagementView: React.FC<
   };
 
   const handleDeleteFollowUp = async (followUpId: string) => {
+    const confirmed = await confirmAction({
+      title: 'Delete follow-up recommendation?',
+      text: 'This follow-up recommendation will be removed from the care plan.',
+      confirmText: 'Delete Follow-Up',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await careApi.deleteFollowUp(followUpId);
       flashNotice('Follow-up recommendation deleted.');
+      notify.success('Follow-up recommendation deleted.');
       await loadPatientsAndCareData();
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to delete follow-up.'));
+      const msg = getErrorMessage(err, 'Unable to delete follow-up.');
+      setError(msg);
+      notify.error(msg);
     }
   };
 

@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { confirmAction } from '@/shared/utils/confirmDialog';
+import { getFriendlyErrorMessage, notify } from '@/shared/utils/notify';
 import { useAdmin } from '../hooks/useAdmin';
 import type {
   AdminSubscriptionPlan,
@@ -191,15 +193,26 @@ export const AdminPremiumSection: React.FC = () => {
 
   const handleTogglePlanStatus = async (plan: AdminSubscriptionPlan) => {
     if (actionLoading) return;
+    if (plan.isActive) {
+      const confirmed = await confirmAction({
+        title: `Deactivate "${plan.name}"?`,
+        text: 'New users will no longer be able to subscribe to this plan, while existing active subscribers remain unaffected.',
+        confirmText: 'Deactivate Plan',
+        variant: 'warning',
+      });
+      if (!confirmed) return;
+    }
     setSuccessMessage(null);
     try {
       await updatePlan(plan.id, { isActive: !plan.isActive });
-      setSuccessMessage(
-        `${plan.name} is now ${!plan.isActive ? 'active' : 'inactive'}.`
-      );
+      const msg = `${plan.name} is now ${!plan.isActive ? 'active' : 'inactive'}.`;
+      setSuccessMessage(msg);
+      notify.success(msg);
       void getPremiumOverview().catch(() => undefined);
-    } catch {
-      // Handled by Redux error state
+    } catch (err: unknown) {
+      notify.error(
+        getFriendlyErrorMessage(err, 'Failed to update subscription plan status.')
+      );
     }
   };
 

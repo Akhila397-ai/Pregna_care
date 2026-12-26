@@ -1,10 +1,12 @@
 import { BrowserRouter } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import AppRoutes from '@/app/routes/AppRoutes';
 import { useEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { clearError, getMeThunk, refreshTokenThunk,logout } from './app/store/slices/auth.slice';
 import { clearAdminData } from './app/store/slices/admin.slice';
 import { clearDoctorState } from './features/doctor/store/doctor.slice';
+import { notify } from '@/shared/utils/notify';
 
 const App = () => {
   const dispatch = useAppDispatch();
@@ -40,6 +42,7 @@ const App = () => {
       dispatch(logout());
       dispatch(clearAdminData())
       dispatch(clearDoctorState())
+      notify.warning('Your session has expired. Please log in again.');
     }
     window.addEventListener('auth:session-expired',handleSessionExpired)
 
@@ -69,6 +72,7 @@ const App = () => {
 
   return (
     <BrowserRouter>
+      <Toaster position="top-right" richColors closeButton duration={4000} />
       <AppRoutes />
     </BrowserRouter>
   );

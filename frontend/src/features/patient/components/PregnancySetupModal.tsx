@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { notify } from '@/shared/utils/notify';
 import { authApi } from '@/features/auth/api/auth.api';
 import { PregnancyDetailsResponse } from '@/features/auth/types/auth.types';
 import { validatePregnancyLmp, hasErrors } from '../utils/validation';
@@ -46,6 +47,7 @@ export const PregnancySetupModal: React.FC<PregnancySetupModalProps> = ({
 
     try {
       const response = await authApi.setPregnancyLMP({ lmpDate });
+      notify.success('Pregnancy information saved.');
       onSuccess(response);
       onClose();
     } catch (err: unknown) {

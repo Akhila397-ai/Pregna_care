@@ -656,6 +656,15 @@ export const DoctorTestsScansView: React.FC<DoctorTestsScansViewProps> = ({
               {statusModalTest.testName} · {statusModalTest.patientName}
             </p>
 
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+              >
+                {error}
+              </div>
+            )}
+
             <div>
               <label className="mb-1 block text-xs font-bold text-[var(--text-secondary)]">
                 Status

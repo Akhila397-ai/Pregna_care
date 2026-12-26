@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAppDispatch,  useAppSelector } from "@/app/store/hooks";
 import { fetchPlansThunk, fetchMySubscriptionThunk, createCheckoutThunk, verifyPaymentThunk, clearSubscriptionError, setSubscriptionError,markSubscriptionExpired } from "../store/subscription.slice";
 import { loadRazorpayScript, RazorpaySuccessResponse } from "../utils/razorpay";
+import { notify } from "@/shared/utils/notify";
 
 
 export const useSubscription = () => {
@@ -42,6 +43,11 @@ export const useSubscription = () => {
             order_id: checkout.orderId,
             prefill: {name: user?.name, email: user?.email},
             theme: { color: "#10b981"},
+            modal: {
+                ondismiss: () => {
+                    notify.info("Payment window closed. No charge was made.");
+                },
+            },
             handler: (response: RazorpaySuccessResponse) => {
                 void dispatch(
                     verifyPaymentThunk({
@@ -49,7 +55,11 @@ export const useSubscription = () => {
                         razorpayPaymentId: response.razorpay_payment_id,
                         razorpaySignature: response.razorpay_signature,
                     })
-                )
+                ).then((verifyResult) => {
+                    if (verifyPaymentThunk.fulfilled.match(verifyResult)) {
+                        notify.success("Premium subscription activated!");
+                    }
+                });
             }
         });
 

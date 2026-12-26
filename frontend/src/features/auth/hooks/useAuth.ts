@@ -18,6 +18,7 @@ import axiosInstance from '@/shared/api/axiosInstance';
 import { clearAdminData } from '@/app/store/slices/admin.slice';
 import { clearDoctorState } from '@/features/doctor/store/doctor.slice';
 import { authApi } from '../api/auth.api';
+import { notify } from '@/shared/utils/notify';
 
 
 export const useAuth = () => {
@@ -75,15 +76,18 @@ export const useAuth = () => {
   }
 
   // ── Register ──────────────────────────────────
-  const register = async (name: string, email: string, password: string) => {
+  const register = async (name: string, email: string, password: string): Promise<boolean> => {
     const result = await dispatch(registerThunk({ name, email, password }));
     if (registerThunk.fulfilled.match(result)) {
+      notify.success('Account created! Enter the verification code sent to your email.');
       navigate('/verify-otp');
+      return true;
     }
+    return false;
   };
 
   // ── Verify OTP ────────────────────────────────
-  const verifyOTP = async (otp: string) => {
+  const verifyOTP = async (otp: string): Promise<boolean> => {
     const result = await dispatch(
       verifyOTPThunk({
         email: pendingEmail || '',
@@ -92,12 +96,15 @@ export const useAuth = () => {
       })
     );
     if (verifyOTPThunk.fulfilled.match(result)) {
+      notify.success('Verification successful.');
       if (otpPurpose === 'forgot_password') {
         navigate('/reset-password');
       } else {
         navigate('/dashboard');
       }
+      return true;
     }
+    return false;
   };
 
   // ── Login(All roles) ──────────────────────────
@@ -144,24 +151,29 @@ export const useAuth = () => {
     }
   };
 
-  const googleLogin = async (idToken: string) => {
+  const googleLogin = async (idToken: string): Promise<boolean> => {
     const result = await dispatch(googleLoginThunk(idToken));
 
     if(googleLoginThunk.fulfilled.match(result)){
-      await navigationAfterAuth(result.payload.user)
+      await navigationAfterAuth(result.payload.user);
+      return true;
     }
+    return false;
   };
 
   // ── Forgot Password ───────────────────────────
-  const forgotPassword = async (email: string) => {
+  const forgotPassword = async (email: string): Promise<boolean> => {
     const result = await dispatch(forgotPasswordThunk({ email }));
     if (forgotPasswordThunk.fulfilled.match(result)) {
+      notify.success('Verification code sent to your email.');
       navigate('/verify-otp');
+      return true;
     }
+    return false;
   };
 
   // ── Reset Password ────────────────────────────
-  const resetPassword = async (newPassword: string) => {
+  const resetPassword = async (newPassword: string): Promise<boolean> => {
     const result = await dispatch(
       resetPasswordThunk({
         newPassword,
@@ -170,18 +182,31 @@ export const useAuth = () => {
     );
 
     if (resetPasswordThunk.fulfilled.match(result)) {
+      notify.success('Password reset successfully. Please log in.');
       navigate('/login');
+      return true;
     }
+    return false;
   };
 
   // ── Resend OTP ────────────────────────────────
-  const resendOTP = async () => {
-    await dispatch(
+  const resendOTP = async (): Promise<boolean> => {
+    const result = await dispatch(
       resendOTPThunk({
         email: pendingEmail || '',
         purpose: otpPurpose || 'signup',
       })
     );
+    if (resendOTPThunk.fulfilled.match(result)) {
+      notify.success('A new verification code has been sent to your email.');
+      return true;
+    }
+    notify.error(
+      typeof result.payload === 'string'
+        ? result.payload
+        : 'Unable to resend verification code. Please try again.'
+    );
+    return false;
   };
 
   const refreshToken = async () => {
@@ -192,9 +217,10 @@ export const useAuth = () => {
     }
   };
 
-  const selectOnboarding = async (type: OnboardingType) => {
+  const selectOnboarding = async (type: OnboardingType): Promise<boolean> => {
     const result = await dispatch(setOnboardingThunk({ onboardingType: type }));
     if (setOnboardingThunk.fulfilled.match(result)) {
+      notify.success('Your journey preferences have been saved.');
       if (type === 'pregnant') {
         navigate('/dashboard/pregnancy');
       } else if (type === 'trying') {
@@ -204,7 +230,14 @@ export const useAuth = () => {
       } else if (type === 'exploring') {
         navigate('/dashboard/explore');
       }
+      return true;
     }
+    notify.error(
+      typeof result.payload === 'string'
+        ? result.payload
+        : 'Unable to update your journey selection.'
+    );
+    return false;
   };
 
   // ── Logout ────────────────────────────────────
@@ -220,6 +253,7 @@ export const useAuth = () => {
       dispatch(logout());
       dispatch(clearAdminData())
       dispatch(clearDoctorState());
+      notify.info('You have been logged out.');
       navigate('/login',{replace: true})
     }
   };

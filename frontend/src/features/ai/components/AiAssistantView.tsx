@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { confirmAction } from '@/shared/utils/confirmDialog';
+import { notify } from '@/shared/utils/notify';
 import { useAiAssistant } from '../hooks/useAssistant';
 import { AiMessageBubble } from './AiMessageBubble';
 import { AiChatInput } from './AiChatInput';
@@ -44,10 +46,16 @@ export const AiAssistantView: React.FC = () => {
     void openChat(chatId);
   };
 
-  const handleDelete = (chatId: string) => {
-    if (window.confirm('Delete this conversation?')) {
-      void deleteChat(chatId);
-    }
+  const handleDelete = async (chatId: string) => {
+    const confirmed = await confirmAction({
+      title: 'Delete this conversation?',
+      text: 'All messages in this AI chat will be permanently removed.',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    await deleteChat(chatId);
+    notify.success('Conversation deleted.');
   };
 
   const handleNew = () => {

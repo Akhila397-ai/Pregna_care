@@ -1,4 +1,5 @@
 import { GoogleLogin } from "@react-oauth/google";
+import { notify } from "@/shared/utils/notify";
 
 interface GoogleAuthButtonProps {
     onCredentialRecieved: (idToken: string) => void;
@@ -9,16 +10,16 @@ const GoogleAuthButton = ({
 }: GoogleAuthButtonProps) => {
     const handleSuccess = (response: { credential?: string}) => {
         if(!response.credential){
-            console.error('Google ID was not recieved');
-            return
+            notify.error("Google sign-in did not return credentials. Please try again.");
+            return;
         }
 
-        onCredentialRecieved(response.credential)
+        onCredentialRecieved(response.credential);
     };
 
     const handleError = () => {
-        console.error('Google authentication failed')
-    }
+        notify.error("Google sign-in failed. Please try again.");
+    };
 
     return (
         <div className="flex justify-center w-full">

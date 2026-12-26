@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { getFriendlyErrorMessage, notify } from '@/shared/utils/notify';
 import {
   Appointment,
   PatientPrimaryDoctorStatus,
@@ -71,9 +72,12 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
       });
       setCancelingAppointment(null);
       setCancelReason('');
+      notify.success('Appointment cancelled.');
       fetchAppointments();
-    } catch (err) {
-      console.error('Cancel appointment error:', err);
+    } catch (err: unknown) {
+      notify.error(
+        getFriendlyErrorMessage(err, 'Unable to cancel appointment. Please try again.')
+      );
     } finally {
       setIsCanceling(false);
     }
@@ -88,8 +92,13 @@ export const PatientAppointmentsView: React.FC<PatientAppointmentsViewProps> = (
         onRefreshPrimaryDoctor();
         setTimeout(() => setPrimarySuccessMessage(null), 5000);
       }
-    } catch (err) {
-      console.error('Request primary doctor error:', err);
+    } catch (err: unknown) {
+      notify.error(
+        getFriendlyErrorMessage(
+          err,
+          'Unable to send primary doctor request. Please try again.'
+        )
+      );
     } finally {
       setRequestingDoctorId(null);
     }

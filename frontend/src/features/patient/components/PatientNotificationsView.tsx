@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getFriendlyErrorMessage, notify } from '@/shared/utils/notify';
 import { doctorApi } from '@/features/doctor/api/doctor.api';
 import type { Appointment } from '@/features/doctor/types/doctor.types';
 import { notificationApi } from '@/features/notifications/api/notification.api';
@@ -79,8 +80,10 @@ export const PatientNotificationsView: React.FC<
         prev.map((item) => (item.id === notificationId ? updated : item))
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
-    } catch {
-      /* ignore transient read-sync errors */
+    } catch (err: unknown) {
+      notify.error(
+        getFriendlyErrorMessage(err, 'Unable to mark notification as read.')
+      );
     }
   };
 
@@ -92,8 +95,11 @@ export const PatientNotificationsView: React.FC<
         prev.map((item) => ({ ...item, isRead: true }))
       );
       setUnreadCount(0);
-    } catch {
-      /* ignore transient read-sync errors */
+      notify.success('All notifications marked as read.');
+    } catch (err: unknown) {
+      notify.error(
+        getFriendlyErrorMessage(err, 'Unable to mark all notifications as read.')
+      );
     } finally {
       setMarkingAll(false);
     }

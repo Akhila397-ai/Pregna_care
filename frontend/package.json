@@ -18,6 +18,8 @@
     "react-markdown": "^10.1.0",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.13.1",
+    "sonner": "^2.0.8",
+    "sweetalert2": "^11.26.31",
     "zod": "^4.6.5"
   },
   "devDependencies": {

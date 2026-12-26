@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { confirmAction } from '@/shared/utils/confirmDialog';
+import { getFriendlyErrorMessage, notify } from '@/shared/utils/notify';
 import { authApi } from '@/features/auth/api/auth.api';
 import {
   EmergencyContact,
@@ -137,6 +139,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({ isOpen, onClose }) => {
           relationship,
         });
         setContacts(res.emergencyContacts || []);
+        notify.success('Emergency contact updated.');
       } else {
         const res = await authApi.addEmergencyContact({
           name: name.trim(),
@@ -144,6 +147,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({ isOpen, onClose }) => {
           relationship,
         });
         setContacts(res.emergencyContacts || []);
+        notify.success('Emergency contact added.');
       }
       setIsFormOpen(false);
       setEditingContactId(null);
@@ -179,15 +183,21 @@ export const SOSModal: React.FC<SOSModalProps> = ({ isOpen, onClose }) => {
   };
 
   const handleDeleteContact = async (contactId: string) => {
-    if (!confirm('Are you sure you want to remove this emergency contact?')) return;
+    const confirmed = await confirmAction({
+      title: 'Remove emergency contact?',
+      text: 'This contact will no longer appear in your SOS emergency list.',
+      confirmText: 'Remove',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       const res = await authApi.deleteEmergencyContact(contactId);
       setContacts(res.emergencyContacts || []);
+      notify.success('Emergency contact removed.');
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Failed to remove contact.';
+      const msg = getFriendlyErrorMessage(err, 'Failed to remove contact.');
       setError(msg);
+      notify.error(msg);
     }
   };
 

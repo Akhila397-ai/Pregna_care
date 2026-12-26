@@ -1,4 +1,4 @@
-import { CheckoutResponseDTO,MySubscriptionDTO,SubscriptionDTO,SubscriptionPlanDTO,VerifyPaymentDTO } from "../../../dtos/subscription.dto.js";
+import { CheckoutResponseDTO, MySubscriptionDTO, SubscriptionPlanDTO, VerifyPaymentDTO } from "../../../dtos/subscription.dto.js";
 
 export interface ISubscriptionService {
     getPlans(): Promise<SubscriptionPlanDTO[]>;

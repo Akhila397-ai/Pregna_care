@@ -122,24 +122,30 @@ const ForgotPasswordPage = () => {
     const errs = validateForgotPassword(email);
     if (hasErrors(errs)) { setEmailErrors(errs); return; }
     setEmailErrors({});
-    await forgotPassword(email);
-    setStep('otp');
+    const ok = await forgotPassword(email);
+    if (ok) {
+      setStep('otp');
+    }
   };
 
   const handleVerifyOtp = async () => {
     const errs = validateOTP(otp.join(''));
     if (hasErrors(errs)) { setOtpErrors(errs); return; }
     setOtpErrors({});
-    await verifyOTP(otp.join(''));
-    setStep('reset');
+    const ok = await verifyOTP(otp.join(''));
+    if (ok) {
+      setStep('reset');
+    }
   };
 
   const handleResetPassword = async () => {
     const errs = validateResetPassword(password, confirmPassword);
     if (hasErrors(errs)) { setResetErrors(errs); return; }
     setResetErrors({});
-    await resetPassword(password);
-    setStep('success');
+    const ok = await resetPassword(password);
+    if (ok) {
+      setStep('success');
+    }
   };
 
   // ── OTP Input Helpers ─────────────────────────
