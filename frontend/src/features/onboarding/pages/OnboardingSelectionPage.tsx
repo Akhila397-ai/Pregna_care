@@ -5,6 +5,7 @@ import { OnboardingType } from '../../auth/types/auth.types';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { PregnancySetupModal } from '@/features/patient/components/PregnancySetupModal';
 import { CycleSetupModal } from '@/features/patient/components/CycleSetupModal';
+import { confirmAction } from '@/shared/utils/confirmDialog';
 
 interface JourneyOption {
   type: OnboardingType;
@@ -85,7 +86,7 @@ const PRIMARY_JOURNEYS: JourneyOption[] = [
 ];
 
 const OnboardingSelectionPage: React.FC = () => {
-  const { user, selectOnboarding, loading, logoutUser } = useAuth();
+  const { user, selectOnboarding, loading, error, logoutUser } = useAuth();
   const navigate = useNavigate();
 
   const [isLmpModalOpen, setIsLmpModalOpen] = useState<boolean>(false);
@@ -114,7 +115,6 @@ const OnboardingSelectionPage: React.FC = () => {
       setIsLmpModalOpen(true);
     } else if (type === 'exploring') {
       await selectOnboarding('exploring');
-      navigate('/dashboard/explore', { replace: true });
     }
   };
 
@@ -141,7 +141,17 @@ const OnboardingSelectionPage: React.FC = () => {
         <div className="flex items-center gap-4">
           <ThemeToggle />
           <button
-            onClick={logoutUser}
+            onClick={async () => {
+              const confirmed = await confirmAction({
+                title: 'Log out of PregnaCare?',
+                text: 'You can sign back in anytime to continue setting up your journey.',
+                confirmText: 'Log Out',
+                variant: 'warning',
+              });
+              if (confirmed) {
+                await logoutUser();
+              }
+            }}
             className="text-xs px-3.5 py-1.5 rounded-xl border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-rose-500 hover:border-rose-200 dark:hover:border-rose-900/60 transition font-medium cursor-pointer"
           >
             Logout
@@ -151,6 +161,14 @@ const OnboardingSelectionPage: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="max-w-5xl mx-auto px-5 sm:px-8 py-10 lg:py-14 w-full">
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 text-center"
+          >
+            {error}
+          </div>
+        )}
         {/* Welcome Header */}
         <div className="text-center mb-10 lg:mb-12">
           {user && (

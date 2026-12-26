@@ -61,10 +61,9 @@ const OTPPage = () => {
         setLocalError(validationError)
         return
     }
-    await verifyOTP(otp);
+    const ok = await verifyOTP(otp);
 
-    // reset if error (redux error will show)
-    if (error) {
+    if (!ok) {
       setDigits(['', '', '', '', '', '']);
       inputRefs.current[0]?.focus();
     }
@@ -72,11 +71,13 @@ const OTPPage = () => {
 
   // ── Resend ────────────────────────────────────
   const handleResend = async () => {
-    if (resendTimer > 0) return;
-    await resendOTP();
-    setResendTimer(30);
-    setDigits(['', '', '', '', '', '']);
-    inputRefs.current[0]?.focus();
+    if (resendTimer > 0 || loading) return;
+    const ok = await resendOTP();
+    if (ok) {
+      setResendTimer(30);
+      setDigits(['', '', '', '', '', '']);
+      inputRefs.current[0]?.focus();
+    }
   };
 
   const displayError = localError.otp || error;

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { notify } from '@/shared/utils/notify';
 import {
   PatientPrimaryDoctorStatus,
   VerifiedDoctor,
@@ -49,6 +50,7 @@ export const PrimaryDoctorCareCard: React.FC<PrimaryDoctorCareCardProps> = ({
     try {
       await doctorApi.cancelPrimaryDoctorRequest();
       setShowCancelConfirm(false);
+      notify.success('Primary doctor request cancelled.');
       onRefresh();
     } catch {
       setActionError('Unable to cancel pending request. Please try again.');
@@ -63,6 +65,7 @@ export const PrimaryDoctorCareCard: React.FC<PrimaryDoctorCareCardProps> = ({
     try {
       await doctorApi.removePrimaryDoctor();
       setShowRemoveConfirm(false);
+      notify.success('Primary doctor relationship ended.');
       onRefresh();
     } catch {
       setActionError('Unable to end primary doctor relationship. Please try again.');
@@ -79,6 +82,7 @@ export const PrimaryDoctorCareCard: React.FC<PrimaryDoctorCareCardProps> = ({
     setActionError(null);
     try {
       await doctorApi.updatePrimaryDoctorConsent({ [field]: nextValue });
+      notify.success('Sharing permissions updated.');
       onRefresh();
     } catch {
       setActionError('Unable to update sharing permissions.');

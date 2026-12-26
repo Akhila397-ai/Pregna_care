@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getFriendlyErrorMessage } from '@/shared/utils/notify';
 import type { Appointment, CareVisibility } from '../types/doctor.types';
 
 export interface ConsultationCompletionOptions {
@@ -55,8 +56,12 @@ export const DoctorCompleteConsultationModal: React.FC<DoctorCompleteConsultatio
       });
       onClose();
     } catch (err: unknown) {
-      console.error('Failed to complete consultation:', err);
-      setError('Unable to save consultation record. Please try again.');
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          'Unable to save consultation record. Please try again.'
+        )
+      );
     } finally {
       setLoading(false);
     }

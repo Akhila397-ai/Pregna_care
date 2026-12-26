@@ -1,1 +1,0 @@
-{"version":3,"file":"testRequest.mapper.d.ts","sourceRoot":"","sources":["../../src/mapper/testRequest.mapper.ts"],"names":[],"mappings":"AAAA,OAAO,EACL,oBAAoB,EAGrB,MAAM,gCAAgC,CAAC;AACxC,OAAO,EACL,cAAc,EAGf,MAAM,4BAA4B,CAAC;AAuFpC,eAAO,MAAM,gBAAgB,GAC3B,KAAK,oBAAoB,EACzB,UAAU;IAAE,UAAU,CAAC,EAAE,OAAO,CAAA;CAAE,KACjC,cAiDF,CAAC"}

@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSubscription } from '@/features/subscription/hooks/useSubscription';
+import { confirmAction } from '@/shared/utils/confirmDialog';
 
 
 interface PatientSidebarProps {
@@ -60,8 +61,14 @@ export const PatientSidebar: React.FC<PatientSidebarProps> = ({ isOpen, onClose 
   const {isPremium} = useSubscription();
 
   const handleLogout = async () => {
+    const confirmed = await confirmAction({
+      title: 'Log out of PregnaCare?',
+      text: 'You will need to sign in again to access your dashboard.',
+      confirmText: 'Log Out',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
     await logoutUser();
-    navigate('/login');
   };
 
   const go = (path: string) => {

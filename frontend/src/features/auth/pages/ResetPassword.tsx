@@ -57,7 +57,7 @@ function PasswordStrength({ password }: { password: string }) {
 
 // ── Main Component ────────────────────────────
 const ResetPasswordPage = () => {
-  const { resetPassword, loading, pendingEmail } = useAuth();
+  const { resetPassword, loading, error, pendingEmail } = useAuth();
   const navigate = useNavigate();
 
   const [password,        setPassword]        = useState('');
@@ -80,8 +80,10 @@ const ResetPasswordPage = () => {
       setErrors(validationError)
       return
      }
-    await resetPassword(password);
-    setSuccess(true);
+    const ok = await resetPassword(password);
+    if (ok) {
+      setSuccess(true);
+    }
   };
 
   return (
@@ -252,6 +254,16 @@ const ResetPasswordPage = () => {
                   </p>
                 )}
               </div>
+
+              {/* API Error */}
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 mb-4"
+                >
+                  {error}
+                </div>
+              )}
 
               {/* Submit Button */}
               <button

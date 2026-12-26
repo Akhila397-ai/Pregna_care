@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { confirmAction } from '@/shared/utils/confirmDialog';
+import { notify } from '@/shared/utils/notify';
 import { useSchedule } from '../hooks/useSchedule';
 import { ScheduleCategory, ScheduleFormValues, ScheduleItem } from '../types/schedule.types';
 import { CATEGORY_OPTIONS, formatDateLabel, shiftDateKey, todayKey, getWeekRange } from '../utils/schedule.utils';
@@ -86,6 +88,7 @@ const handleSubmit = async (values: ScheduleFormValues) => {
     : await addItem(payload);
 
   if (ok) {
+    notify.success(editing ? 'Task updated.' : 'Task added to your schedule.');
     closeModal();
     void loadDay(date);
 
@@ -95,9 +98,17 @@ const handleSubmit = async (values: ScheduleFormValues) => {
   }
 };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Delete this task?')) {
-      void removeItem(id);
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirmAction({
+      title: 'Delete this task?',
+      text: 'This scheduled task and any linked reminders will be removed.',
+      confirmText: 'Delete Task',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    const ok = await removeItem(id);
+    if (ok) {
+      notify.success('Task deleted.');
     }
   };
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { OnboardingType } from '@/features/auth/types/auth.types';
+import { confirmAction } from '@/shared/utils/confirmDialog';
 
 interface JourneySwitchModalProps {
   isOpen: boolean;
@@ -88,7 +89,22 @@ export const JourneySwitchModal: React.FC<JourneySwitchModalProps> = ({
               <button
                 key={item.type}
                 type="button"
-                onClick={() => onSelect(item.type)}
+                onClick={async () => {
+                  if (isSelected) {
+                    onClose();
+                    return;
+                  }
+                  if (currentType) {
+                    const confirmed = await confirmAction({
+                      title: `Switch to ${item.title}?`,
+                      text: 'Your dashboard and priority tracking tools will be updated to match this journey.',
+                      confirmText: 'Switch Journey',
+                      variant: 'primary',
+                    });
+                    if (!confirmed) return;
+                  }
+                  await onSelect(item.type);
+                }}
                 disabled={loading}
                 className={`w-full text-left p-4 rounded-2xl border transition-all duration-200 cursor-pointer flex items-start gap-4 ${
                   isSelected

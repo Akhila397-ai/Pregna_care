@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { notify } from '@/shared/utils/notify';
 import { authApi } from '@/features/auth/api/auth.api';
 import { CycleDetailsResponse } from '@/features/auth/types/auth.types';
 import { validateCycleInfo, hasErrors } from '../utils/validation';
@@ -59,6 +60,7 @@ export const CycleSetupModal: React.FC<CycleSetupModalProps> = ({
         periodStartDate,
         cycleLength: Number(cycleLength),
       });
+      notify.success('Cycle information saved.');
       onSuccess(response);
       onClose();
     } catch (err: unknown) {
